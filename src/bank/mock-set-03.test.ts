@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import {describe,it,expect} from "vitest";
 import {emptyRoute,exportSelection,filterQuestions,verifyCatalogue} from "./model";
 import {originalPaperCount,performanceFor,withPerformance} from "./performance";
-const bank=withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json","utf8"))));
+const bank=withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json","utf8"))));
 const questions=bank.questions.filter(q=>q.paperId.startsWith("1MA1_MOCK_SET_03_"));
 describe("complete reviewed Mock Set 3",()=>{
  it("retains the exact six source inventories and reconciled explicit subparts",()=>{

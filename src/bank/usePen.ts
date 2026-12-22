@@ -7,8 +7,9 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { PAPER_KEY, type PaperUndo } from "./inkGuide";
-import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
+import { newTracingPaper, nextLoupe, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { loadPensSite, savePensSite } from "./penSync";
+import { cleared, MATHS_DEFAULT_EVENT, thingFrom, type Thing } from "./mathsObjects";
 import type { SpotState } from "./Spotlight";
 import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
@@ -23,10 +24,12 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   // The spotlight, while it is on; it is turned off with the pen.
   const [spot, setSpot] = useState<SpotState>();
   const toggleMathsTool = useCallback((tool: MathsTool | "loupe") => setMathsTools(m => {
-    if (tool === "loupe") return { ...m, loupe: !m.loupe };
+    if (tool === "loupe") return nextLoupe(m);
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
     return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : tool === "trace" ? newTracingPaper() : { x: NaN, y: NaN, t: 0 } };
   }), []);
+  /** One press puts the ruler, protractor and compasses away together (Tim, 19 Dec 2026); the tracing paper keeps its ink. */
+  const putAwayMathsTools = useCallback(() => setMathsTools(m => ({ loupe: m.loupe, ...(m.loupeDown ? { loupeDown: m.loupeDown } : {}), ...(m.trace ? { trace: m.trace } : {}) })), []);
   // The pens follow the teacher's sign-in: a change is kept on this device at once and on the site two seconds later
   // (or straight away if the page is closing); on opening, whichever of this device's and the site's copies changed
   // last wins, and a newer copy here is sent up. The Question Bank and Present each have a pen: a change in one
@@ -49,8 +52,15 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
       setPrefs(p => pensFrom(pens, p));
     };
     window.addEventListener(PENS_CHANGED, changed);
+    // A maths object's card or menu: Use as my default (kept with the pens, so it follows the sign-in).
+    const gridDefault = (e: Event) => {
+      const sent = (e as CustomEvent<Thing>).detail, thing = sent && thingFrom(sent.kind, sent.spec);
+      if (!thing) return;
+      setPrefs(p => thing.kind === "grid" ? { ...p, grid: thing.spec } : { ...p, maths: { ...p.maths, [thing.kind]: thing.spec } });
+    };
+    window.addEventListener(MATHS_DEFAULT_EVENT, gridDefault);
     window.addEventListener("pagehide", flush);
-    return () => { live = false; window.removeEventListener(PENS_CHANGED, changed); window.removeEventListener("pagehide", flush); flush(); };
+    return () => { live = false; window.removeEventListener(PENS_CHANGED, changed); window.removeEventListener(MATHS_DEFAULT_EVENT, gridDefault); window.removeEventListener("pagehide", flush); flush(); };
   }, [flush]);
   useEffect(() => {
     if (samePens(prefs, saved.current.prefs)) { saveAnnotationPreferences(prefs, saved.current.updated); return; }
@@ -99,8 +109,11 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const redo = useCallback((visible?: (key: string) => boolean) => step(redoKeys, undoKeys, "redo", visible), [step]);
   const canUndo = (visible: (key: string) => boolean) => undoKeys.current.some(key => can(key, "undo", visible, ink));
   const canRedo = (visible: (key: string) => boolean) => redoKeys.current.some(key => can(key, "redo", visible, ink));
-  /** Clears each of these views that has ink: one undoable step in each. */
-  const clear = useCallback((keys: Iterable<string>) => { for (const key of keys) if (layerOf(inkRef.current, key).strokes.length) commit(key, []); }, [commit]);
+  /**
+   * Clears each of these views that has ink: one undoable step in each. Grids stay, so the first Clear leaves blank
+   * grids for the next example; a Clear with only grids left takes them too (mathsObjects.ts).
+   */
+  const clear = useCallback((keys: Iterable<string>) => { for (const key of keys) { const strokes = layerOf(inkRef.current, key).strokes; if (strokes.length) commit(key, cleared(strokes)); } }, [commit]);
   /** Forgets the pages' undo history, when a whole new set of ink is loaded: the tracing paper's ink stays, and so do its steps. */
   const resetHistory = useCallback(() => { undoKeys.current = undoKeys.current.filter(k => k === PAPER_KEY); redoKeys.current = redoKeys.current.filter(k => k === PAPER_KEY); }, []);
 
@@ -150,5 +163,5 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     return true;
   }, [undo, redo, close, chooseTool]);
 
-  return { annotating, now, prefs, setPrefs, spot, setSpot: changeSpot, toggleSpot, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
+  return { annotating, now, prefs, setPrefs, spot, setSpot: changeSpot, toggleSpot, mathsTools, setMathsTools, toggleMathsTool, putAwayMathsTools, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { catalogueCoverage } from "./coverage";
 import { emptyReason, emptyRoute, filterQuestions, readRoute, routeQuery, verifyCatalogue } from "./model";
 
-const bank = verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")));
+const bank = verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")));
 const programme = JSON.parse(readFileSync("scripts/bank/revision-programme.json", "utf8")) as {papers: Record<string, string>};
 
 describe("Year 11 revision programme papers", () => {

@@ -221,29 +221,52 @@ export const multiplyFractions: QuestionFamily<MultiplyValues> = {
  * a13.15-simplify-fraction
  * ================================================================================================================= */
 
-/** top = kt · Π topFactors, bottom = kb · Π bottomFactors; factors [p, q] mean (px + q). The first factor of each is shared. */
-export type SimplifyValues = { kt: number; kb: number; common: [number, number]; top: [number, number][]; bottom: [number, number][] };
-const prod = (fs: [number, number][], k: number): Poly => fs.reduce((acc, [p, q]) => mul(acc, lin(p, q)), [k] as Poly);
-const topPoly = (v: SimplifyValues) => prod([v.common, ...v.top], v.kt);
-const bottomPoly = (v: SimplifyValues) => prod([v.common, ...v.bottom], v.kb);
+/**
+ * top = kt · Π topFactors, bottom = kb · Π bottomFactors; factors [p, q] mean (px + q). The first factor of each is shared.
+ * Level 5 (v2) may also take out x: `xt` / `xb` multiply the top / bottom by x (left out of levels 1 to 4's values, so
+ * their seeds, keys and answers stay as v1 made them).
+ */
+export type SimplifyValues = { kt: number; kb: number; common: [number, number]; top: [number, number][]; bottom: [number, number][]; xt?: true; xb?: true };
+const prod = (fs: [number, number][], k: number, x = false): Poly => fs.reduce((acc, [p, q]) => mul(acc, lin(p, q)), (x ? [0, k] : [k]) as Poly);
+const topPoly = (v: SimplifyValues) => prod([v.common, ...v.top], v.kt, !!v.xt);
+const bottomPoly = (v: SimplifyValues) => prod([v.common, ...v.bottom], v.kb, !!v.xb);
 /** A side of the question's fraction: no spaces, so a quadratic fits the renderer's 12 characters a side (x²+3x−10). */
 const tight = (p: Poly) => polyText(p, "x", true).replace(/ /g, "");
 const simplifyQuestion = (v: SimplifyValues) => `{${tight(topPoly(v))}/${tight(bottomPoly(v))}}`;
-function leftText(fs: [number, number][], k: number): string {
-  if (!fs.length) return String(k);
-  const inner = fs.map(([p, q]) => exprText([{ c: p, v: "x" }, { c: q, v: "" }]));
-  if (fs.length === 1 && k === 1) return inner[0];
-  return `${k === 1 ? "" : k}${inner.map((s) => `(${s})`).join("")}`;
+const bracketInner = ([p, q]: [number, number]) => exprText([{ c: p, v: "x" }, { c: q, v: "" }]);
+/** What is left on a side: k, x and brackets: 3, 2x, x + 4, 2(x − 3), x(x + 1). */
+function leftText(fs: [number, number][], k: number, x = false): string {
+  const lead = x ? `${k === 1 ? "" : k}x` : k === 1 ? "" : String(k);
+  if (!fs.length) return lead || "1";
+  const inner = fs.map(bracketInner);
+  if (fs.length === 1 && !lead) return inner[0];
+  return `${lead}${inner.map((s) => `(${s})`).join("")}`;
 }
 function simplifyAnswer(v: SimplifyValues): string {
   const g = gcd(v.kt, v.kb);
-  const top = leftText(v.top, v.kt / g), bottom = leftText(v.bottom, v.kb / g);
+  const top = leftText(v.top, v.kt / g, !!v.xt), bottom = leftText(v.bottom, v.kb / g, !!v.xb);
   return bottom === "1" ? top : `{${top}/${bottom}}`;
+}
+/**
+ * Full help (v2): "Top = (____)(____)" as an answer frame whose blanks hold the factors as hidden answers, so the
+ * answers copy prints them and the pupil copy keeps the blanks. A common factor (3, 2x) is a blank of its own before the
+ * brackets. A side that is one bracket already gets no line (null).
+ */
+/** Level 5's values: a common factor (a number or x) beside the quadratic's brackets. */
+const hasCommonFactor = (v: SimplifyValues) => (v.kt > 1 && v.top.length > 0) || v.kb > 1 || !!v.xt || !!v.xb;
+function factorFrame(label: string, k: number, x: boolean, fs: [number, number][]): Item | null {
+  const lead = x ? `${k === 1 ? "" : k}x` : k > 1 ? String(k) : "";
+  const brackets = fs.map((f) => m(bracketInner(f)));
+  if (!lead && brackets.length < 2) return null;
+  const blanks = lead
+    ? [{ before: "", answer: m(lead) }, ...brackets.map((b, i) => ({ before: i ? ")(" : "(", answer: b }))]
+    : brackets.map((b, i) => ({ before: i ? ")(" : "", answer: b }));
+  return { type: "answerLine", prefix: lead ? `${label} =` : `${label} = (`, suffix: ")", answer: "", inline: false, blanks } as unknown as Item;
 }
 
 export const simplifyFraction: QuestionFamily<SimplifyValues> = {
   id: "a13.15-simplify-fraction",
-  version: 1,
+  version: 2,
   objective: "A13.15",
   title: "Simplify an algebraic fraction by factorising",
   levels: [
@@ -251,6 +274,7 @@ export const simplifyFraction: QuestionFamily<SimplifyValues> = {
     { level: 2, name: "Factorise the bottom", adds: "The bottom is a quadratic and the top a bracket or a common factor: (3x + 12) over (x^2 + x − 12) = 3 over (x − 3)." },
     { level: 3, name: "Factorise both", adds: "Both are quadratics (or a difference of two squares): (x^2 + 3x − 10) over (x^2 − 4) = (x + 5) over (x + 2)." },
     { level: 4, name: "a is not 1", adds: "One quadratic starts 2x^2, 3x^2 or 5x^2: (2x^2 + 5x − 3) over (x^2 − 9) = (2x − 1) over (x − 3)." },
+    { level: 5, name: "A common factor first", adds: "Take out a common factor first, a number or x: (2x^2 − 18) over (x^2 + x − 12) = 2(x + 3) over (x + 4); (5x^2 + 5x) over (x^2 − 1) = 5x over (x − 1)." },
   ],
   draw(r, level) {
     const c: [number, number] = [1, nz(r, 1, 7)];
@@ -258,9 +282,22 @@ export const simplifyFraction: QuestionFamily<SimplifyValues> = {
     if (level === 1) return { kt: 1, kb: 1, common: c, top: [f()], bottom: [] };
     if (level === 2) return { kt: r.chance(0.6) ? r.int(2, 6) : 1, kb: 1, common: c, top: [], bottom: [f()] };
     if (level === 3) return { kt: 1, kb: 1, common: c, top: [f()], bottom: [f()] };
-    const a = r.pick([2, 3, 5]);
-    const non: [number, number] = [a, nz(r, 1, 7)];
-    return r.chance(0.6) ? { kt: 1, kb: 1, common: c, top: [non], bottom: [f()] } : { kt: 1, kb: 1, common: c, top: [f()], bottom: [non] };
+    if (level === 4) {
+      const a = r.pick([2, 3, 5]);
+      const non: [number, number] = [a, nz(r, 1, 7)];
+      return r.chance(0.6) ? { kt: 1, kb: 1, common: c, top: [non], bottom: [f()] } : { kt: 1, kb: 1, common: c, top: [f()], bottom: [non] };
+    }
+    // Level 5 (A13.15 stage 2, Q15 and Q16). A number: k(x + a)(x + b) on the top, often a difference of two squares
+    // (2x^2 − 18). On the bottom its full-help frame (Bottom = __(__)(__)) is 4 mm wider than a column.
+    if (r.chance(0.6)) {
+      const k = r.pick([2, 3, 4, 5]);
+      const other: [number, number] = r.chance(0.4) ? [1, -c[1]] : f();
+      return { kt: k, kb: 1, common: c, top: [other], bottom: [f()] };
+    }
+    // x (and perhaps a number): kx(x + a), so nothing but x and the number is left on that side, the top two times in 3.
+    const onTop = r.chance(0.67);
+    const k = r.pick([1, 1, 2, 3, 5]);
+    return onTop ? { kt: k, kb: 1, common: c, top: [], bottom: [f()], xt: true } : { kt: 1, kb: k, common: c, top: [f()], bottom: [], xb: true };
   },
   problems(v, level) {
     const out: string[] = [];
@@ -268,10 +305,19 @@ export const simplifyFraction: QuestionFamily<SimplifyValues> = {
     if (all.some(([p, q]) => q === 0 || gcd(p, q) !== 1)) out.push("Every bracket has a number term and no factor of its own.");
     const same = (a: [number, number], b: [number, number]) => a[0] === b[0] && a[1] === b[1];
     if (v.top.some((t) => v.bottom.some((b) => same(t, b)))) out.push("Only one bracket cancels.");
+    const x = !!v.xt || !!v.xb;
     if (level === 1 && (v.top.length !== 1 || v.bottom.length !== 0 || v.kt !== 1)) out.push("Level 1 factorises the top only.");
     if (level === 2 && (v.top.length !== 0 || v.bottom.length !== 1)) out.push("Level 2 factorises the bottom.");
-    if (level >= 3 && (v.top.length !== 1 || v.bottom.length !== 1)) out.push("Both factorise.");
+    if ((level === 3 || level === 4) && (v.top.length !== 1 || v.bottom.length !== 1)) out.push("Both factorise.");
     if (level === 4 !== all.some(([p]) => p > 1)) out.push("Only level 4 has a quadratic with a > 1.");
+    if (level < 5 && x) out.push("Only level 5 takes out x.");
+    if (level === 5) {
+      const tk = v.kt > 1 || !!v.xt, bk = v.kb > 1 || !!v.xb;
+      if (tk === bk) out.push("Level 5 has a common factor on one side only.");
+      if (v.kb > 1 && !v.xb) out.push("Level 5: a number common factor is on the top (its bottom frame is wider than a column).");
+      if (v.top.length + v.bottom.length !== (x ? 1 : 2)) out.push("Level 5: the side without the common factor is a quadratic in two brackets.");
+      if (!x && (topPoly(v).length !== 3 || bottomPoly(v).length !== 3)) out.push("Level 5 with a number: both sides are quadratics.");
+    }
     for (const p of [topPoly(v), bottomPoly(v)]) if (p.length === 3 && p[1] === 0 && p[0] > 0) out.push("No sum of squares.");
     if (longestFractionSide(simplifyQuestion(v)) > 12) out.push("The fraction prints stacked (12 characters a side).");
     if (longestFractionSide(simplifyAnswer(v)) > 12) out.push("The answer prints stacked.");
@@ -280,20 +326,23 @@ export const simplifyFraction: QuestionFamily<SimplifyValues> = {
   },
   answer: (v) => m(simplifyAnswer(v)),
   check: (v) => (agreesAt(simplifyAnswer(v), "x", (x) => evalAt(simplifyQuestion(v), x), [2.5, 7.3, 11.9, 13.4].map((x) => x + 0.05)) ? m(simplifyAnswer(v)) : "does not equal the question"),
-  key: (v) => `${v.kt}|${v.kb}|${v.common}|${v.top.join(";")}|${v.bottom.join(";")}`,
-  features: (v) => ({ factorise: v.top.length && v.bottom.length ? "both" : v.top.length ? "top" : "bottom", dots: [topPoly(v), bottomPoly(v)].some((p) => p.length === 3 && p[1] === 0) ? "yes" : "no" }),
+  key: (v) => `${v.kt}|${v.kb}|${v.common}|${v.top.join(";")}|${v.bottom.join(";")}${v.xt ? "|xt" : v.xb ? "|xb" : ""}`,
+  features: (v) => ({
+    factorise: hasCommonFactor(v) ? "common factor" : v.top.length && v.bottom.length ? "both" : v.top.length ? "top" : "bottom",
+    dots: [topPoly(v), bottomPoly(v)].some((p) => p.length === 3 && p[1] === 0) ? "yes" : "no",
+  }),
   card(v, template) {
     const help = helpOf(template);
     const items: Item[] = [ask(template, "Simplify fully", m(simplifyQuestion(v)))];
     if (help === "full") {
-      // Full: how each part factorises, as brackets to fill in; frame: only what to do.
-      // A part that is already one bracket gets no line.
-      // Handwriting room (sign-off 13 Dec 2026): about 19 mm inside each bracket for 3x + 1, about 8 mm for the number.
-      const brackets = (k: number, n: number) => `${k > 1 ? NB.repeat(7) : ""}${`(${NB.repeat(17)})`.repeat(n)}`;
-      if (v.top.length || v.kt > 1) items.push(text(`Top = ${brackets(v.kt, 1 + v.top.length)}`));
-      if (v.bottom.length || v.kb > 1) items.push(text(`Bottom = ${brackets(v.kb, 1 + v.bottom.length)}`));
+      // Full: how each part factorises, as an answer frame with the factors hidden (answers copy only); frame: only
+      // what to do. A part that is already one bracket gets no line.
+      const top = factorFrame("Top", v.kt, !!v.xt, [v.common, ...v.top]);
+      const bottom = factorFrame("Bottom", v.kb, !!v.xb, [v.common, ...v.bottom]);
+      if (top) items.push(top);
+      if (bottom) items.push(bottom);
     }
-    if (help === "frame") items.push(text("Factorise the top and the bottom, then cancel the common bracket."));
+    if (help === "frame") items.push(text(hasCommonFactor(v) ? "Take out the common factor, factorise fully, then cancel the common bracket." : "Factorise the top and the bottom, then cancel the common bracket."));
     items.push(working(8), ans(m(simplifyAnswer(v))));
     return card(items);
   },

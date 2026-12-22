@@ -29,9 +29,10 @@ describe("a unit that opens with lesson 0", () => {
     expect(renderBooklet(single.booklet, { numbering: single.numbering }).pages[1]).toContain("End of lesson 1");
   });
 
-  it("holds up to sixteen lessons", () => {
+  it("holds up to eighteen lessons (A13, Year 10, has 17)", () => {
     expect(unit({}, 13).document.lessons).toHaveLength(13);
-    expect(() => unit({}, 17)).toThrow();
+    expect(unit({}, 17).document.lessons).toHaveLength(17);
+    expect(() => unit({}, 19)).toThrow();
   });
 });
 

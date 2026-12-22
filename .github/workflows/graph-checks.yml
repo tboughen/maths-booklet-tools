@@ -142,13 +142,31 @@ jobs:
           name: check-${{ matrix.check }}
           path: cloudflare-release/evidence
           retention-days: 90
+      # The app repo is public, so failure uploads are public. Keep only screenshot comparisons and
+      # page snapshots: never traces, downloads, PDFs or pages that show Question Bank, papers or
+      # library content (licensed exam material and the private bank must stay gated).
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: diagnostics-${{ matrix.check }}
+          if-no-files-found: ignore
           path: |
-            test-results
-            cloudflare-release/browser
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*-diff.png
+            test-results/**/error-context.md
+            cloudflare-release/browser/**/*-actual.png
+            cloudflare-release/browser/**/*-expected.png
+            cloudflare-release/browser/**/*-diff.png
+            cloudflare-release/browser/**/error-context.md
+            !**/*question-bank*/**
+            !**/*paper*/**
+            !**/*assessment*/**
+            !**/*present*/**
+            !**/*library*/**
+            !**/*shadow*/**
+            !**/*.zip
+            !**/*.pdf
           retention-days: 14
   service:
     needs: prepare

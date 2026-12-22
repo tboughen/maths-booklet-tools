@@ -42,6 +42,13 @@
   "plain": true
  },
  {
+  "id": "graph-plain-plain-grid",
+  "title": "Enlarge on a plain grid",
+  "description": "A shaded shape on centimetre squares with no axes, to enlarge by scale factor 2.",
+  "tool": "graph",
+  "plain": true
+ },
+ {
   "id": "graph-plain-region",
   "title": "Inequality region",
   "description": "The region y ≥ 1, x < 4 and y ≤ x + 1 shaded, with its boundary lines.",
@@ -415,6 +422,13 @@
   "id": "venn-plain-three-sets",
   "title": "Three sets",
   "description": "Three overlapping sets A, B and C inside ξ, all regions empty.",
+  "tool": "venn",
+  "plain": true
+ },
+ {
+  "id": "venn-plain-sorting-pictures",
+  "title": "Sorting with pictures",
+  "description": "One loop labelled stars; six pictures under the diagram for pupils to sort. The answers copy shows each in its place.",
   "tool": "venn",
   "plain": true
  },
@@ -1901,6 +1915,13 @@
   "plain": true
  },
  {
+  "id": "figures-plain-vectors-oabc",
+  "title": "Parallelogram with vectors",
+  "description": "A parallelogram OABC with OA = a and OC = b arrowed, M the midpoint of AB and N dividing BC in the ratio 1 : 2.",
+  "tool": "figures",
+  "plain": true
+ },
+ {
   "id": "figures-tangent-cyclic",
   "title": "Tangent and cyclic quadrilateral",
   "description": "A, B, C and D on a circle with the tangent SBT and angle ABD given.",
@@ -1928,6 +1949,12 @@
   "id": "figures-parallel-in-triangle",
   "title": "Parallel lines in a triangle",
   "description": "ABC and EDC are straight lines and EA is parallel to DB.",
+  "tool": "figures"
+ },
+ {
+  "id": "figures-vector-parallelogram",
+  "title": "Vectors in a parallelogram",
+  "description": "Parallelogram ABCD with diagonals meeting at O, and the vectors OA = a and OB = b arrowed.",
   "tool": "figures"
  },
  {

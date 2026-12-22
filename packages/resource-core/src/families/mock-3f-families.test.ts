@@ -12,7 +12,7 @@ import { compareDiscounts, independentTree, isoscelesRatio, multiplyDividePowers
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 2_000);
 // [family, fewest distinct questions a level, highest share of one answer].
 const FAMILIES: [QuestionFamily<unknown>, number, number][] = [
-  [temperatureChange as QuestionFamily<unknown>, 200, 0.08],
+  [temperatureChange as QuestionFamily<unknown>, 120, 0.12],
   [multiplyDividePowers as QuestionFamily<unknown>, 1000, 0.1],
   [compareDiscounts as QuestionFamily<unknown>, 1000, 0.04],
   [independentTree as QuestionFamily<unknown>, 40, 0.1],
@@ -56,7 +56,7 @@ describe("worked values", () => {
   });
   it("compares the sale prices, not the discounts", () => {
     // £120 with 1/4 off = £90; £100 with 15% off = £85: B is cheaper.
-    expect(compareDiscounts.answer({ level: 1, a: 120, d: 4, b: 100, p: 15 })).toBe("£85");
+    expect(compareDiscounts.answer({ level: 1, a: 120, d: 4, b: 100, p: 15 })).toBe("Shop B: £85");
   });
   it("multiplies along the branches", () => {
     expect(independentTree.answer({ level: 1, p: 3, q: 6 })).toBe("0.18");

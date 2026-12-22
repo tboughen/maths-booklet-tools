@@ -7,7 +7,7 @@ import { mainSections, navLink } from "./site-nav";
 
 const report=resolve("../../reports/sparx-paper-builder-integration-2026-10-11");
 const outputs=resolve("../../output/pdf/sparx-paper-builder-integration");
-const raw=JSON.parse(await readFile("public/bank/catalogue.json","utf8")) as {questions:{id:string;equivalentId?:string;tier:string;collection:string;calculator:boolean;codes:string[];parts:{label:string}[];revisionUse?:string}[]};
+const raw=JSON.parse(await readFile("public/bank/assets/data/catalogue.json","utf8")) as {questions:{id:string;equivalentId?:string;tier:string;collection:string;calculator:boolean;codes:string[];parts:{label:string}[];revisionUse?:string}[]};
 // The Paper builder works from school scheme codes: a part's codes are the objectives it practises (`on` in the bank's
 // question tags) and their units, worked out here independently of the app.
 const tags=JSON.parse(await readFile("public/bank/assets/schemes/question-tags.json","utf8")) as {objectives:Record<string,unknown>;parts:Record<string,{on?:string[]}>};

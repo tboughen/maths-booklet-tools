@@ -286,4 +286,92 @@ describe("geometry figure connector adapter", () => {
     expect(c.hasHidden(pupil)).toBe(false);
     expect(c.hasHidden(worked)).toBe(true);
   });
+
+  describe("vector diagrams", () => {
+    const oabc = () => {
+      const e = c.blank(),
+        d = e.document;
+      d.points = [
+        c.point("o", c.free(0, 0), "O"),
+        c.point("a", c.free(20, 30), "A"),
+        c.point("b", c.free(80, 30), "B"),
+        c.point("c1", c.free(60, 0), "C"),
+        c.point("m", { type: "ratio", a: "a", b: "b", m: 1, n: 1 }, "M", "tick"),
+        c.point("nn", { type: "ratio", a: "b", b: "c1", m: 4, n: 5 }, "N", "tick"),
+      ];
+      d.segments = [
+        c.segment("oa", "o", "a", c.label("a", "symbol"), { direction: "ab", vector: true }),
+        c.segment("ab", "a", "b"),
+        c.segment("bc", "b", "c1"),
+        c.segment("oc", "o", "c1", c.label("c", "symbol"), { direction: "ba", vector: true }),
+      ];
+      return c.validate(e);
+    };
+
+    it("divides a side exactly in a ratio, 1 : 1 being the midpoint", () => {
+      const g = c.resolve(oabc().document).points;
+      near(g.get("m")!, 50, 30);
+      near(g.get("nn")!, 80 - (20 * 4) / 9, 30 - (30 * 4) / 9);
+      const bad = oabc();
+      bad.document.points[4].place = { type: "ratio", a: "a", b: "b", m: 0, n: 1 };
+      expect(() => c.validate(bad)).toThrow();
+    });
+
+    it("draws a filled arrowhead centred on the middle of the side, pointing the chosen way", () => {
+      const e = oabc(),
+        g = c.layout(e).geometry;
+      const oa = c.arrowhead(g.pieces.find((p) => p.id === "oa")!)!,
+        oc = c.arrowhead(g.pieces.find((p) => p.id === "oc")!)!;
+      // The tip is half a head beyond the middle, towards a for oa and back towards o for oc (ba).
+      expect(oa[0].y).toBeGreaterThan(15);
+      near(oc[0], 30 - 1.25, 0);
+      expect(c.arrowhead(g.pieces.find((p) => p.id === "ab")!)).toBeNull();
+      const svg = c.renderSvg(e);
+      expect(svg.match(/class="vector-arrow"/g)).toHaveLength(2);
+      expect(svg).toMatch(/class="vector-arrow"[^>]*fill="black" stroke="none"/);
+    });
+
+    it("prints vector letters bold and upright, numbers and signs regular, in the answer colour on the answers copy", () => {
+      const e = oabc();
+      Object.assign(e.document.segments[1], { label: c.label("", "hidden", "2a + c"), vector: true });
+      const pupil = c.renderSvg(e),
+        answer = c.renderSvg(e, "answer");
+      const bold = (svg: string) => [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)].filter((m) => m[1].includes("stroke-width")).map((m) => m[2]);
+      expect(bold(pupil)).toEqual(["a", "c"]);
+      expect(bold(answer)).toEqual(["a", "a", "c", "c"]);
+      expect(answer).toContain(`fill="${c.ANSWER_COLOUR}" stroke="${c.ANSWER_COLOUR}"`);
+      // Never italic, and the outline is kept out of bold lines' reach.
+      expect(pupil).not.toMatch(/font-style="italic"[^>]*>a</);
+      e.document.lines = "bold";
+      expect(c.renderSvg(e)).toContain('style="stroke-width:');
+      expect(c.labelWidth("a", 4, true)).toBeGreaterThan(c.labelWidth("a", 4) * 0.9);
+    });
+
+    it("ticks a point across the side it is on, and notes a tick on no side", () => {
+      const e = oabc(),
+        g = c.layout(e);
+      expect(g.ticks.map((t) => t.id)).toEqual(["m", "nn"]);
+      const m = g.ticks[0];
+      expect(Math.abs(m.a.x - m.b.x)).toBeLessThan(1e-9);
+      expect(Math.abs(m.a.y - m.b.y)).toBeCloseTo(2.6, 6);
+      e.document.points.push(c.point("z", c.free(40, 15), "Z", "tick"));
+      expect(c.warnings(c.validate(e)).some((w) => /Point Z has a tick/.test(w))).toBe(true);
+    });
+
+    it("keeps old files the same: no direction or vector flag is saved when off", () => {
+      const e = c.validate({ ...oabc(), document: { ...oabc().document, segments: [{ ...c.segment("x", "o", "a"), direction: "none", vector: false }] } });
+      expect(c.canonical(e)).not.toMatch(/direction|vector/);
+      expect(c.canonical(ex("tangent-cyclic"))).not.toMatch(/direction|vector/);
+    });
+
+    it("sets and clears vector arrows through the connector", async () => {
+      const e = io.create({ spec: { example: "vector-parallelogram" } });
+      expect(c.altText(e)).toContain("vectors OA a, OB b");
+      const r = await io.revise({ envelope: e, baseHash: await c.hash(e), operations: [{ op: "set_segment", segment: { id: "oa", direction: "none", vector: false } }, { op: "set_point", point: { id: "x", place: { type: "ratio", a: "a", b: "b", m: 1, n: 1 }, name: "X", show: "tick" } }] });
+      const oa = r.document.segments.find((s) => s.id === "oa")!;
+      expect(oa.direction).toBeUndefined();
+      expect(oa.vector).toBeUndefined();
+      expect(r.document.points.find((p) => p.id === "x")!.show).toBe("tick");
+    });
+  });
 });

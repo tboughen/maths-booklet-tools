@@ -2,7 +2,7 @@
 flag and the average for candidates at each grade.
 
 Reads the same Enhanced Skills Mapping Grids as import-performance.py and
-writes public/bank/performance-parts.json. That file is fetched on demand,
+writes public/bank/assets/data/performance-parts.json. That file is fetched on demand,
 never bundled, so the app's JavaScript size is unchanged.
 
 Usage: python scripts/import-part-performance.py HIGHER.xlsx FOUNDATION.xlsx
@@ -63,7 +63,7 @@ def read_grid(path, tier):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('higher', type=Path); parser.add_argument('foundation', type=Path)
-    parser.add_argument('--output', type=Path, default=ROOT/'public/bank/performance-parts.json')
+    parser.add_argument('--output', type=Path, default=ROOT/'public/bank/assets/data/performance-parts.json')
     args = parser.parse_args()
     data = {'version': 'pearson-enhanced-parts-2026-v1', 'sources': [], 'grades': {}, 'questions': {}}
     for path, tier in [(args.higher, 'H'), (args.foundation, 'F')]:

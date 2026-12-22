@@ -10,7 +10,7 @@ import type { Provider, Usage } from "./types";
  * A worksheet prompt is far below every long-context threshold (200K to 272K tokens), so only the
  * short-context rates are listed. Thinking tokens are billed as output by all three providers.
  */
-export const PRICES_CHECKED = "2026-11-10";
+export const PRICES_CHECKED = "2026-12-21";
 
 export interface Rate {
   /** First day (UTC, YYYY-MM-DD) this rate applies; absent means "until the next dated rate". */
@@ -18,7 +18,10 @@ export interface Rate {
   input: number;
   output: number;
   cacheRead: number;
-  /** Prompt-cache writes. Only Anthropic bills them (1.25 times input for the 5-minute cache). */
+  /**
+   * Prompt-cache writes, 1.25 times input. Anthropic bills them (5-minute cache); Gemini 4 models
+   * bill them from 12 January 2027. Absent means writes cost the ordinary input rate.
+   */
   cacheWrite?: number;
 }
 
@@ -40,7 +43,9 @@ export const prices: Price[] = [
   claude("claude-sonnet-5-5", 2, 10, 0.1),
   claude("claude-haiku-5-5", 0.1, 0.5, 0.01),
 
+  gpt("gpt-6.3-astra", 8, 0.4, 40),
   gpt("gpt-6-astra", 10, 1, 50),
+  gpt("gpt-6.2-sol", 2, 0.1, 10),
   gpt("gpt-6.1-sol", 2, 0.1, 10),
   gpt("gpt-6.1-terra", 1, 0.05, 5),
   gpt("gpt-6-sol", 2, 0.2, 10),
@@ -63,8 +68,11 @@ export const prices: Price[] = [
   gpt("gpt-4o-mini", 0.15, 0.075, 0.6),
   gpt("o3", 2, 0.5, 8),
 
-  gemini("gemini-4-argon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }),
-  gemini("gemini-4-carbon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }),
+  gemini("gemini-4-argon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }, { from: "2027-01-12", input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }),
+  gemini("gemini-4-carbon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }, { from: "2027-01-12", input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }),
+  gemini("gemini-4-neon", { input: 3, output: 15, cacheRead: 0.15 }, { from: "2027-01-12", input: 3, output: 15, cacheRead: 0.15, cacheWrite: 3.75 }),
+  gemini("gemini-4-hydrogen", { input: 1.5, output: 7.5, cacheRead: 0.075 }, { from: "2027-01-12", input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 1.875 }),
+  gemini("gemini-helium", { input: 1.5, output: 7.5, cacheRead: 0.075 }),
   gemini("gemini-3.8-flash", { input: 0.75, output: 3.75, cacheRead: 0.075 }, { from: "2027-01-01", input: 1.5, output: 7.5, cacheRead: 0.15 }),
   gemini("gemini-3.6-flash", { input: 0.75, output: 3.75, cacheRead: 0.075 }, { from: "2027-01-01", input: 1.5, output: 7.5, cacheRead: 0.15 }),
   gemini("gemini-3.5-flash-lite", { input: 0.3, output: 2.5, cacheRead: 0.03 }),

@@ -122,18 +122,26 @@ export const isNarrow = (document: RatioDocument) =>
 const NARROW_WRITING_WIDTH = 100;
 /** Where the operation label starts beyond the table edge: past the curved arrow (it reaches 3.4 mm out), or close in. */
 export const labelStart = (document: RatioDocument) => (document.showArrows ? (isNarrow(document) ? 38 : 52) : 10);
-/** A number in a money column as it prints: to 2 decimal places. Fractions, mixed numbers and longer decimals print as saved. */
-export const moneyText = (value: string) => (/^-?\d+(?:\.\d{1,2})?$/.test(value) ? (/\./.test(value) ? value.padEnd(value.indexOf(".") + 3, "0") : `${value}.00`) : value);
-/** The document as it prints: money columns' numbers to 2 decimal places. A table with no money column is returned as it is. */
+/**
+ * A number in a money column as it prints: to 2 decimal places. With `whole` false (a `twoPlaces` column) whole
+ * numbers print whole. Fractions, mixed numbers and longer decimals print as saved.
+ */
+export const moneyText = (value: string, whole = true) =>
+  /^-?\d+(?:\.\d{1,2})?$/.test(value) ? (/\./.test(value) ? value.padEnd(value.indexOf(".") + 3, "0") : whole ? `${value}.00` : value) : value;
+/**
+ * The document as it prints: money columns' numbers to 2 decimal places, `twoPlaces` columns' decimals to 2 places.
+ * A table with neither is returned as it is.
+ */
 export function printedDocument(document: RatioDocument): RatioDocument {
-  if (!document.headings.some((h) => h.money)) return document;
+  if (!document.headings.some((h) => h.money || h.twoPlaces)) return document;
   return {
     ...document,
     rows: document.rows.map((row) => ({
       ...row,
-      cells: row.cells.map((cell, i) =>
-        document.headings[i]?.money && (cell.kind === "number" || cell.kind === "hidden") ? { ...cell, value: moneyText(cell.value) } : cell,
-      ),
+      cells: row.cells.map((cell, i) => {
+        const h = document.headings[i];
+        return (h?.money || h?.twoPlaces) && (cell.kind === "number" || cell.kind === "hidden") ? { ...cell, value: moneyText(cell.value, !!h.money) } : cell;
+      }),
     })),
   };
 }

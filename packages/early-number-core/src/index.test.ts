@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as m from "./index";
 import * as io from "./interchange";
 import { examples, plainSets } from "./examples";
+import { objectSvg } from "./pictures";
 
 const one = (item: m.Item, extra: Partial<m.EarlyDocument> = {}) => m.envelopeOf(m.documentOf([item], extra));
 const pupil = (e: m.Envelope) => m.renderSvg(m.forView(e, "pupil", true));
@@ -65,6 +66,18 @@ describe("early number core", () => {
     expect(pupil(e)).not.toContain(m.ANSWER_COLOUR);
     expect(answers(e)).toContain(m.ANSWER_COLOUR);
     for (const o of m.OBJECTS) expect(() => m.renderSvg(one({ ...m.newObjects("n1", 3, o), second: 1, answer: 1 }))).not.toThrow();
+  });
+
+  it("draws everyday objects (apples, cups, trees, cars, people) inside the same 7.6 mm square as a counter", () => {
+    for (const o of ["apple", "cup", "tree", "car", "person"] as const) {
+      expect(m.OBJECTS).toContain(o);
+      const svg = objectSvg(o, 0, 0, "#004c8c", "#2b2b2b");
+      const coords = [...svg.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].flatMap((c) => [Number(c[1]), Number(c[2])]);
+      expect(coords.length).toBeGreaterThan(4);
+      for (const v of coords) expect(Math.abs(v), o).toBeLessThanOrEqual(m.OBJECT_MM / 2 + 0.01);
+      // The answer copy draws the outline only, dashed, with no fill.
+      expect(objectSvg(o, 0, 0, "#004c8c", "#cc0000", true)).not.toContain("#004c8c");
+    }
   });
 
   it("refuses impossible objects", () => {

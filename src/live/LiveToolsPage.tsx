@@ -8,6 +8,8 @@ import { PageHeading } from "../site/PageHeading";
 import { LiveBoard, type LiveView } from "./LiveBoard";
 import { LIVE_TOOLS, liveStateHref, readLiveState, startNet, type LiveToolId } from "./liveLinks";
 import { readSetup } from "./graph/liveGraph";
+import { readQuad } from "./quad/liveQuad";
+import { readChance } from "./chance/liveChance";
 import "../library/present/present.css";
 import "./live.css";
 
@@ -22,6 +24,8 @@ const firstViews = (): Record<LiveToolId, LiveView> => {
   return {
     nets: { href: liveStateHref(here.tool === "nets" ? here : { tool: "nets", envelope: startNet() }) },
     graph: { href: liveStateHref(here.tool === "graph" ? here : { tool: "graph", setup: readSetup(new URLSearchParams()) }) },
+    quad: { href: liveStateHref(here.tool === "quad" ? here : { tool: "quad", setup: readQuad(new URLSearchParams()) }) },
+    chance: { href: liveStateHref(here.tool === "chance" ? here : { tool: "chance", setup: readChance(new URLSearchParams()) }) },
     escape: { href: liveStateHref({ tool: "escape" }) },
     frost: { href: liveStateHref({ tool: "frost" }) },
   };
@@ -46,7 +50,7 @@ export default function LiveToolsPage({ active = true }: { active?: boolean }) {
 
   return (
     <main className="live-tools" id="main-content" tabIndex={-1}>
-      <PageHeading title="Live tools" description="Fold nets, build straight-line graphs and run the Christmas escape room and puzzle quiz in front of the class. A lesson opens the tool set up for its question.">
+      <PageHeading title="Live tools" description="Fold nets, build straight-line and quadratic graphs, watch relative frequency settle, and run the Christmas escape room and puzzle quiz in front of the class. A lesson opens the tool set up for its question.">
         <div className="live-tabs" role="tablist" aria-label="Live tools">
           {LIVE_TOOLS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} onClick={() => setTool(t.id)}>

@@ -46,6 +46,7 @@ import {
   getSelectedObject,
   gridDivisions,
   isSketch,
+  axesHidden,
   makeId,
   pointInBounds,
   pointToSegmentDistance,
@@ -387,10 +388,12 @@ export function GraphCanvas({
     gutter = compact ? 72 : 120,
     left = gutter + (controlWidth - paperWidth) / 2,
     top = 72 + (controlHeight - paperHeight) / 2;
-  const axisX =
-    left + (coordinateToSvg(axisOrigin(document), layout).x - paper.x) * scale;
-  const axisY =
-    top + (coordinateToSvg(axisOrigin(document), layout).y - paper.y) * scale;
+  // A plain grid has no axes, so its range buttons sit level with the middle of each edge.
+  const controlAnchor = axesHidden(document)
+    ? { x: (layout.plotLeft + layout.plotRight) / 2, y: (layout.plotTop + layout.plotBottom) / 2 }
+    : coordinateToSvg(axisOrigin(document), layout);
+  const axisX = left + (controlAnchor.x - paper.x) * scale;
+  const axisY = top + (controlAnchor.y - paper.y) * scale;
   const controls = (
     [
       ["x", "negative"],
@@ -818,6 +821,7 @@ export function GraphCanvas({
             ))}
           </g>
           )}
+          {!axesHidden(document) && (<>
           <g className="graph-axes">
             <line
               x1={layout.plotLeft}
@@ -921,6 +925,7 @@ export function GraphCanvas({
               </text>
             )}
           </g>
+          </>)}
           <g clipPath="url(#editor-line-clip)">
             {/* Axis breaks first, under every plotted line, as in the exports. */}
             {visibleDocument.objects

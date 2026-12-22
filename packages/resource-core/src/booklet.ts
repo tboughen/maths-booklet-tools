@@ -238,7 +238,7 @@ export const frontSchema = z
     /** The cover's one picture: a worked example from the booklet, drawn by its tool at true size (at most 70 mm by 74 mm). */
     picture: z.array(leafSchema).max(2).default([]),
     /** A short pupil title for each lesson, in order; an empty entry uses the lesson's own title. */
-    routeTitles: z.array(text(48)).max(16).default([]),
+    routeTitles: z.array(text(48)).max(18).default([]),
     /** What comes after this booklet, e.g. "Part 1 of 2 in unit A7. Next: A7b, parallel lines and real-life graphs." */
     next: text(120).default(""),
     /** What to bring, e.g. "You need a pencil and a ruler." */
@@ -361,7 +361,8 @@ export const bookletSchema = z
         version: z.number().int().min(1).max(999).optional(),
         /** The printed number of the first lesson: 0 when a unit opens with a "get ready" lesson 0 of earlier skills; higher in a booklet that holds one later lesson of a unit (topicLessonBooklet). */
         firstLessonNumber: z.number().int().min(0).max(20).default(1),
-        lessons: z.array(lessonSchema).min(1).max(16),
+        /** Up to 18 lessons: A13 (Year 10) has 17, and a unit's last part carries the whole unit's lessons (N33). Not more: past lesson 18 a unit's hand-launch ink keys (5n + k + 1, unitLaunches.ts) would run past 99 and meet earlier lessons' keys. */
+        lessons: z.array(lessonSchema).min(1).max(18),
         /** The fold-over retrieval page printed last, or null for none (N12, full unit booklets). */
         retrieval: retrievalSchema.nullable().default(null),
         /**

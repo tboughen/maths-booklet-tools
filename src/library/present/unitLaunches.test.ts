@@ -16,6 +16,10 @@ const spots = launchSpots(source);
 const words = (s: number, c: number) => plain((lesson.sections[s].cards[c].items.find((i) => i.type === "text") as { text?: string } | undefined)?.text ?? "");
 
 describe("Model boards in a unit booklet", () => {
+  it("reads x² as the PDF's text gives it back (x2), so cards that open with a square are found", () => {
+    expect(plain("Factorise 2x² + 7x + 3")).toBe("factorise2x27x3");
+    expect(plain("x³ and 10⁴")).toBe("x3and104");
+  });
   it("finds where the lesson's sides sit in the unit by their printed words", () => {
     const spot = spots[0], model = spot.model!;
     const pages = Array.from({ length: 40 }, () => "other words");

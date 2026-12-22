@@ -431,7 +431,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
   .qb-annotate-colour span { width: 18px; height: 18px; }
 }
 /* On a very short screen (a laptop outside Display) the rail goes four buttons wide, so every tool stays in view. */
-@media (max-height: 800px) { .qb-annotate-bar { gap: 2px; } .qb-annotate-group + .qb-annotate-group { padding-top: 2px; } .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
+@media (max-height: 1000px) { .qb-annotate-bar { gap: 2px; } .qb-annotate-group + .qb-annotate-group { padding-top: 2px; } .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
 /* Windows contrast themes: the chosen tool, colour and size get an outline in the theme's highlight colour. */
 @media (forced-colors: active) { .qb-annotate-bar [aria-pressed=true] { outline: 3px solid Highlight; outline-offset: -3px; } }
 .qb-annotate-text { min-height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #253e59; font: inherit; font-size: 13px; cursor: pointer; }
@@ -479,7 +479,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
   .qb-annotate-pen > svg { width: 25px; height: 39px; }
   .qb-annotate-add { height: 22px; }
 }
-@media (max-height: 800px) { .qb-annotate-add { grid-column: auto; height: 38px; } }
+@media (max-height: 1000px) { .qb-annotate-add { grid-column: auto; height: 38px; } }
 .qb-annotate-bar[data-drawing=false] .qb-annotate-pen > svg { opacity: .7; }
 /* The chosen pen's pop-up: preview, thickness, colours, more colours and delete. */
 .qb-pen-menu { position: fixed; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 236px; padding: 10px; border: 1px solid #cad4df; border-radius: 10px; background: #fff; box-shadow: 0 10px 30px #141e3240; color: #253e59; }
@@ -514,12 +514,19 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-maths-tools { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; overflow: hidden; pointer-events: none; touch-action: none; user-select: none; will-change: transform; }
 .qb-maths-tool .qb-tool-grip { pointer-events: auto; cursor: grab; }
 .qb-maths-tool .qb-tool-grip:active { cursor: grabbing; }
+/* A tool's handles fade in as it comes into the teacher's hand (put out, or handed over after a Model board step), so
+   the tool itself never changes: only what can be grabbed appears (Tim, 19 Dec 2026). */
+.qb-maths-tool .qb-tool-handle, .qb-maths-tool .qb-paper-button { animation: qb-handle-in .3s ease-out both; }
+@keyframes qb-handle-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .qb-maths-tool .qb-tool-handle, .qb-maths-tool .qb-paper-button { animation: none; } }
 .qb-maths-readout { position: absolute; z-index: 8; padding: 4px 9px; border: 1px solid #cad4df; border-radius: 6px; background: #fff; color: #253e59; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
-.qb-maths-loupe { position: absolute; z-index: 8; width: 190px; height: 190px; overflow: hidden; border: 3px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #cad4df, 0 6px 20px #141e3247; pointer-events: none; }
+/* The magnifier glass (its handle is styled in MathsTools.tsx). */
+.qb-maths-loupe-area { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.qb-maths-loupe { position: absolute; width: 190px; height: 190px; overflow: hidden; border: 6px solid #2f3d57; border-radius: 50%; background: #fff; box-shadow: 0 6px 20px #141e3247; }
 .qb-maths-loupe canvas, .qb-maths-loupe svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .qb-maths-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid #1e6fe8; border-radius: 50%; }
 .qb-annotate-maths svg { display: block; }
-@media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }
+@media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe-area { display: none !important; } }
 /* Filters: terms and units; the picker's own styles load with it (scheme-unit-picker.css). */
 .qb-units-filter { display: grid; gap: 6px; font-size: 14px; }
 .qb-units-filter > span { color: #4a6078; font-size: 13px; }

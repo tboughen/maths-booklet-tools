@@ -15,6 +15,8 @@ import { checkA4Template, line, money, oneQuestion } from "./retrieval-helpers";
 
 const PERCENTS: Record<number, number[]> = { 1: [10, 15, 20, 25, 30, 35, 40, 45, 60], 2: [5, 10, 12, 15, 20, 25, 30, 40] };
 const ITEMS = ["coat", "bike", "watch", "lamp", "jacket", "game", "camera", "pair of boots"];
+/** Each item's believable normal price in whole pounds [lowest, highest] (same order as ITEMS). */
+const RANGES: readonly [number, number][] = [[30, 200], [150, 600], [20, 300], [15, 120], [25, 180], [15, 70], [80, 400], [30, 160]];
 
 export type ReverseValues = { level: number; /** Original price in whole pounds. */ pounds: number; p: number; item: number };
 
@@ -28,7 +30,7 @@ const back = (pence: number) => {
 
 export const reversePercent: QuestionFamily<ReverseValues> = {
   id: "np13.08-reverse-percent",
-  version: 1,
+  version: 2,
   objective: "NP13.08",
   title: "Reverse percentages: the original amount",
   levels: [
@@ -36,7 +38,8 @@ export const reversePercent: QuestionFamily<ReverseValues> = {
     { level: 2, name: "After an increase", adds: "The new price is (100 + p)% of the old one: divide by the multiplier, never take p% off." },
   ],
   draw(r, level) {
-    return { level, pounds: r.chance(0.5) ? 5 * r.int(4, 60) : r.int(12, 300), p: r.pick(PERCENTS[level]), item: r.int(0, ITEMS.length - 1) };
+    const item = r.int(0, ITEMS.length - 1), [lo, hi] = RANGES[item];
+    return { level, pounds: r.chance(0.25) ? 5 * r.int(Math.ceil(lo / 5), Math.floor(hi / 5)) : r.int(lo, hi), p: r.pick(PERCENTS[level]), item };
   },
   problems(v, level) {
     const out: string[] = [];

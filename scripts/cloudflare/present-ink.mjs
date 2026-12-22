@@ -16,6 +16,18 @@ export async function teacherFolder(email) {
 }
 const objectKey = (folder, cls, build) => `${inkPrefix}${folder}/${cls}/${encodeURIComponent(build)}.json`;
 
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+// A coordinate grid's settings in full; the other maths objects' small flat settings (src/bank/mathsKinds.ts), which
+// the page checks in full before it draws them.
+/** The maths objects other than the grid (src/bank/mathsKinds.ts); each keeps a flat spec. */
+export const objectKinds = ['line', 'paper', 'table', 'bar', 'venn'];
+const flatSpec = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length <= 12
+  && Object.entries(o).every(([k, v]) => /^[a-zA-Z]{1,16}$/.test(k) && (typeof v === 'boolean' || finite(v) || (typeof v === 'string' && v.length <= 16)));
+const soundObject = (o) => !!o && typeof o === 'object' && Array.isArray(o.origin) && o.origin.length === 2 && o.origin.every(finite)
+  && (objectKinds.includes(o.kind) ? flatSpec(o.spec) : o.kind === 'grid' && soundGrid(o.spec));
+const soundGrid = (spec) => !!spec && typeof spec === 'object' && ['xMin', 'xMax', 'yMin', 'yMax', 'step'].every(k => finite(spec[k])) && ['1cm', '5mm', '2mm', 'none'].includes(spec.grid)
+  && typeof spec.axes === 'boolean' && ['O', '0'].includes(spec.origin);
+
 /** A saved record is sound when it has the shape Present writes (presentStore.ts). */
 export function soundRecord(record) {
   if (!record || record.schema !== 1 || typeof record.updated !== 'string' || !record.sides || typeof record.sides !== 'object' || Array.isArray(record.sides)) return false;
@@ -24,7 +36,8 @@ export function soundRecord(record) {
     // L1by1 to L1by10 and L1bw1 to L1bw10; the old L1i and L1w: docs/tools/PRESENT-BOOKLETS.md "Model board"), or a
     // live tool's (live-…, docs/tools/LIVE-TOOLS.md).
     if (!/^(\d{1,3}|L[1-9]\d{0,3}(e|o|i|w|b?[wy]([1-9]|10)|b)|live-[0-9a-z]{1,8})$/.test(side) || !Array.isArray(strokes)) return false;
-    for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || (s.kind !== 'pen' && s.kind !== 'highlighter')) return false;
+    // Ink, or a maths object such as a coordinate grid (src/bank/mathsObjects.ts), which has its own small settings.
+    for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || !(s.kind === 'pen' || s.kind === 'highlighter' || (s.kind === 'object' && s.points.length === 2 && s.points.every(p => Array.isArray(p) && p.length === 2 && p.every(finite)) && soundObject(s.object)))) return false;
   }
   // What the class saw on each live tool (its address and step): small plain objects under the tool's ink key.
   if (record.live !== undefined) {

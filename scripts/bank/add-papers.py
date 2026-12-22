@@ -28,7 +28,7 @@ def fail(message):
 
 def main():
     additions = json.load(open(sys.argv[1]))
-    catalogue_path = sys.argv[2] if len(sys.argv) > 2 else "public/bank/catalogue.json"
+    catalogue_path = sys.argv[2] if len(sys.argv) > 2 else "public/bank/assets/data/catalogue.json"
     catalogue = json.load(open(catalogue_path))
     questions = catalogue["questions"]
     known = {q["id"] for q in questions}

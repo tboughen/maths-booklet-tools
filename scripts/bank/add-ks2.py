@@ -44,7 +44,7 @@ def pages(path):
 def main():
     spec = json.load(open(sys.argv[1]))
     bank = sys.argv[2]
-    catalogue_path = sys.argv[3] if len(sys.argv) > 3 else "public/bank/catalogue.json"
+    catalogue_path = sys.argv[3] if len(sys.argv) > 3 else "public/bank/assets/data/catalogue.json"
     catalogue = json.load(open(catalogue_path))
     questions = catalogue["questions"]
     known = {q["id"] for q in questions}

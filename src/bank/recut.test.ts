@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { verifyCatalogue } from "./model";
 
 // The November 2026 recut (bank folder cuts-2026-11): whole questions, parts and shared stems.
-const bank = verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")));
+const bank = verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")));
 const file = (path: string) => `public/${path}`;
 
 describe("recut question bank", () => {

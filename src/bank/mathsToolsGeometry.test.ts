@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, clipToBox, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
+import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, clipToBox, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools, compassesTagAt, rulerAt, rulerMark, rulerOverflow, swingAt, RULER, nextLoupe, loupeHandleAngle } from "./mathsToolsGeometry";
 
 describe("maths tools geometry", () => {
   it("snaps level and upright within 5° only", () => {
@@ -128,5 +128,50 @@ describe("tracing paper geometry", () => {
 
   it("starts with the magnifier off", () => {
     expect(noMathsTools.loupe).toBe(false);
+  });
+
+  it("goes round off, on the pointer, put down, off; other tools stay", () => {
+    const ruler = { x: 1, y: 2, t: 0 };
+    const following = nextLoupe({ ...noMathsTools, ruler });
+    expect(following).toEqual({ loupe: true, ruler });
+    const down = nextLoupe(following);
+    expect(down.loupe).toBe(true);
+    expect(down.loupeDown?.every(Number.isNaN)).toBe(true);
+    expect(nextLoupe({ ...down, loupeDown: [50, 60] })).toEqual({ loupe: false, ruler });
+  });
+
+  it("points the handle down and right unless it would leave the question area", () => {
+    const size = 190, room: [number, number] = [1000, 700];
+    expect(loupeHandleAngle([300, 300], room, size)).toBeCloseTo(Math.PI / 4);
+    expect(loupeHandleAngle([950, 300], room, size)).toBeCloseTo(3 * Math.PI / 4);
+    expect(loupeHandleAngle([300, 680], room, size)).toBeCloseTo(-Math.PI / 4);
+    expect(loupeHandleAngle([950, 680], room, size)).toBeCloseTo(-3 * Math.PI / 4);
+    // A room too small either way keeps the usual way.
+    expect(loupeHandleAngle([100, 100], [200, 200], size)).toBeCloseTo(Math.PI / 4);
+  });
+});
+
+describe("compasses tag and ruler fit (Tim, 19 Dec 2026)", () => {
+  it("puts the radius tag beside the swing handle on the pencil's side, away from the flip button", () => {
+    for (const [a, flip] of [[rad(-20), 1], [rad(200), -1], [rad(60), 1], [rad(120), -1]] as const) {
+      const { p, hinge, top } = compassesShape(45, a, flip), swing = swingAt(hinge, top, 1), { at } = compassesTagAt(45, a, flip, 1);
+      expect(Math.hypot(at[0] - swing[0], at[1] - swing[1])).toBeCloseTo(8, 5);
+      // Nearer the pencil leg's side of the compasses' axis than the swing handle is.
+      const axis = [top[0] - hinge[0], top[1] - hinge[1]], side = (q: number[]) => Math.sign(axis[0] * (q[1] - hinge[1]) - axis[1] * (q[0] - hinge[0]));
+      expect(side(at)).toBe(side(p));
+    }
+  });
+  it("tags read leftwards when they sit to the left", () => {
+    const right = compassesTagAt(45, rad(-20), 1, 1), left = compassesTagAt(45, rad(200), -1, 1);
+    expect(right.end).toBe(right.at[0] < swingAt(compassesShape(45, rad(-20), 1).hinge, compassesShape(45, rad(-20), 1).top, 1)[0]);
+    expect(left.end).not.toBe(right.end);
+  });
+  it("places the ruler by an edge mark and measures how far it leaves a box", () => {
+    const c = rulerAt([200, 300], 0.3, 2, 40);
+    const mark = rulerMark(c, 0.3, 2, 40);
+    expect(mark[0]).toBeCloseTo(200, 6); expect(mark[1]).toBeCloseTo(300, 6);
+    expect(rulerOverflow([500, 500], 0, 2, { left: 0, top: 0, right: 1000, bottom: 1000 })).toBe(0);
+    expect(rulerOverflow([500, 500], 0, 2, { left: 400, top: 0, right: 1000, bottom: 1000 })).toBeGreaterThan(0);
+    expect(RULER).toBe(150);
   });
 });

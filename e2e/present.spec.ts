@@ -733,7 +733,7 @@ test("Select chooses ink to move, turn about its centre, resize, undo and delete
   await expect(layer).toHaveAttribute("data-strokes", "1");
 });
 
-test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids at printed size, ready to move", async ({ page }) => {
+test("the shape tool drops lines, shapes, a ratio table and bracket grids at printed size, ready to move", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const present = page.getByRole("region", { name: /^Present A7\.04/ });
@@ -742,7 +742,7 @@ test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids 
   await expect(present.locator(".present-side").first().locator("svg.qb-annotations")).toHaveCount(1);
   await rail.getByRole("button", { name: "Shapes" }).click();
   const menu = page.getByRole("dialog", { name: "Shapes" });
-  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon, 8 sides", "Irregular pentagon, 5 sides", "Coordinate grid", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon, 8 sides", "Irregular pentagon, 5 sides", "Ratio table", "Grid for a single bracket", "Grid for double brackets", "Grid for a three-term bracket (3 by 2)"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-shapes-menu.png") });
   await menu.getByRole("button", { name: "Grid for double brackets", exact: true }).click();
   await expect(menu).toHaveCount(0);
@@ -750,13 +750,14 @@ test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids 
   // As the Diagram Builder draws it: two lines down, two across, no border, and × in the corner.
   await expect(layer).toHaveAttribute("data-strokes", "6");
   await expect(rail.getByRole("button", { name: "Select, move, turn and resize ink" })).toHaveAttribute("aria-pressed", "true");
-  // Printed size: three 15 mm cells, 45 mm wide at this zoom.
+  // Printed size, wider than tall: a 15 mm heading column and two 25 mm columns (65 mm) by three 15 mm rows (45 mm).
   const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
   const grid = (await layer.locator(".qb-ink-pen").boundingBox())!;
-  expect(Math.abs(grid.width - 45 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  expect(Math.abs(grid.width - 65 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  expect(Math.abs(grid.height - 45 * scale * 72 / 25.4)).toBeLessThan(12);
   await expect(layer.locator("[data-handle=size]")).toHaveCount(1);
   // It moves as one: drag one line and every line goes with it.
-  const from = { x: grid.x + grid.width / 3, y: grid.y + grid.height / 2 + 20 };
+  const from = { x: grid.x + grid.width * 15 / 65, y: grid.y + grid.height / 2 + 20 }; // on the heading column's line
   await page.mouse.click(grid.x - 200, grid.y - 100);
   await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x - 100, from.y + 40, { steps: 5 }); await page.mouse.up();
   const after = (await layer.locator(".qb-ink-pen").boundingBox())!;
@@ -1844,7 +1845,8 @@ test("a booklet without launches shows no Model buttons", async ({ page }) => {
   await expect(page.locator(".present-model-open")).toHaveCount(0);
 });
 
-test("a construction's Model board steps the drawing a pupil's step at a time, and the ruler and compasses walk through each step (Tim, 12 Dec 2026)", async ({ page }) => {
+/** Present on a booklet whose worked example and Our turn are a perpendicular bisector construction. */
+async function constructionBooklet(page: Page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
   const { validateBooklet } = await import("../packages/resource-core/src/booklet");
@@ -1874,6 +1876,10 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
     : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
   await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
   await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+}
+
+test("a construction's Model board steps the drawing a pupil's step at a time, and the ruler and compasses walk through each step (Tim, 12 Dec 2026)", async ({ page }) => {
+  await constructionBooklet(page);
   const open = page.getByRole("button", { name: "Model the Worked example" });
   await open.scrollIntoViewIfNeeded();
   await open.click();
@@ -1912,4 +1918,80 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
   await expect(page.locator(".present-model")).toHaveCount(0);
   await expect(penCompasses).toHaveCount(0);
   await expect(tools).toHaveCount(0);
+});
+
+test("the Model board's compasses look the same in a step and in the hand, are put away by stepping back, move with the pen down and snap to points (Tim, 19 Dec 2026)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await constructionBooklet(page);
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const we = page.locator(".present-model-card").first();
+  const tools = page.locator("svg.present-construction-tools");
+  const penCompasses = page.getByRole("button", { name: "Move the compasses" });
+  const tag = page.locator(".qb-radius-tag");
+  const rail = page.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+  const lit = we.locator(".present-launch-picture [data-model-light]");
+  // In a step: the radius tag, the step lit the whole time, the rail showing the tools out, everything inside the card.
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(tools.locator(".qb-radius-tag")).toHaveCount(1);
+  await page.waitForTimeout(600);
+  await expect(lit).toHaveCount(1);
+  await expect(rail.getByRole("button", { name: "Compasses" })).toHaveAttribute("aria-pressed", "true");
+  const clip = await tools.evaluate((el) => (el as SVGElement).style.clipPath);
+  expect(clip).toMatch(/^inset\(/);
+  // After it, in the teacher's hand: the same tag, in the same place, and the step still lit.
+  await expect(penCompasses).toHaveCount(1, { timeout: 15_000 });
+  await expect(tag).toHaveCount(1);
+  await expect(tag).toHaveText(/^\d\.\d cm$/);
+  await expect(lit).toHaveCount(1);
+  // Stepping back puts away what the steps brought out, with the pen out too.
+  await we.getByRole("button", { name: "Step back" }).click();
+  await expect(penCompasses).toHaveCount(0);
+  await expect(tools).toHaveCount(0);
+  // With the pen down the tools left after a step can be moved, and swinging them picks the pen up.
+  await page.getByRole("complementary", { name: "Present controls" }).getByRole("button", { name: "Annotate" }).click();
+  await expect(rail).toHaveCount(0);
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(penCompasses).toHaveCount(1, { timeout: 15_000 });
+  await expect(tools).toHaveCount(0);
+  const grip = (await penCompasses.boundingBox())!;
+  const tagBefore = (await tag.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 + 120, grip.y + grip.height / 2 + 60, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await tag.boundingBox())!.x).toBeGreaterThan(tagBefore.x + 100);
+  // The needle snaps to a marked point put down near it: drag it back to within a few pixels of where it was (on A).
+  const g2 = (await penCompasses.boundingBox())!;
+  await page.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g2.x + g2.width / 2 - 117, g2.y + g2.height / 2 - 63, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await tag.boundingBox())!.x - tagBefore.x)).toBe(0);
+  await page.getByRole("button", { name: "Pick up the pen to draw an arc" }).dispatchEvent("pointerdown");
+  await expect(rail).toHaveCount(1);
+  // One button puts every tool away; nothing reached the page's ink.
+  await rail.getByRole("button", { name: "Put tools away" }).click();
+  await expect(penCompasses).toHaveCount(0);
+  await expect(rail.getByRole("button", { name: "Put tools away" })).toHaveCount(0);
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+});
+
+test("Move page: with the hand chosen a mouse drag moves the booklet", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await pen(page, true);
+  const rail = present.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+  await rail.getByRole("button", { name: "Move page", exact: true }).click();
+  const stage = present.locator(".qb-stage").first();
+  await expect(stage).toHaveClass(/qb-pannable/);
+  const box = (await stage.boundingBox())!, before = await stage.evaluate(el => el.scrollTop);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.7);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => stage.evaluate(el => el.scrollTop)).toBeGreaterThan(before + 100);
+  await expect(present.locator(".present-side svg.qb-annotations[data-strokes]:not([data-strokes='0'])")).toHaveCount(0);
 });

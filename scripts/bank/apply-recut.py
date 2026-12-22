@@ -84,7 +84,7 @@ def fail(message):
 
 def main():
     manifest_dir, bank = sys.argv[1], sys.argv[2]
-    catalogue_path = sys.argv[3] if len(sys.argv) > 3 else "public/bank/catalogue.json"
+    catalogue_path = sys.argv[3] if len(sys.argv) > 3 else "public/bank/assets/data/catalogue.json"
     catalogue = json.load(open(catalogue_path))
     questions = {q["id"]: q for q in catalogue["questions"]}
     units = {}

@@ -17,8 +17,9 @@ import { z } from "zod";
 import { aboutShape } from "../../envelope-core/src/about";
 import { defineEnvelope } from "../../envelope-core/src/index";
 import { ANSWER_COLOUR } from "../../envelope-core/src/answer-state";
-import { boldLines, LINE_WEIGHTS, MIN_TEXT_PT } from "../../envelope-core/src/house-style";
-import { degrees, textHeight, textSvg, textWidth } from "../../area-core/src/index";
+import { BOLD_LINE_FACTOR, boldLines, LINE_WEIGHTS, MIN_TEXT_PT } from "../../envelope-core/src/house-style";
+import { degrees, runs, textHeight, textSvg, textWidth } from "../../area-core/src/index";
+import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "figures-1" as const;
@@ -31,8 +32,12 @@ export type Mark = (typeof MARKS)[number];
 export const STYLES = ["solid", "dashed", "dotted"] as const;
 export type LineStyle = (typeof STYLES)[number];
 export const SIDES = ["auto", "left", "right"] as const;
-export const SHOWS = ["none", "dot", "cross"] as const;
-export const PLACES = ["free", "on", "along", "meet", "tangent", "tangents", "foot"] as const;
+/** tick: a short mark across the side the point lies on, as Edexcel marks a midpoint or a point dividing a side. */
+export const SHOWS = ["none", "dot", "cross", "tick"] as const;
+export const PLACES = ["free", "on", "along", "ratio", "meet", "tangent", "tangents", "foot"] as const;
+/** A vector's direction arrow: one filled arrowhead at the middle of a side, pointing a to b or b to a. */
+export const DIRECTIONS = ["none", "ab", "ba"] as const;
+export type Direction = (typeof DIRECTIONS)[number];
 export type PlaceType = (typeof PLACES)[number];
 export const MAX_LABEL = 24;
 export const LIMITS = { points: 40, circles: 4, segments: 60, angles: 40, fills: 8, captions: 8 } as const;
@@ -63,6 +68,8 @@ export const placeSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("on"), circle: id, deg: z.number().finite().min(0).max(360) }).strict(),
   /** On the line through a and b: t = 0 at a, 1 at b, 0.5 halfway; below 0 or above 1 is beyond the ends. */
   z.object({ type: z.literal("along"), a: id, b: id, t: z.number().finite().min(-3).max(4) }).strict(),
+  /** On the side from a to b, dividing it in the ratio m : n (1 : 1 is the midpoint; 4 : 5 is four ninths of the way from a). */
+  z.object({ type: z.literal("ratio"), a: id, b: id, m: z.number().finite().min(0.1).max(99), n: z.number().finite().min(0.1).max(99) }).strict(),
   /** Where the line through a and b meets the line through c and d. */
   z.object({ type: z.literal("meet"), a: id, b: id, c: id, d: id }).strict(),
   /** mm along the tangent at a point on a circle: positive anticlockwise round the circle, negative clockwise. */
@@ -98,6 +105,16 @@ export const segmentSchema = z
     label: labelSchema,
     /** Which side the label goes, looking from a to b; auto puts it outside the shape. */
     side: z.enum(SIDES),
+    /** A vector's direction arrow at the middle of the side (vector diagrams). None is never saved. */
+    direction: z
+      .enum(DIRECTIONS)
+      .transform((v) => (v === "none" ? undefined : v))
+      .optional(),
+    /** The label prints as a vector: letters bold and upright (a, 2a + b), as exam papers print them. Off is never saved. */
+    vector: z
+      .boolean()
+      .transform((v) => v || undefined)
+      .optional(),
   })
   .strict();
 export const angleSchema = z
@@ -259,6 +276,12 @@ export function resolve(d: FigureDocument): Resolved {
       if (len(sub(b, a)) < 1e-6) throw Error(`${by} is placed along ${s.a}${s.b}, but those two points are in the same place.`);
       return add(a, mul(sub(b, a), s.t));
     }
+    if (s.type === "ratio") {
+      const a = need(s.a, by),
+        b = need(s.b, by);
+      if (len(sub(b, a)) < 1e-6) throw Error(`${by} divides ${s.a}${s.b}, but those two points are in the same place.`);
+      return add(a, mul(sub(b, a), s.m / (s.m + s.n)));
+    }
     if (s.type === "meet") {
       const m = lineMeet(need(s.a, by), need(s.b, by), need(s.c, by), need(s.d, by));
       if (!m) throw Error(`${by} is where ${s.a}${s.b} meets ${s.c}${s.d}, but those lines are parallel (or a line has no length).`);
@@ -293,7 +316,7 @@ export function resolve(d: FigureDocument): Resolved {
 
 /** A drawn straight piece in figure mm, with its marks. */
 /** A drawn line: a and b include any extension; mid is the middle of the side between its two points, where marks go. */
-export type Piece = { a: P; b: P; mid: P; style: LineStyle; ticks: number; arrows: number; id?: string };
+export type Piece = { a: P; b: P; mid: P; style: LineStyle; ticks: number; arrows: number; direction?: "ab" | "ba"; id?: string };
 /** An angle the figure marks: at vertex, from direction start, sweeping anticlockwise. */
 export type Slot = { id: string; vertex: P; start: number; sweep: number; name: string };
 export type Geometry = Resolved & { pieces: Piece[]; slots: Slot[]; obstacles: [P, P][] };
@@ -313,7 +336,7 @@ export function geometry(d: FigureDocument): Geometry {
     const a = at(s.a),
       b = at(s.b),
       u = unit(sub(b, a));
-    return { a: add(a, mul(u, -s.extend[0])), b: add(b, mul(u, s.extend[1])), mid: mul(add(a, b), 0.5), style: s.style, ticks: s.ticks, arrows: s.arrows, id: s.id };
+    return { a: add(a, mul(u, -s.extend[0])), b: add(b, mul(u, s.extend[1])), mid: mul(add(a, b), 0.5), style: s.style, ticks: s.ticks, arrows: s.arrows, direction: s.direction, id: s.id };
   });
   const slots: Slot[] = d.angles.map((g) => {
     const v = at(g.at),
@@ -334,6 +357,7 @@ export function placeRefs(place: Place): { points: string[]; circle?: string } {
     case "on":
       return { points: [], circle: place.circle };
     case "along":
+    case "ratio":
     case "tangents":
       return { points: [place.a, place.b] };
     case "meet":
@@ -508,6 +532,48 @@ export function printed(l: Label, view: View, isAngle = false): { text: string; 
   return { text: "", answer: false };
 }
 
+/** Bold letters are a little wider than regular ones (Times bold against Times). */
+const BOLD_WIDEN = 1.1;
+/** The outline that makes a regular letter bold, as a fraction of the type size (Times bold stems are about 0.05 em heavier). */
+const BOLD_STROKE = 0.045;
+type VectorPart = { text: string; bold: boolean } | { frac: string };
+/** A vector label's pieces: letters bold and upright (a, 2a + b), numbers and signs regular, fractions stacked, as exam papers print them. */
+function vectorParts(t: string): VectorPart[] {
+  const out: VectorPart[] = [];
+  for (const r of runs(t)) {
+    if (!("text" in r)) {
+      out.push({ frac: `${r.top}/${r.bottom}` });
+      continue;
+    }
+    for (const m of r.text.match(/[A-Za-z]+|[^A-Za-z]+/g) ?? []) out.push({ text: m, bold: /^[A-Za-z]/.test(m) });
+  }
+  return out;
+}
+const partWidth = (p: VectorPart, font: number) =>
+  "frac" in p ? textWidth(p.frac, font) : p.bold ? [...p.text].reduce((w, c) => w + glyphAdvance(c), 0) * font * BOLD_WIDEN : textWidth(p.text, font);
+/** The printed width of a label, in mm: a vector label's bold letters are wider. */
+export const labelWidth = (t: string, font: number, vector = false) => (vector ? vectorParts(t).reduce((w, p) => w + partWidth(p, font), 0) : textWidth(t, font));
+/** Centred label text at (x, cy); a vector label prints its letters bold and upright. */
+export function labelSvg(t: string, x: number, cy: number, font: number, fill: string, vector = false): string {
+  if (!vector) return textSvg(t, x, cy, font, fill);
+  const parts = vectorParts(t);
+  let left = x - parts.reduce((w, p) => w + partWidth(p, font), 0) / 2;
+  const out: string[] = [];
+  for (const p of parts) {
+    const w = partWidth(p, font);
+    if ("frac" in p) out.push(textSvg(p.frac, left + w / 2, cy, font, fill));
+    else {
+      const keep = /^\s|\s$/.test(p.text) ? ' xml:space="preserve"' : "";
+      // Bold letters are the regular face with a thin outline of their own colour: the print fonts have no bold face,
+      // and an outline prints the same in the SVG, PNG and PDF. It sits in a style so bold lines leave it alone.
+      const bold = p.bold ? ` stroke="${fill}" style="stroke-width:${n(font * BOLD_STROKE)}" stroke-linejoin="round"` : "";
+      out.push(`<text x="${n(left)}" y="${n(cy + font * 0.34)}" font-family="${FAMILY}" font-size="${n(font)}" fill="${fill}"${bold}${keep}>${esc(p.text)}</text>`);
+    }
+    left += w;
+  }
+  return out.join("");
+}
+
 /* ---------- Layout ---------- */
 
 const MARGIN = 2;
@@ -530,6 +596,8 @@ export type Layout = {
   angles: PlacedAngle[];
   sides: PlacedText[];
   names: { id: string; text: string; centre: P }[];
+  /** Tick marks across the side a point lies on (figure mm). */
+  ticks: { id: string; a: P; b: P }[];
   caption: P | null;
   issues: string[];
   notes: string[];
@@ -566,10 +634,10 @@ export const arcRadius = (sweep: number) => (sweep < 25 ? ARC + 4 : sweep < 45 ?
 /** Distance from a box's centre to its edge in direction u. */
 const reachOf = (u: P, w: number, h: number) => Math.abs(u.x) * w * 0.5 + Math.abs(u.y) * h * 0.5;
 
-/** Directions (degrees) of everything drawn out of a point: segment arms, lines through it, and a circle's curve. */
-function directionsAt(d: FigureDocument, g: Geometry, pid: string): number[] {
+/** Directions (degrees) of everything drawn out of a point: segment arms, lines through it, its tick and a circle's curve. */
+function directionsAt(d: FigureDocument, g: Geometry, pid: string, extra: number[] = []): number[] {
   const at = g.points.get(pid)!;
-  const out: number[] = [];
+  const out: number[] = [...extra];
   for (const s of d.segments) {
     const piece = g.pieces.find((p) => p.id === s.id)!;
     for (const end of [piece.a, piece.b]) {
@@ -613,6 +681,36 @@ function roomiest(dirs: number[], fallback = 90): number {
   return at;
 }
 
+/** Vector arrowheads, as Edexcel prints them: filled, about 2.5 mm long, centred on the middle of the side. */
+const ARROWHEAD = { length: 2.5, half: 0.95 };
+/** The three corners (figure mm) of a side's direction arrow, or null when it has none. Bold lines make it 1.5 times as large. */
+export function arrowhead(p: Piece, bold = false): [P, P, P] | null {
+  if (!p.direction) return null;
+  const k = bold ? BOLD_LINE_FACTOR : 1,
+    u = mul(unit(sub(p.b, p.a)), p.direction === "ab" ? 1 : -1),
+    w = perp(u);
+  const tip = add(p.mid, mul(u, (ARROWHEAD.length * k) / 2)),
+    back = add(p.mid, mul(u, (-ARROWHEAD.length * k) / 2));
+  return [tip, add(back, mul(w, ARROWHEAD.half * k)), add(back, mul(w, -ARROWHEAD.half * k))];
+}
+const TICK = 1.3;
+/**
+ * The line a ticked point sits on: the line it is placed along (along, ratio or foot), otherwise a
+ * drawn side passing through it (not at an end). Null when it is on no side.
+ */
+function tickedLine(d: FigureDocument, g: Geometry, p: Point): P | null {
+  const at = g.points.get(p.id)!;
+  const pl = p.place;
+  if (pl.type === "along" || pl.type === "ratio" || pl.type === "foot") return unit(sub(g.points.get(pl.b)!, g.points.get(pl.a)!));
+  for (const pc of g.pieces) {
+    const u = unit(sub(pc.b, pc.a)),
+      along = dot(sub(at, pc.a), u),
+      off = Math.abs(cross(u, sub(at, pc.a)));
+    if (off < 0.3 && along > 0.5 && along < len(sub(pc.b, pc.a)) - 0.5) return u;
+  }
+  return null;
+}
+
 /** The middle of the points joined to a segment, so a side's label can go outside its shape. */
 function shapeCentre(d: FigureDocument, g: Geometry, s: Segment): P {
   // Points joined to either end through other segments (one step), weighted equally.
@@ -644,9 +742,34 @@ export function layout(e: Envelope): Layout {
   const slots = new Map(g.slots.map((s) => [s.id, s]));
   const issues: string[] = [];
   const placed: Rect[] = [];
-  const clearOf = (box: Rect, pad = 0.5) => !g.obstacles.some(([a, b]) => hitsSegment(grow(box, pad), a, b)) && !placed.some((p) => overlaps(p, box));
+  const notes: string[] = [];
+  // Ticks across a side mark points on it; they are lines that text keeps clear of.
+  const ticks: Layout["ticks"] = [];
+  const tickDirs = new Map<string, number[]>();
+  for (const p of d.points) {
+    if (p.show !== "tick") continue;
+    const u = tickedLine(d, g, p);
+    if (!u) {
+      notes.push(`Point ${p.name || p.id} has a tick mark but is not on a side, so the tick does not print. Use a dot or a cross.`);
+      continue;
+    }
+    const at = g.points.get(p.id)!,
+      w = perp(u);
+    ticks.push({ id: p.id, a: add(at, mul(w, TICK)), b: add(at, mul(w, -TICK)) });
+    tickDirs.set(p.id, [heading(w), heading(mul(w, -1))]);
+  }
+  const obstacles: [P, P][] = [...g.obstacles, ...ticks.map((t): [P, P] => [t.a, t.b])];
+  const clearOf = (box: Rect, pad = 0.5) => !obstacles.some(([a, b]) => hitsSegment(grow(box, pad), a, b)) && !placed.some((p) => overlaps(p, box));
   // Dots and crosses are obstacles for text too.
-  for (const p of d.points) if (p.show !== "none") placed.push(boxAt(g.points.get(p.id)!, 1.6, 1.6));
+  for (const p of d.points) if (p.show === "dot" || p.show === "cross") placed.push(boxAt(g.points.get(p.id)!, 1.6, 1.6));
+  // So are vector arrowheads.
+  for (const pc of g.pieces) {
+    const head = arrowhead(pc, d.lines === "bold");
+    if (!head) continue;
+    const xs = head.map((q) => q.x),
+      ys = head.map((q) => q.y);
+    placed.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
+  }
 
   const angles: PlacedAngle[] = [];
   for (const a of d.angles) {
@@ -697,7 +820,7 @@ export function layout(e: Envelope): Layout {
   const sides: PlacedText[] = [];
   for (const s of d.segments) {
     const text = { pupil: printed(s.label, "pupil").text, answer: printed(s.label, "answer").text };
-    const w = Math.max(text.pupil ? textWidth(text.pupil, font) : 0, text.answer ? textWidth(text.answer, font) : 0);
+    const w = Math.max(text.pupil ? labelWidth(text.pupil, font, s.vector) : 0, text.answer ? labelWidth(text.answer, font, s.vector) : 0);
     if (!w) continue;
     const h = Math.max(textHeight(text.pupil, font), textHeight(text.answer, font));
     const a = g.points.get(s.a)!,
@@ -734,7 +857,7 @@ export function layout(e: Envelope): Layout {
     const at = g.points.get(p.id)!;
     const w = textWidth(p.name, font),
       h = font * 1.05;
-    const best = roomiest(directionsAt(d, g, p.id));
+    const best = roomiest(directionsAt(d, g, p.id, tickDirs.get(p.id)));
     let centre: P | null = null;
     search: for (let dist = 0.9; dist < 12; dist += 0.3)
       for (const off of [0, -12, 12, -24, 24, -36, 36, -50, 50]) {
@@ -770,6 +893,10 @@ export function layout(e: Envelope): Layout {
     take(sub(c.c, { x: c.r, y: c.r }));
   }
   for (const p of g.points.values()) take(p);
+  for (const t of ticks) {
+    take(t.a);
+    take(t.b);
+  }
   for (const l of angles) {
     const reach = l.radius + (d.angles.find((a) => a.id === l.id)!.shade ? 1.5 : 0.3);
     for (let i = 0; i <= 16; i++) take(add(l.slot.vertex, mul(dir(l.slot.start + (l.slot.sweep * i) / 16), reach)));
@@ -807,7 +934,7 @@ export function layout(e: Envelope): Layout {
   height = Math.ceil(height * 10) / 10;
   if (width > 270) issues.push(`The figure is ${n(width / 10)} cm wide. Make it smaller.`);
   if (height > 270) issues.push(`The figure is ${n(height / 10)} cm tall. Make it smaller.`);
-  return { width, height, font, map, unmap, geometry: g, angles, sides, names, caption, issues, notes: teacherNotes(d, g) };
+  return { width, height, font, map, unmap, geometry: g, angles, sides, names, ticks, caption, issues, notes: [...teacherNotes(d, g), ...notes] };
 }
 
 /** Teacher-only notes (never printed): a right-angle mark on an angle drawn far from 90°, and repeated point names. */
@@ -924,6 +1051,12 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     }
   }
   if (marks.length) out.push(`<path d="${marks.join("")}" fill="none" stroke="black" stroke-width="${THIN}" stroke-linejoin="round"/>`);
+  // Vector direction arrows: filled heads centred on the middle of the side; ticks across a side at a point on it.
+  for (const p of geo.pieces) {
+    const head = arrowhead(p, d.lines === "bold");
+    if (head) out.push(`<path class="vector-arrow" d="M${head.map(pt).join("L")}Z" fill="black" stroke="none"/>`);
+  }
+  if (g.ticks.length) out.push(`<path d="${g.ticks.map((t) => `M${pt(t.a)}L${pt(t.b)}`).join("")}" fill="none" stroke="black" stroke-width="${MAIN}" stroke-linecap="round"/>`);
   for (const p of d.points) {
     const m = map(geo.points.get(p.id)!);
     if (p.show === "dot") out.push(`<circle cx="${n(m.x)}" cy="${n(m.y)}" r="0.5" fill="black"/>`);
@@ -932,11 +1065,12 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   const texts: string[] = [];
   for (const l of [...g.angles, ...g.sides]) {
     const isAngle = "slot" in l;
-    const lab = isAngle ? d.angles.find((a) => a.id === l.id)!.label : d.segments.find((s) => s.id === l.id)!.label;
+    const seg = isAngle ? undefined : d.segments.find((s) => s.id === l.id)!;
+    const lab = seg ? seg.label : d.angles.find((a) => a.id === l.id)!.label;
     const p = printed(lab, view, isAngle);
     if (!p.text) continue;
     const c = map(l.centre);
-    texts.push(textSvg(p.text, c.x, c.y, g.font, p.answer ? ANSWER_COLOUR : "black"));
+    texts.push(labelSvg(p.text, c.x, c.y, g.font, p.answer ? ANSWER_COLOUR : "black", !!seg?.vector));
   }
   for (const nm of g.names) {
     const c = map(nm.centre);
@@ -964,7 +1098,9 @@ export function altText(e: Envelope): string {
   if (sides.length) parts.push(`lengths ${sides.join(", ")}`);
   const given = d.angles.filter((a) => a.label.state === "value").map((a) => `angle ${nameOf(d, a.from)}${nameOf(d, a.at)}${nameOf(d, a.to)} ${degrees(a.label.text)}`);
   if (given.length) parts.push(given.join(", "));
-  const letters = [...d.angles, ...d.segments].filter((x) => x.label.state === "symbol").map((x) => x.label.text);
+  const vectors = d.segments.filter((s) => (s.direction || s.vector) && s.label.state === "symbol").map((s) => `${nameOf(d, s.direction === "ba" ? s.b : s.a)}${nameOf(d, s.direction === "ba" ? s.a : s.b)} ${s.label.text}`);
+  if (vectors.length) parts.push(`vectors ${vectors.join(", ")}`);
+  const letters = [...d.angles, ...d.segments.filter((s) => !((s.direction || s.vector) && s.label.state === "symbol"))].filter((x) => x.label.state === "symbol").map((x) => x.label.text);
   if (letters.length) parts.push(`marked ${letters.join(", ")}`);
   return parts.join("; ") + (d.notToScale ? ". Not accurately drawn." : ".");
 }

@@ -1184,7 +1184,10 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
   const fx = x0 + W - M.figW;
   out.push(rect(fx + 0.17, top + 0.17, M.figW - 0.35, midH - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
   if (front.picture.length) {
-    const fig = items(front.picture as Item[], M.figW - 2 * (S.cardPad - 0.6), { ...ctx, where: { lesson: 0, page: 1 }, tooWide: (_t, width, room) => `The cover picture is ${n(width)} mm wide; the picture box holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0);
+    // A copy of ctx for its own place and message; hand its diagram count back so later ids stay unique.
+    const figCtx: BCtx = { ...ctx, where: { lesson: 0, page: 1 }, tooWide: (_t, width, room) => `The cover picture is ${n(width)} mm wide; the picture box holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` };
+    const fig = items(front.picture as Item[], M.figW - 2 * (S.cardPad - 0.6), figCtx, 0);
+    ctx.diagrams = figCtx.diagrams;
     if (fig.h > midH - 2) issues.push({ lesson: 0, page: 1, message: `The cover picture is ${n(fig.h)} mm tall; the picture box holds ${n(midH - 2)} mm. Use a smaller grid: it is never shrunk.` });
     out.push(at(fig, fx + S.cardPad - 0.6, top + Math.max(1, (midH - fig.h) / 2)));
   } else issues.push({ lesson: 0, page: 1, message: "The cover has no picture: add one diagram from the booklet, drawn by its tool (N50)." });
@@ -1282,7 +1285,10 @@ function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: 
     const picW = Math.min(wide ? W - 2.4 - F.pad - 2.4 - F.minText : F.maxPic, natural);
     const textW = cardW - picW - 2.4 - F.pad - 2.4;
     if (textW < F.minText) issues.push({ lesson: 0, page: pageNo, message: `The picture for "${w.word}" is ${n(picW)} mm wide, leaving ${n(textW)} mm for its meaning: use a smaller grid (it is never shrunk).` });
-    const pic = w.picture.length ? items(w.picture as Item[], picW, { ...ctx, where: { lesson: 0, page: pageNo }, tooWide: (_t, width, room) => `The picture for "${w.word}" is ${n(width)} mm wide; its card holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0) : { h: 0, svg: "" };
+    // Each picture needs its own SVG ids (clip paths), so the diagram count carries from word to word.
+    const picCtx: BCtx = { ...ctx, where: { lesson: 0, page: pageNo }, tooWide: (_t, width, room) => `The picture for "${w.word}" is ${n(width)} mm wide; its card holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` };
+    const pic = w.picture.length ? items(w.picture as Item[], picW, picCtx, 0) : { h: 0, svg: "" };
+    ctx.diagrams = picCtx.diagrams;
     if (!w.picture.length) issues.push({ lesson: 0, page: pageNo, message: `"${w.word}" has no picture: give every word a tool-drawn picture or a worked line (N50).` });
     const word = para(w.word, textW, st, { size: F.word, style: "bold", fill: st.navy, maths: ctx.maths });
     const meaning = para(w.meaning, textW, st, { size: F.meaning, maths: ctx.maths });

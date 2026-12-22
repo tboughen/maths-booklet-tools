@@ -1833,7 +1833,7 @@
   "schemaVersion": 1,
   "contentHash": "91fe7eafb6db8e67b13b34f6a7576c487129bdcbdda6df778a11b76eeec3f829",
   "pupilSvg": "f69973a0c58fef2eef1b9c03a8ae9f34e18b20673d997f201e420065cf83855e",
-  "answerSvg": "21943a0394c8275b436746f5c7f58eae630277e76e1bcb46d2fe1b91652081cd"
+  "answerSvg": "6cec47c54dcc3cf9a4b48a7f1a178b55c1a4c1dacb1a6fde3b6152d6bc8dd4de"
  },
  "patterns/example-grey-border-draw-worked": {
   "schemaVersion": 1,
@@ -1917,7 +1917,7 @@
   "schemaVersion": 1,
   "contentHash": "2ba93e7833e40cb37e32c105394ae6ae90ac76d077b3578d2a9e6a909ff9fc8c",
   "pupilSvg": "3f481cb47e5d8656f05f29889615bdd7c5799f2336fbe23b7e63c0f18c57e3ee",
-  "answerSvg": "6305b0de17613d65d9122f57e434725cd60fafde3a190a296ef5f43b482b82e8"
+  "answerSvg": "f16e8c18f012f7103a2e5c891d133cfe3fcf64d615cecc80e16bc4672a33138d"
  },
  "calculator-display/default": {
   "schemaVersion": 1,
