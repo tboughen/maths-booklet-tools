@@ -125,7 +125,58 @@ def cut_schemes(src, pages, outroot, pid, numbers=None):
     return {n: [b[0] for b in v] for n, v in by_q.items()}
 
 
-QLABEL = re.compile(r'^(\d+)\s*(\(.*)?$')
+QLABEL = re.compile(r'^Q?(\d{1,2})\.?(\(.*|[a-h](\(.*)?)?$')
+QWORDS = {'Question', 'Questions', 'Qu', 'Qu.', 'Qn', 'Qn.', 'Q', 'Q.', 'Que', 'Que.', 'Ques', 'Ques.', 'Number', 'No.', 'No'}
+
+
+def isq(t):
+    return t in QWORDS or t.startswith('Que')
+
+
+def _scheme_heads(page, words):
+    """[(top, question-column words below the header)] for each 'Question | Scheme | Marks' header row on
+    the page. The header may span two lines ('Question / Number') and the question column may be headed
+    'Qu', 'Question' or nothing at all."""
+    heads = []
+    for s in sorted(words, key=lambda w: w[1]):
+        if s[4] not in ('Scheme', 'Schemes'):
+            continue
+        row = [x for x in words if abs(x[1] - s[1]) < 10]
+        if not [x for x in row if x[4].rstrip('s') == 'Mark' and x[0] > s[2] + 40]:
+            continue
+        qw = [x for x in words if isq(x[4]) and x[2] < s[0] - 5 and abs(x[1] - s[1]) < 14]
+        band = row + qw
+        top, bottom = min(x[1] for x in band), max(min(x[3], x[1] + 16) for x in band)
+        if heads and abs(heads[-1][0] - top) < 14:
+            continue
+        if qw:
+            c0, c1 = min(x[0] for x in qw) - 30, max(x[2] for x in qw) + 15
+        else:
+            c0, c1 = 0, min(s[0] - 40, 140)
+        beside = None  # 'Question 10': the number written on the header row
+        for q in qw:
+            for x in sorted(row, key=lambda x: x[0]):
+                if q[2] < x[0] < q[2] + 40 and re.match(r'^\d{1,2}$', x[4]):
+                    beside = int(x[4])
+        heads.append((top, bottom, c0, c1, beside))
+    return heads
+
+
+def _label(words, y0, y1, c0, c1):
+    """The question number first in the question column between y0 and y1, or None."""
+    col = sorted([w for w in words if y0 < w[1] < y1 and c0 <= w[0] < c1
+           and not isq(w[4])], key=lambda w: (w[1], w[0]))
+    if not col:
+        return None, False
+    x = min(w[0] for w in col)  # the number is the leftmost thing in its row
+    col = [w for w in col if w[0] < x + 25]
+    for w in col:  # a note may come first ('N.B. ...'); a part label '(c)' means the question goes on
+        m = QLABEL.match(w[4])
+        if m:
+            return int(m.group(1)), True
+        if w[4].startswith('('):
+            break
+    return None, True
 
 
 def cut_page_schemes(src, outroot, pid, numbers=None):
@@ -134,48 +185,76 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
     before). Each page piece is cropped to its content and kept as one page of <pid>_Q<n>/scheme.pdf
     (scheme-<i>.png). Returns {n: [source pages]}."""
     doc = pymupdf.open(src)
-    owner, current = {}, None
-    for pi, page in enumerate(doc):
+    pages = []
+    for page in doc:
         words = page.get_text('words')
         text = ' '.join(w[4] for w in words)
         if not words or ('Pearson Education Limited' in text and len(words) < 60):
-            continue  # blank page or the closing company notice
-        heads = []
+            words = []  # blank page or the closing company notice
+        pages.append(words)
+    # every header with the number written first in its question column (beside it, under it, or at the
+    # top of the next page when the header ends a page); questions are numbered 1, 2, 3 ... in order
+    # A question may open with its own title line ('Question 15', general points) above its header.
+    starts, expected = {}, 1
+    for pi, words in enumerate(pages):
+        h = doc[pi].rect.height
+        events = []
+        for top, bottom, c0, c1, beside in _scheme_heads(doc[pi], words):
+            n, seen = (beside, True) if beside else _label(words, top - 2, bottom + 55, c0, c1)
+            if not seen and bottom > h - 110:
+                for pj in range(pi + 1, min(pi + 3, len(pages))):
+                    if pages[pj]:
+                        nh = _scheme_heads(doc[pj], pages[pj])
+                        y0 = nh[0][1] if nh and nh[0][0] < 120 else 0
+                        n, _ = _label(pages[pj], y0, y0 + 120, c0, c1)
+                        break
+            events.append((top, n))
+        lines = {}
         for w in words:
-            row = [x for x in words if abs(x[1] - w[1]) < 4]
-            if w[4] in ('Question', 'Qu', 'Qu.') and w[0] < 120 and \
-                    {'Scheme', 'Marks', 'Mark'} & {x[4] for x in row} and \
-                    not [x for x in row if x[0] < w[0] - 2]:
-                # the number is beside 'Qu' on the header row, or first in the question column under it
-                beside = [x for x in row if w[2] < x[0] < w[2] + 30]
-                below = sorted([x for x in words if w[3] - 2 < x[1] < w[3] + 40 and x[0] < w[0] + 45],
-                               key=lambda x: (x[1], x[0]))
-                m = None
-                for cand in beside[:1] + below[:1]:
-                    m = m or QLABEL.match(cand[4])
-                n = int(m.group(1)) if m else None
-                if n is not None and current is not None and n not in (current, current + 1):
-                    n = None  # a number in the scheme text, not a new question
-                heads.append((w[1], n))
-        cuts = [(0, current)] + heads
+            lines.setdefault(w[5:7], []).append(w)
+        for ln in lines.values():
+            m = re.match(r'^Question (\d{1,2})$', ' '.join(w[4] for w in ln))
+            if m and not [e for e in events if abs(e[0] - ln[0][1]) < 10]:
+                events.append((min(w[1] for w in ln), int(m.group(1))))
+        cells = [d['rect'] for d in doc[pi].get_drawings()]
+        for top, n in sorted(events):
+            if n == expected:
+                # cut at the top of the header's drawn cell (its shading and top rule), not at its words
+                edge = [r.y0 for r in cells if top - 20 < r.y0 <= top and r.y1 >= top - 1]
+                starts.setdefault(pi, []).append(min(edge + [top]) - 1)
+                expected += 1
+    owner, current = {}, 0
+    for pi, page in enumerate(doc):
+        words = pages[pi]
+        if not words:
+            continue
+        lines = {}
+        for w in words:
+            lines.setdefault(w[5:7], []).append(w)
+        headings = {w[:7] for ln in lines.values() if len(ln) <= 6 and ln[0][4].lower() == 'section' for w in ln}
+        cuts = [(0, current)] + [(y, None) for y in starts.get(pi, [])]
         for k, (y0, n) in enumerate(cuts):
-            n = n if n is not None else current
+            if k:
+                current += 1
+            n = current
             y1 = cuts[k + 1][0] if k + 1 < len(cuts) else page.rect.height
-            current = n
-            if n is None:
+            if not n:
                 continue
-            top = y0 - 6 if k else 0
-            boxes = [pymupdf.Rect(w[:4]) for w in words] + [d['rect'] for d in page.get_drawings()]
-            boxes = [b for b in boxes if b.y0 >= top and b.y1 <= y1 - 2 and b.y1 < page.rect.height - 20
-                     and b.height < page.rect.height * 0.9]
-            if not [b for b in boxes if b.height > 0]:
-                continue
+            top = y0 if k else 0
+            inside = lambda b: b.y0 >= top and b.y1 <= y1 - 2 and b.y1 < page.rect.height - 20 and \
+                b.height < page.rect.height * 0.9
+            texts = [pymupdf.Rect(w[:4]) for w in words if w[:7] not in headings]
+            if not [b for b in texts if inside(b) and b.height > 0]:
+                continue  # nothing but a 'Section B: Mechanics' heading or rules
+            boxes = [b for b in texts + [d['rect'] for d in page.get_drawings()] if inside(b)]
             box = pymupdf.Rect(boxes[0])
             for b in boxes[1:]:
                 box |= b
             if box.height < 12:
                 continue
-            owner.setdefault(n, []).append((pi, (box + (-4, -4, 4, 4)) & page.rect))
+            box = (box + (-4, -4, 4, 4)) & page.rect
+            box.y0, box.y1 = max(box.y0, top), min(box.y1, y1 - 1)  # never show the question before or after
+            owner.setdefault(n, []).append((pi, box))
     os.makedirs(outroot, exist_ok=True)
     result = {}
     for n, pieces in sorted(owner.items()):
