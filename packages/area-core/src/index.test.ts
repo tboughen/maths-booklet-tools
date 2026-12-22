@@ -219,3 +219,23 @@ describe("label spacing (a13.05 sign-off, 13 Dec 2026)", () => {
     expect(texts[1][1]).toContain('xml:space="preserve"');
   });
 });
+
+describe("changing the shape (audit GEO-09)", () => {
+  it("a new preset brings its own labels, so the L shape's 7 cm and 12 cm are not left on a rectangle", () => {
+    const e = core.withPreset(core.create(), "rectangle");
+    expect(e.document.labels.map((l) => [l.id, l.text])).toEqual([["e1", "12 cm"], ["e2", "7 cm"]]);
+    expect(core.presetOf(e.document)).toBe("rectangle");
+  });
+  it("names the current shape, and none once a corner is moved", () => {
+    for (const p of core.PRESETS) expect(core.presetOf(core.starter(p).document)).toBe(p);
+    const e = core.starter("rectangle");
+    const s = e.document.shape;
+    if (s.type === "polygon") s.corners[2] = { x: 70, y: 40 };
+    expect(core.presetOf(e.document)).toBeNull();
+  });
+  it("keeps the teacher's area answer", () => {
+    const e = core.create();
+    e.document.labels.push(core.label("area", "", "hidden", "85 cm²"));
+    expect(core.withPreset(e, "trapezium").document.labels.some((l) => l.id === "area" && l.answer === "85 cm²")).toBe(true);
+  });
+});

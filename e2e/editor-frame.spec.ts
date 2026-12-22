@@ -12,9 +12,9 @@ const frame = (page: Page) =>
     const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = box(".site-page:not([hidden]) .editor-card"), stage = box(selector), settings = box(".site-page:not([hidden]) .inspector-stack");
     const foot = box(".site-page:not([hidden]) .editor-card > .editor-foot");
-    // The Start from strip of examples (campaign change 3) sits between the toolbar and the stage.
+    // The Start from strip (campaign change 3, 22 Dec 2026) is screen-only room above the stage that the teacher can hide.
     const strip = document.querySelector(".site-page:not([hidden]) .editor-card .start-from")?.getBoundingClientRect().height ?? 0;
-    return { strip, page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height };
+    return { page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height, strip };
   }, STAGE);
 
 for (const tool of toolIds)
@@ -28,7 +28,9 @@ for (const tool of toolIds)
     expect(at.settingsBottom).toBeLessThanOrEqual(1080);
     expect(at.stageBottom).toBeLessThanOrEqual(1080);
     // Two tools keep their own entry grid under the diagram; the rest give it nearly everything.
+    // A Start from strip shares that room with the stage; hiding it gives the stage the rest.
     expect(at.stage + at.strip).toBeGreaterThanOrEqual(["two-way-table", "sample-space"].includes(tool) ? 480 : 800);
+    expect(at.strip, "the Start from strip stays one row of cards").toBeLessThanOrEqual(150);
     expect(Math.abs(at.footTop - at.stageBottom), "the foot strip is straight under the stage").toBeLessThanOrEqual(1);
     expect(at.foot, "one row at this width").toBeLessThanOrEqual(40);
   });
@@ -212,13 +214,10 @@ test("on a tall window long settings scroll under the diagram, which stays where
   await page.setViewportSize({ width: 1080, height: 1920 });
   await page.goto("/tools/bar-model");
   await expect(page.locator(STAGE)).toBeVisible();
-  // Bar modelling folds most of its settings into More options (22 Dec 2026); opened, they are longer than the room.
-  const more = page.locator(".site-page:not([hidden])").getByRole("button", { name: "More options", exact: true });
-  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
   const before = await tall(page);
   expect(before.workspace.scroll, "Bar modelling's settings are longer than the room left").toBeGreaterThan(100);
   const shown = page.locator(".site-page:not([hidden])");
-  const last = shown.locator(".inspector-stack button:visible").last();
+  const last = shown.locator(".inspector-stack button").last();
   await expect(last).not.toBeInViewport();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
@@ -242,14 +241,12 @@ test("on a tall window the action bar keeps its words, and gives them up only wh
   };
   // [width, height, tool, Examples and Start again show their words, the copy buttons show their icons]
   for (const [width, height, tool, examples, copyIcon] of [
-    // Bar modelling has a Show answers switch since 22 Dec 2026 (USE-16), so it gives up Examples' words like elevations.
-    [1080, 1920, "bar-model", false, true], [1000, 1300, "graph", true, true],
+    [1080, 1920, "bar-model", true, true], [1000, 1300, "graph", true, true],
     [1080, 1920, "elevations", false, true], [1037, 1400, "elevations", false, false], [1173, 1600, "elevations", true, true],
     // Exactly four fifths, a 1280 x 1024 monitor turned on its side, counts as tall.
-    [1024, 1280, "bar-model", false, false],
+    [1024, 1280, "bar-model", true, true],
     // Not tall: the steps of a wide window still apply.
-    // (Number line: a tool with no answers switch. With one, the bar wraps at 1080 x 1100 in every tool, see the campaign report.)
-    [1080, 1100, "number-line", false, false], [1279, 900, "number-line", false, true], [1280, 900, "number-line", true, true],
+    [1080, 1100, "bar-model", false, false], [1279, 900, "bar-model", false, true], [1280, 900, "bar-model", true, true],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`/tools/${tool}`);
@@ -263,9 +260,7 @@ test("on a tall window nothing done in the settings resizes the diagram", async 
   await expect(page.locator(STAGE)).toBeVisible();
   const before = await tall(page);
   const shown = page.locator(".site-page:not([hidden])");
-  // "Precise axis ranges" starts open; open the rest, including the folded "More options".
-  await shown.locator(".inspector-stack summary").filter({ hasText: "Exam-style axes and grid" }).click();
-  await shown.locator(".md-fold-toggle").filter({ hasText: "More options" }).click();
+  for (const name of ["Precise axis ranges", "Exam-style axes and grid", "Print settings"]) await shown.locator(".inspector-stack summary").filter({ hasText: name }).click();
   const after = await tall(page);
   expect(after.workspace.scroll, "the settings are now longer than the room left").toBeGreaterThan(0);
   expect(after.card).toEqual(before.card);

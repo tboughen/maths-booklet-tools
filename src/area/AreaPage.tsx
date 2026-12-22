@@ -41,9 +41,10 @@ import {
   PARTS,
   PRESET_NAMES,
   PRESETS,
-  presetShape,
   printed,
   prune,
+  presetOf,
+  withPreset,
   renderSvg,
   starter,
   stretch,
@@ -404,9 +405,23 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
     const k = v / size[axis];
     return setShape((n) => Object.assign(n, stretch(n, axis === "width" ? k : 1, axis === "height" ? k : 1)), axis === "width" ? "change width" : "change height");
   }
+  /**
+   * A new shape comes with its own example labels, so no old length is left on the wrong side (GEO-09). The old shape
+   * and labels are one Undo away, and the message says so.
+   */
   function applyPreset(p: Preset) {
-    // A new shape lets go of the selection even when its outline has the same form.
-    if (setShape((n) => Object.assign(n, presetShape(p)), "change shape")) setSelected(null);
+    if (blocked) return;
+    let next: Envelope;
+    try {
+      next = prune(withPreset(e, p));
+    } catch (err) {
+      return setMessage(err instanceof Error ? err.message : String(err));
+    }
+    if (commit(next, `change shape to ${PRESET_NAMES[p].toLowerCase()}`)) {
+      setSelected(null);
+      const words = next.document.labels.filter((l) => l.state === "value").map((l) => l.text);
+      setMessage(`${PRESET_NAMES[p]}${words.length ? ` with its example lengths (${words.join(", ")})` : ""}. Click a label to change it. Undo brings back the old shape and labels.`);
+    }
   }
   function setHole(next: Hole | null) {
     setShape((n) => {
@@ -417,6 +432,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(answerSvg), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
   const anchors = hitAnchors(e, g);
+  const currentPreset = presetOf(d);
   const slotName = (id: string) => slots.find((x) => x.id === id)?.name ?? id;
   const mmField = (labelText: string, value: number, apply: (v: number) => boolean, min: number, max: number) => (
     <DraftField
@@ -679,19 +695,19 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                 Double-click a label for a pupil space.
               </PupilSpaceHint>
             </FoldCard>
-            <FoldCard tool="area" title="Shape" icon={Square} defaultOpen summary={s.type === "circle" ? "Circle" : `${s.arcs.length} corners`}>
+            <FoldCard tool="area" title="Shape" icon={Square} defaultOpen summary={currentPreset ? PRESET_NAMES[currentPreset] : s.type === "circle" ? "Circle" : `Your own shape, ${s.arcs.length} corners`}>
               <div className="pt-fields">
                 <label>
-                  Start from
+                  Shape
                   <select
                     aria-label="Start from a shape"
-                    value=""
+                    value={currentPreset ?? ""}
                     disabled={blocked}
                     onChange={(ev) => {
                       if (ev.target.value) applyPreset(ev.target.value as Preset);
                     }}
                   >
-                    <option value="">Choose a shape…</option>
+                    <option value="">{currentPreset ? "Choose a shape…" : "Your own shape"}</option>
                     {PRESETS.map((p) => (
                       <option key={p} value={p}>
                         {PRESET_NAMES[p]}
@@ -712,7 +728,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                   </>
                 )}
               </div>
-              <p className="pt-note">Labels stay on their sides when the shape changes. The drawing does not have to match the lengths you print.</p>
+              <p className="pt-note">A new shape brings its own example lengths; changing the width or height keeps your labels. The drawing does not have to match the lengths you print.</p>
               {s.type === "circle" && (
                 <>
                   <div className="pt-fields">

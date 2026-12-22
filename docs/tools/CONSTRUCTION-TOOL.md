@@ -9,9 +9,36 @@ Code: `packages/construction-core` (schema, geometry, explicit construction help
 `packages/construction-core/src/interchange.ts` (connector adapter). MCP access is the `construction` kind of the
 generic connector tools (see [the diagram registry](DIAGRAM-REGISTRY.md)); drawings can be placed in worksheets and
 booklets. The website editor is `src/construction/ConstructionPage.tsx` at `/tools/construction`: drag or nudge
-points (moving waits until saved constructions are removed, so their arcs stay true), add lines and marks, add the
-seven ruler-and-compass constructions (saved as answers by default), shaded regions, measure on request, and choose
-the drawing size, grid, border and caption. The connector returns an editor link to it.
+points, add lines and marks, add the seven ruler-and-compass constructions (saved as answers by default), shaded
+regions, measure on request, and choose the drawing size, grid, border and caption. The connector returns an editor
+link to it.
+
+### Editor (campaign, 22 December 2026)
+
+- **Constructions follow their points (GEO-20).** Dragging or nudging a point rebuilds every construction that uses
+  it (`movePointWithConstructions` in `packages/construction-core/src/follow.ts`). How a saved group was built is
+  inferred by rebuilding it from candidate inputs and comparing the parts (`recipeOf`), so old files need no new
+  fields. Roles, label text, marks, dashes and a perpendicular bisector's line length are kept; a default compass
+  radius is re-chosen. A move that would make a construction impossible is refused with the reason and the point
+  stays where it was. The drag shows the redrawn constructions live; one drop is one undo step, and the status line
+  says what was redrawn ("Moved B; perpendicular bisector of AB redrawn. Undo puts it back.").
+- **Teacher names, never ids (GEO-24).** Lists and messages name constructions as "Perpendicular bisector of AB",
+  "Locus 3 cm from C" or "Bisector of angle PVQ" (`src/construction/constructionNames.ts`); points by their label.
+  Teacher notes give the advice without rule codes.
+- **Draw from a point (GEO-22).** Double-click empty paper to add a point there. A selected point's box starts with
+  its label, then "Draw from P": choose a second point (the nearest by default) and Join, Perpendicular bisector,
+  Bearing of Q from P, or a circle round P of a typed radius. These are answers by default (a tick turns that off).
+  Exact position and the mark sit under "Position and mark".
+- **Bearings reuse the north line (GEO-23).** `addBearing` uses a north line already at the first point instead of
+  drawing a second, and adds the line from A to B if it is missing (with the bearing's role). The label starts empty:
+  nothing is measured until Measure is pressed. The connector does the same when `northLine` is left out (a bearing
+  with no north object at its start still draws its own).
+- **Settings column.** Cards: What pupils see, Points, "On the drawing" (lines, marks, constructions and regions in
+  the drawing) and a folded "More options" with Lines and marks, Ruler and compass constructions, Shaded regions and
+  Drawing. A Start from strip offers the examples.
+- **Diagram NOT accurately drawn (GEO-27).** `drawnMismatches` lists shown given "N cm" lengths and "N°" angles that
+  disagree with the true-size drawing (hidden labels are never measured). The editor then offers one button to print
+  the note; nothing changes until it is pressed.
 
 ## Physical size
 

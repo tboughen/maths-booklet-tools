@@ -8,14 +8,20 @@ elevations) and GM8.09 (construct a shape from its plans and elevations, includi
 Code: `packages/elevation-core` (height map, views, isometric projection, layout, SVG, examples) and its
 `interchange.ts` connector adapter. MCP access is the `elevations` kind of the generic tools; drawings can be placed
 in worksheets and booklets. The website editor is `src/elevations/ElevationsPage.tsx` at `/tools/elevations`: a
-height grid (front at the bottom, rows added at the back), the panel list (view, drawn/blank/answer, label, grid
-size, order) and print settings. The connector returns an editor link to it.
+plan grid to build on (front at the bottom, rows added at the back), the panel list (view, drawn/blank/answer, label,
+grid size, order) and print settings.
+
+Building (GEO-19, 22 December 2026): each plan square is a button showing its cube count; click it to add a cube
+(− takes one off; the last cube is never removed). "Build on the 3D drawing" turns the isometric panel into a
+building surface: click a face to put a cube against it, Shift-, Alt- or right-click a cube to take it off. The
+faces come from the renderer (`Built.faces`, editor only, never exported) and `clickCube(heights, face, remove)`
+applies one click; each click is one undo step. A Start from strip offers the examples. The connector returns an editor link to it.
 
 ## Document
 
 - `heights[row][column]`: cubes on each square, row 0 at the front, column 0 at the left; up to 6 × 6 squares and
   6 cubes high.
-- `panels` (1-6), printed left to right and wrapped at `maxWidthCm`: `isometric`, `plan`, `front` or `side`, each
+- `panels` (1-6), printed left to right and wrapped at `maxWidthCm` (default 17 cm since December 2026, so a new diagram fits A4 portrait; saved files keep their own width): `isometric`, `plan`, `front` or `side`, each
   `drawn` (both copies), `blank` (empty grid only) or `answer` (empty grid for pupils, drawn on the answer copy),
   with a label (default Plan, Front elevation, Side elevation) and an optional empty-grid size in squares.
 - `unitCm` (0.5, 1 or 2): printed cube edge on the cm-square grids. The isometric drawing uses 1 cm isometric paper;

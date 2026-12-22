@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { solidsGallery } from "../examples/galleryCatalogue";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
@@ -59,7 +60,9 @@ import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
 import "../area/area.css";
 import "../figures/figures.css";
+import "./solids.css";
 import "../site/settings-kit.css";
+import { pointWords, sectionOf, sectionSize, solidWords, SECTION_KINDS, SECTION_NAMES, type SectionKind } from "../../packages/solid-core/src/words";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { OptionsBox } from "../site/OptionsBox";
@@ -68,7 +71,7 @@ import { PupilSpaceHint } from "../site/LabelTargets";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { commonVisibility, TARGET_TIP, TARGET_TIP_SPACE, togglePupilSpace, visibilityStep, visibilityWords, type Visibility } from "../editor-kit/visibility";
 import { houseVisibility, withHouseVisibility } from "../editor-kit/houseLabelVisibility";
-import { Box, Eye, Plus, Printer, Rotate3d } from "lucide-react";
+import { Box, Eye, Plus, Printer } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:solids:v1");
 type View = "pupil" | "answer";
@@ -328,7 +331,11 @@ function LabelFields({ value, isAngle, name, disabled, onChange, onVisibility, o
   );
 }
 
+/** The "Start from" strip (campaign change 3): plain examples first, one press each, Undo puts the teacher"s back. */
+const START_FROM = ["solids-plain-cuboid", "solids-plain-triangular-prism", "solids-plain-cylinder", "solids-plain-cone", "solids-plain-square-pyramid", "solids-plain-sphere"];
+
 export default function SolidsPage({ active = true }: { active?: boolean }) {
+  const [startedFrom, setStartedFrom] = useState<{ id: string; text: string } | null>(null);
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
     history = documentHistory.history;
@@ -370,20 +377,27 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
     setSelected(key);
     setBoxAnchor(anchor);
   };
-  const nameOf = (pid: string) => d.names.find((x) => x.id === pid)?.text || pid;
+  // Teacher words: a corner by its printed name or where it is, a solid by its shape; never an internal id (GEO-12).
+  const nameOf = (pid: string) => pointWords(d, pid);
+  const solidTitle = (sid: string) => {
+    const s = d.solids.find((x) => x.id === sid)!;
+    const same = d.solids.filter((x) => solidWords(x) === solidWords(s));
+    return same.length > 1 ? `${solidWords(s)} ${same.indexOf(s) + 1}` : solidWords(s);
+  };
   const describe = (kind: Kind, id: string) => {
-    if (kind === "solid") return `${TYPE_NAMES[d.solids.find((s) => s.id === id)!.type]} ${id}`;
+    if (kind === "solid") return solidTitle(id);
     if (kind === "point") return `Point ${nameOf(id)}`;
     if (kind === "line") {
       const l = d.lines.find((x) => x.id === id)!;
-      return `Line ${nameOf(l.a)}${nameOf(l.b)}`;
+      return `Line from ${nameOf(l.a)} to ${nameOf(l.b)}`;
     }
     if (kind === "dim") {
       const m = d.dims.find((x) => x.id === id)!;
-      return `Length ${nameOf(m.a)}${nameOf(m.b)}`;
+      const shown = m.label.text.trim();
+      return shown ? `Length ${shown}` : `Length from ${nameOf(m.a)} to ${nameOf(m.b)}`;
     }
     const a = d.angles.find((x) => x.id === id)!;
-    return `Angle ${nameOf(a.from)}${nameOf(a.at)}${nameOf(a.to)}`;
+    return a.label.text.trim() ? `Angle ${a.label.text.trim()}` : `Angle at ${nameOf(a.at)}`;
   };
 
   function commit(next: Envelope | null | (() => Envelope), label?: string) {
@@ -571,7 +585,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
         .filter((p) => list.includes(p.id))
         .map((p) => (
           <option key={p.id} value={p.id}>
-            {p.name}
+            {nameOf(p.id)}
           </option>
         ))}
     </select>
@@ -590,6 +604,66 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
         `${prefix}-${k}`,
       ),
     );
+
+  /**
+   * A prism's cross-section chosen from pictures with a typed width and height (GEO-12); coordinates are kept for an
+   * unusual shape under "Corners by coordinates". Each change is one undo step.
+   */
+  function sectionFields(s: Extract<Solid, { type: "prism" }>): ReactNode[] {
+    const now = sectionSize(s.section);
+    const setSection = (kind: SectionKind, w: number, h: number, step: string) =>
+      patch((n) => {
+        const x = n.solids.find((q) => q.id === s.id);
+        if (x?.type === "prism") x.section = sectionOf(kind, w, h);
+      }, step);
+    const size = now ?? { kind: "rectangle" as SectionKind, width: 30, height: 20 };
+    return [
+      labelled(
+        "Cross-section",
+        <select
+          key="kind"
+          aria-label="Cross-section shape"
+          value={now?.kind ?? ""}
+          disabled={blocked}
+          onChange={(ev) => ev.target.value && setSection(ev.target.value as SectionKind, size.width, size.height, "change cross-section")}
+        >
+          {!now && <option value="">Your own corners</option>}
+          {SECTION_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {SECTION_NAMES[k].shape}
+            </option>
+          ))}
+        </select>,
+        "kind",
+      ),
+      ...(now
+        ? [
+            labelled("Width (mm)", mmField("Cross-section width", now.width, (v) => setSection(now.kind, v, now.height, "change cross-section width"), 2, 150), "w"),
+            labelled("Height (mm)", mmField("Cross-section height", now.height, (v) => setSection(now.kind, now.width, v, "change cross-section height"), 2, 150), "h"),
+          ]
+        : []),
+    ];
+  }
+
+  /** The first controls a teacher wants for a single solid: its shape and sizes, in the card (campaign change 3). */
+  function quickFields(s: Solid) {
+    const set = (update: (x: Solid) => void, step = "change solid") => patch((n) => update(n.solids.find((x) => x.id === s.id)!), step);
+    const f: ReactNode[] = [];
+    if (s.type === "prism") f.push(...sectionFields(s), labelled("Length (mm)", mmField("Prism length", s.length, (v) => set((x) => void ((x as typeof s).length = v)), 2, 150), "length"));
+    if (s.type === "cylinder" || s.type === "cone")
+      f.push(
+        labelled("Radius (mm)", mmField("Radius", s.r, (v) => set((x) => void ((x as typeof s).r = v)), 3, 80), "r"),
+        labelled("Height (mm)", mmField("Height", s.h, (v) => set((x) => void ((x as typeof s).h = v)), 1, 150), "h"),
+      );
+    if (s.type === "sphere" || s.type === "hemisphere") f.push(labelled("Radius (mm)", mmField("Radius", s.r, (v) => set((x) => void ((x as typeof s).r = v)), 3, 80), "r"));
+    if (!f.length) return null;
+    return (
+      <div className="fig-quick" aria-label={`${solidTitle(s.id)}: shape and size`} role="group">
+        <div className="pt-fields">{f}</div>
+        <p className="pt-note">Sizes shape the drawing only; click a label on the drawing to type the length pupils see.</p>
+      </div>
+    );
+  }
 
   function solidFields(s: Solid) {
     const set = (update: (x: Solid) => void, step = "change solid") => patch((n) => update(n.solids.find((x) => x.id === s.id)!), step);
@@ -632,13 +706,16 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
         </select>,
         "type",
       ),
-      ...xyz(s.type === "prism" || s.type === "pyramid" ? "Corner" : s.type === "hemisphere" ? "Centre of the flat face" : s.type === "sphere" ? "Centre" : "Base centre", s.at, (v) => set((x) => void (x.at = v), "move solid")),
     ];
+    const place = xyz(s.type === "prism" || s.type === "pyramid" ? "Corner" : s.type === "hemisphere" ? "Centre of the flat face" : s.type === "sphere" ? "Centre" : "Base centre", s.at, (v) => set((x) => void (x.at = v), "move solid"));
     if (s.type === "prism")
       fields.push(
-        labelled("Length (mm)", mmField("Prism length", s.length, (v) => set((x) => void ((x as typeof s).length = v)), 2, 150), "length"),
+        ...sectionFields(s),
+        labelled("Length on the drawing (mm)", mmField("Prism length", s.length, (v) => set((x) => void ((x as typeof s).length = v)), 2, 150), "length"),
         labelled("Runs", choice("Prism direction", s.axis, AXES, AXIS_NAMES, (v) => void set((x) => void ((x as typeof s).axis = v))), "axis"),
-        <label key="section" className="pt-wide">
+        <details key="section" className="pt-wide fig-advanced">
+          <summary>Corners by coordinates</summary>
+        <label className="pt-wide">
           Cross-section corners (mm, across then up, anticlockwise)
           <DraftField
             label="Cross-section corners"
@@ -654,7 +731,8 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               return set((x) => void ((x as typeof s).section = c), "change cross-section");
             }}
           />
-        </label>,
+        </label>
+        </details>,
       );
     if (s.type === "pyramid")
       fields.push(
@@ -692,15 +770,17 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
     return (
       <>
         <div className="pt-fields">{fields}</div>
+        <details className="fig-advanced">
+          <summary>Position on the drawing</summary>
+          <div className="pt-fields">{place}</div>
+        </details>
         {s.type === "sphere" && (
           <label className="pt-hide">
             <input type="checkbox" disabled={blocked} checked={s.equator} onChange={(ev) => set((x) => void ((x as typeof s).equator = ev.target.checked), "equator")} />
             Draw the equator (back half dashed)
           </label>
         )}
-        <p className="pt-note">
-          Its corners and centres are {solidPointIds(s).map((x) => nameOf(x)).join(", ")}. Choose one in the Object list to name it.
-        </p>
+        <p className="pt-note">Click a corner on the drawing to give it a printed name such as A.</p>
       </>
     );
   }
@@ -850,8 +930,20 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
     if (kind === "dim") {
       const m = d.dims.find((x) => x.id === id)!;
       const set = (update: (x: typeof m) => void, step = "change length") => patch((n) => update(n.dims.find((x) => x.id === id)!), step);
+      // What pupils see and the text first (the 80% edit); which edge and how it is drawn folded below (GEO-12).
       return (
         <>
+          <LabelFields
+            value={m.label}
+            isAngle={false}
+            name={`length from ${nameOf(m.a)} to ${nameOf(m.b)}`}
+            disabled={blocked}
+            onHistory={history}
+            onVisibility={(v) => setVisibility("dim", id, v)}
+            onChange={(update, step) => set((x) => update(x.label), step)}
+          />
+          <details className="fig-advanced">
+            <summary>Which edge, and how it is drawn</summary>
           <div className="pt-fields">
             {labelled("From", pointSelect("Length from", m.a, (v) => void set((x) => void (x.a = v))))}
             {labelled("To", pointSelect("Length to", m.b, (v) => void set((x) => void (x.b = v))))}
@@ -865,15 +957,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               Label in a gap in the arrow
             </label>
           )}
-          <LabelFields
-            value={m.label}
-            isAngle={false}
-            name={describe("dim", id).replace(/^./, (c) => c.toLowerCase())}
-            disabled={blocked}
-            onHistory={history}
-            onVisibility={(v) => setVisibility("dim", id, v)}
-            onChange={(update, step) => set((x) => update(x.label), step)}
-          />
+          </details>
           {remove}
         </>
       );
@@ -882,21 +966,24 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
     const set = (update: (x: typeof a) => void, step = "change angle") => patch((n) => update(n.angles.find((x) => x.id === id)!), step);
     return (
       <>
-        <div className="pt-fields">
-          {labelled("Arm to", pointSelect("First arm", a.from, (v) => void set((x) => void (x.from = v))))}
-          {labelled("Vertex", pointSelect("Vertex", a.at, (v) => void set((x) => void (x.at = v))))}
-          {labelled("Arm to", pointSelect("Second arm", a.to, (v) => void set((x) => void (x.to = v))))}
-          {labelled("Mark", choice("Angle mark", a.mark, MARKS, MARK_NAMES, (v) => void set((x) => void (x.mark = v), "angle mark")))}
-        </div>
         <LabelFields
           value={a.label}
           isAngle
-          name={describe("angle", id).replace(/^./, (c) => c.toLowerCase())}
+          name={`angle at ${nameOf(a.at)}`}
           disabled={blocked}
           onHistory={history}
           onVisibility={(v) => setVisibility("angle", id, v)}
           onChange={(update, step) => set((x) => update(x.label), step)}
         />
+        <div className="pt-fields">{labelled("Mark", choice("Angle mark", a.mark, MARKS, MARK_NAMES, (v) => void set((x) => void (x.mark = v), "angle mark")))}</div>
+        <details className="fig-advanced">
+          <summary>Which angle</summary>
+        <div className="pt-fields">
+          {labelled("Arm to", pointSelect("First arm", a.from, (v) => void set((x) => void (x.from = v))))}
+          {labelled("Vertex", pointSelect("Vertex", a.at, (v) => void set((x) => void (x.at = v))))}
+          {labelled("Arm to", pointSelect("Second arm", a.to, (v) => void set((x) => void (x.to = v))))}
+        </div>
+        </details>
         {remove}
       </>
     );
@@ -979,6 +1066,21 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="solids"
+              examples={solidsGallery}
+              ids={START_FROM}
+              current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's diagram back.
+                if (commit(resource, `use ${title.toLowerCase()}`)) {
+                  setStartedFrom({ id, text: canonical(validate(resource)) });
+                  setSelected(null);
+                  setMessage(`${title} · Undo puts yours back.`);
+                }
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -1000,8 +1102,13 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                         key={k}
                         type="button"
                         className={`fig-hit${current && keyOf(current.kind, current.id) === k ? " fig-current" : ""}${marked ? "" : " fig-unmarked"}`}
-                        style={{ left: a.at.x * pxPerMm, top: a.at.y * pxPerMm }}
-                        aria-label={`Select ${a.name} (${a.id})${words ? `, ${words}` : ""}`}
+                        // The whole printed label is the target, never smaller than 24 px (GEO-13).
+                        style={{
+                          left: a.at.x * pxPerMm,
+                          top: a.at.y * pxPerMm,
+                          ...(a.size ? { width: Math.max(24, a.size.w * pxPerMm + 8), height: Math.max(24, a.size.h * pxPerMm + 6), marginLeft: -Math.max(24, a.size.w * pxPerMm + 8) / 2, marginTop: -Math.max(24, a.size.h * pxPerMm + 6) / 2, borderRadius: 6 } : {}),
+                        }}
+                        aria-label={`Select ${a.kind === "point" ? nameOf(a.id) : describe(anchorKind(a.kind), a.id).replace(/^./, (c) => c.toLowerCase())}${words ? `, ${words}` : ""}`}
                         aria-pressed={!!current && keyOf(current.kind, current.id) === k}
                         aria-haspopup="dialog"
                         data-options-anchor=""
@@ -1026,7 +1133,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               scale={fitted.scale}
               size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
               status={message}
-              hint={<EditorHint tool="solids">Click a length, angle or corner to label or name it. Double-click a label for a pupil space. Turn the view under View.</EditorHint>}
+              hint={<EditorHint tool="solids">Click a length, angle or corner to label or name it. Double-click a label for a pupil space. Turn the view in More options.</EditorHint>}
             />
             {(issue || g.notes.length > 0) && (
               <div className="pt-status" aria-live="polite">
@@ -1073,6 +1180,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               summary={`${d.solids.length} solid${d.solids.length === 1 ? "" : "s"} · ${d.lines.length} line${d.lines.length === 1 ? "" : "s"}`}
               help={<p className="pt-note">Solids and extra lines have no label to click on the drawing, so they are listed here. Removing a solid also removes the lengths, lines, angles and points on it; Undo brings them back.</p>}
             >
+              {d.solids.length === 1 && quickFields(d.solids[0])}
               <div className="pt-row fig-row">
                 {(["solid", "line"] as Kind[]).flatMap((kind) =>
                   (lists[kind] as { id: string }[]).map((x) => (
@@ -1090,26 +1198,6 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                   )),
                 )}
               </div>
-            </FoldCard>
-            <FoldCard tool="solids" title="View" icon={Rotate3d} summary={v.type === "oblique" ? "Front face flat" : "Turned and tilted"}>
-              <div className="pt-fields">
-                {labelled(
-                  "Drawn as",
-                  choice("Drawn as", v.type, ["oblique", "turned"] as const, { oblique: "Front face flat", turned: "Turned and tilted" }, (t) =>
-                    void setView3(t === "oblique" ? { type: "oblique", angle: 35, scale: 0.5 } : { type: "turned", turn: 0, tilt: 15 }, "change the view"),
-                  ),
-                )}
-                {v.type === "oblique" && labelled("Depth direction (°)", mmField("Depth direction", v.angle, (x) => setView3({ ...v, angle: x }), 10, 170))}
-                {v.type === "oblique" && labelled("Depth scale", mmField("Depth scale", v.scale, (x) => setView3({ ...v, scale: x }), 0.3, 1))}
-                {v.type === "turned" && labelled("Turn (°)", mmField("Turn", v.turn, (x) => setView3({ ...v, turn: x }), -89, 89))}
-                {v.type === "turned" && labelled("Tilt (°)", mmField("Tilt", v.tilt, (x) => setView3({ ...v, tilt: x }), 0, 60))}
-              </div>
-              <p className="pt-note">Front face flat suits prisms and cuboids; turned and tilted suits cylinders, cones and spheres.</p>
-              <p className="pt-note">{v.type === "oblique" ? "45° draws the depth up and to the right, 135° up and to the left." : "A tilt of 10° to 20° shows the top of a cylinder or cone as Edexcel draws it."}</p>
-              <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={d.hidden === "dashed"} onChange={(ev) => patch((n) => void (n.hidden = ev.target.checked ? "dashed" : "none"), "hidden edges")} />
-                Dash the hidden edges (leave them out when unticked)
-              </label>
             </FoldCard>
             <FoldCard tool="solids" title="Add to the drawing" icon={Plus} summary={`${d.dims.length} lengths · ${d.angles.length} angles`}>
               <div className="pt-fields">
@@ -1150,21 +1238,34 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
             </FoldCard>
             <FoldCard
               tool="solids"
-              title="Printing"
+              title="More options"
               icon={Printer}
-              summary={`${d.fontPt ?? 11} pt${d.notToScale ? " · not accurately drawn" : ""}`}
-              help={
-                <>
-                  <p className="pt-note">
-                    Sizes are in millimetres on the drawing: x across, y up and back going away from you. The labels you type never have to match them, as exam diagrams are not accurately drawn. A teacher note
-                    says when a right-angle mark is far from 90° in the solid or two points share a name.
-                  </p>
-                  <p className="pt-note">
-                    Copy for Word carries the physical size shown above the drawing; preview zoom never changes it. Download PNG (600 ppi) or PDF if your browser blocks copying, and print at 100% (actual size).
-                  </p>
-                </>
-              }
+              summary={`${v.type === "oblique" ? "Front face flat" : "Turned and tilted"} · ${d.fontPt ?? 11} pt${d.notToScale ? " · not accurately drawn" : ""}`}
+              help={<p className="pt-note">Sizes are in millimetres on the drawing. The labels you type never have to match them, as exam diagrams are not accurately drawn. Preview zoom never changes the printed size; print at 100% (actual size).</p>}
             >
+              <section className="fig-more" aria-label="View">
+                <h3>View</h3>
+              <div className="pt-fields">
+                {labelled(
+                  "Drawn as",
+                  choice("Drawn as", v.type, ["oblique", "turned"] as const, { oblique: "Front face flat", turned: "Turned and tilted" }, (t) =>
+                    void setView3(t === "oblique" ? { type: "oblique", angle: 35, scale: 0.5 } : { type: "turned", turn: 0, tilt: 15 }, "change the view"),
+                  ),
+                )}
+                {v.type === "oblique" && labelled("Depth direction (°)", mmField("Depth direction", v.angle, (x) => setView3({ ...v, angle: x }), 10, 170))}
+                {v.type === "oblique" && labelled("Depth scale", mmField("Depth scale", v.scale, (x) => setView3({ ...v, scale: x }), 0.3, 1))}
+                {v.type === "turned" && labelled("Turn (°)", mmField("Turn", v.turn, (x) => setView3({ ...v, turn: x }), -89, 89))}
+                {v.type === "turned" && labelled("Tilt (°)", mmField("Tilt", v.tilt, (x) => setView3({ ...v, tilt: x }), 0, 60))}
+              </div>
+              <p className="pt-note">Front face flat suits prisms and cuboids; turned and tilted suits cylinders, cones and spheres.</p>
+              <p className="pt-note">{v.type === "oblique" ? "45° draws the depth up and to the right, 135° up and to the left." : "A tilt of 10° to 20° shows the top of a cylinder or cone as Edexcel draws it."}</p>
+              <label className="pt-hide">
+                <input type="checkbox" disabled={blocked} checked={d.hidden === "dashed"} onChange={(ev) => patch((n) => void (n.hidden = ev.target.checked ? "dashed" : "none"), "hidden edges")} />
+                Dash the hidden edges (leave them out when unticked)
+              </label>
+              </section>
+              <section className="fig-more" aria-label="Printing">
+                <h3>Printing</h3>
               <div className="pt-fields">
                 <label>
                   Text size
@@ -1191,6 +1292,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                 <input type="checkbox" disabled={blocked} checked={d.notToScale} onChange={(ev) => patch((n) => void (n.notToScale = ev.target.checked), "not accurately drawn")} />
                 Print “Diagram NOT accurately drawn”
               </label>
+              </section>
             </FoldCard>
           </aside>
         </section>

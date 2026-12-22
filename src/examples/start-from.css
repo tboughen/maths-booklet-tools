@@ -136,3 +136,14 @@
   font-weight: 600;
   line-height: 14px;
 }
+/* A short laptop window (1366 x 650): the cards become one row of 24 px word chips, so the foot strip stays in view. */
+@media (max-height: 700px) {
+  .start-from { padding: 3px 40px 3px 16px; gap: 8px; }
+  .start-from-lead { flex-direction: row; align-items: center; }
+  .start-from .start-from-card { height: 24px; width: auto; padding: 0 8px; justify-content: center; white-space: nowrap; }
+  .start-from .start-from-card[aria-current="true"] { padding: 0 7px; }
+  .start-from .start-from-card img,
+  .start-from .start-from-now { display: none; }
+  .start-from .start-from-all { flex-direction: row; width: auto; }
+  .start-from .start-from-close { top: 1px; height: 24px; }
+}

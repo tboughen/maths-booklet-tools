@@ -238,10 +238,10 @@ const TREES: [string, string, string[], string[], number][] = [
   ["/tools/angles", "Figure", ["What pupils see"], ["Point names", "Printing"], 2],
   ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "Printing"], 2],
   ["/tools/figures", "Add to the figure", ["What pupils see"], ["Shading and captions", "Printing"], 2],
-  ["/tools/solids", "Solids and lines", ["What pupils see"], ["View", "Add to the drawing", "Printing"], 3],
+  ["/tools/solids", "Solids and lines", ["What pupils see"], ["Add to the drawing", "More options"], 2],
   ["/tools/nets", "Shape", ["What pupils see"], ["Nets", "Paper"], 2],
-  ["/tools/construction", "Points", ["What pupils see"], ["Lines and marks", "Ruler and compass constructions", "Shaded regions", "Drawing"], 3],
-  ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "Lines and marks", "Ruler and compass constructions", "Shaded regions", "Drawing"], 3],
+  ["/tools/construction", "Points", ["What pupils see"], ["On the drawing", "More options"], 2],
+  ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "On the map", "More options"], 3],
 ];
 
 test("the tree tools use the kit: the tree's own values on the left, what is done with them on the right, all in view", async ({ page }) => {
@@ -275,7 +275,7 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" ? "Drawing" : "Printing", exact: true }).click();
+      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" || path === "/tools/solids" ? "More options" : "Printing", exact: true }).click();
     }
     const sizes = await kitSizes(page);
     expect(sizes, path).toMatchObject({ buttons: [32], fields: [32], ticks: [16], faded: 0, cut: [] });
@@ -332,7 +332,8 @@ test("Plans and elevations uses the kit: one folding column, the solid and the p
   // The grid of heights stays a small grid, and a square with cubes on it stays marked.
   const grid = (await page.locator(".ev-heights").boundingBox())!;
   expect(grid.width).toBeLessThan(solid.width / 2);
-  const filled = page.locator(".ev-heights select.ev-filled").first(), empty = page.locator(".ev-heights select:not(.ev-filled)").first();
+  // Since 22 Dec 2026 each square is a button that adds a cube (GEO-19).
+  const filled = page.locator(".ev-heights button.ev-filled").first(), empty = page.locator(".ev-heights button.ev-cell:not(.ev-filled)").first();
   expect(await filled.boundingBox()).toMatchObject({ height: 32 });
   expect(await filled.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(230, 239, 255)");
   expect(await empty.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
@@ -1004,8 +1005,10 @@ test("Constructions and loci: a line's label shares its row, and the selected po
   const colours = (chip: number) => chips.nth(chip).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).borderColor]);
   expect(await colours(0)).not.toEqual(await colours(1));
   // A list with long choices has the whole row, so "Perpendicular bisector of a line" is not cut short.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   const kind = page.getByRole("combobox", { name: "Construction to add", exact: true });
-  const card = await chartCard(page, "Ruler and compass constructions");
+  const card = await chartCard(page, "More options");
   expect((await kind.boundingBox())!.width).toBeGreaterThan(card.width - 40);
 });
 
