@@ -1434,6 +1434,8 @@ function shortLinesNote(what: string, arms: readonly [number, number], north = f
   if (best === "supported") return null;
   const lengthen = north ? "Lengthen the north line or the line to the point" : "Lengthen its lines";
   if (!best) return `${what}: the lines are too short to measure with a protractor. ${lengthen}: Exam level needs ${armRule("exam", north)}, Supported level ${armRule("supported", north)}.`;
+  if (best === "exam")
+    return `${what}: the lines are long enough for Exam level (Years 10 and 11), but short for Standard and Supported level. ${lengthen} to ${armRule("standard", north)} for Years 8 and 9, or ${armRule("supported", north)} for Year 7.`;
   return `${what}: the lines are long enough for Exam and Standard level, but short for Supported level (Year 7). ${lengthen} to ${armRule("supported", north)} for Year 7.`;
 }
 /** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure. */

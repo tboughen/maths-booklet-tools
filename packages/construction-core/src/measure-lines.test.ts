@@ -20,6 +20,12 @@ describe("bearing line lengths for measuring (rule N43)", () => {
     expect(warnings(bearings(7))).toContainEqual(expect.stringMatching(/^The bearing of B from A: the lines are too short/));
     expect(warnings(bearings(7, 6)).filter((w) => /protractor|Supported level/.test(w))).toEqual([]);
   });
+  it("names the levels a 3 cm north line suits, and the lengths for the others", () => {
+    const w = warnings(bearings(7, 3)).find((x) => x.startsWith("The bearing of B from A"))!;
+    expect(w).toMatch(/long enough for Exam level \(Years 10 and 11\), but short for Standard and Supported level/);
+    expect(w).toMatch(/north line at least 40 mm .* for Years 8 and 9, or the north line at least 55 mm .* for Year 7/);
+    expect(warnings(bearings(7, 4.5)).find((x) => x.startsWith("The bearing of B from A"))).toMatch(/Exam and Standard level, but short for Supported/);
+  });
   it("leaves drawings marked not accurately drawn alone", () => {
     const e = structuredClone(bearings(3, 1));
     e.document.notAccurate = true;
