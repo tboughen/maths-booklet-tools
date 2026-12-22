@@ -71,7 +71,7 @@ describe("reset notice (U25)", () => {
     expect(host!.querySelector('[aria-live="polite"]')).not.toBeNull();
     expect(notice()).toBeNull();
     render(2);
-    expect(notice()?.textContent).toContain("Resource reset.");
+    expect(notice()?.textContent).toContain("Started again.");
     render(undefined);
     expect(notice()).toBeNull();
   });

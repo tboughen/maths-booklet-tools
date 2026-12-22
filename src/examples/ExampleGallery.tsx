@@ -205,7 +205,7 @@ export function ExampleGallery<T>({
                                 }
                               }}
                             >
-                              {example.plain ? "Use this shape" : "Use this example"}
+                              Use this example
                             </button>
                             {example.plain ? null : example.worked !== false ? (
                               <button

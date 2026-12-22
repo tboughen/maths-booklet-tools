@@ -9,35 +9,35 @@ const tools = [
     "maths-booklet-tools:graph-envelope:v1",
     ".graph-canvas",
     ".graph-stage",
-    "Replace graph",
+    null,
   ],
   [
     "ratio-table",
     "maths-booklet-tools:ratio-table-envelope:v1",
     ".ratio-paper",
     ".ratio-stage",
-    "Replace table",
+    null,
   ],
   [
     "value-table-graph",
     "mathsdock:value-table-graph:v1",
     ".vg-paper",
     ".vg-scroll",
-    "Continue",
+    null,
   ],
   [
     "cuboids",
     "maths-booklet-tools:cuboids:v1",
     "[data-testid=cuboid-resource]",
     ".cb-scroll",
-    "Use these cuboids",
+    null,
   ],
   [
     "number-line",
     "maths-booklet-tools:number-line:v1",
     "[data-testid=number-line-resource]",
     ".nl-scroll",
-    "Open resource",
+    null,
   ],
   [
     "venn",
@@ -51,14 +51,14 @@ const tools = [
     "maths-booklet-tools:triangle:v1",
     ".tr-resource",
     ".tr-scroll",
-    "Use this diagram",
+    null,
   ],
   [
     "expanding-factorising",
     "maths-booklet-tools:algebra-grid:v1",
     ".ag-resource",
     ".ag-scroll",
-    "Apply replacement",
+    null,
   ],
 ] as const;
 const saved = (page: Page, key: string) =>
@@ -157,10 +157,10 @@ for (const [tool, key, resource, stage, confirm] of tools) {
     const card =
       tool === "value-table-graph"
         ? gallery.locator('[data-example-id="quadratic-1MA1_NOV_2018_3H_Q3"]')
-        : // Plain shapes come first and use "Use this shape", so take the first exam-style card.
+        : // Plain shapes come first, so take the first exam-style card (it has a worked version).
           gallery
             .locator("article")
-            .filter({ has: page.getByRole("button", { name: "Use this example" }) })
+            .filter({ has: page.getByRole("button", { name: "Use worked version" }) })
             .first();
     await expect
       .poll(() =>
@@ -176,21 +176,26 @@ for (const [tool, key, resource, stage, confirm] of tools) {
         name: "Use this example",
       })
       .click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Cancel", exact: true })
-      .click();
-    expect(await saved(page, key)).toBe(before);
-    await launch.click();
-    await card
-      .getByRole("button", {
-        name: "Use this example",
-      })
-      .click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: confirm, exact: true })
-      .click();
+    if (confirm) {
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      expect(await saved(page, key)).toBe(before);
+      await launch.click();
+      await card
+        .getByRole("button", {
+          name: "Use this example",
+        })
+        .click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: confirm, exact: true })
+        .click();
+    } else {
+      // Undo, not "Are you sure?" (USE-55): the example loads at once with a notice offering Undo.
+      await expect(page.locator(".editor-reset-notice")).toContainText("Example loaded:");
+    }
     await expect.poll(() => saved(page, key)).not.toBe(before);
     const scaffold = await saved(page, key);
     await page.getByRole("button", { name: "Undo", exact: true }).click();

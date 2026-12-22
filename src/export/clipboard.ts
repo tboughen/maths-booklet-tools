@@ -1,6 +1,7 @@
 import type { DiagramDocumentV1 } from "../domain/types";
 import { assertPrintReadyPng, renderDiagramPng } from "./png";
 import { getExportMetrics, renderDiagramSvg } from "./svg";
+import type { GraphView } from "../../packages/graph-core/src/types";
 import { embedPortableFonts } from "./portable";
 import { downloadName } from "./filenames";
 import { tidySvgRoot } from "../../packages/envelope-core/src/svg-root";
@@ -114,17 +115,27 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function downloadDiagramSvg(document: DiagramDocumentV1): Promise<void> {
-  const source = renderDiagramSvg(document);
-  const svg = document.styleProfile === "portable-v1" ? await embedPortableFonts(source) : tidySvgRoot(source);
-  downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), downloadName("graph", "svg", { resource: { document } }));
+/** The graph's SVG for one copy: the pupil copy leaves out what pupils draw; the answers copy draws it in red. */
+async function diagramSvg(document: DiagramDocumentV1, view: GraphView): Promise<string> {
+  const source = renderDiagramSvg(document, view);
+  return document.styleProfile === "portable-v1" ? await embedPortableFonts(source) : tidySvgRoot(source);
 }
 
-export async function downloadDiagramPdf(document: DiagramDocumentV1): Promise<void> {
+export async function downloadDiagramSvg(document: DiagramDocumentV1, view: GraphView = "pupil"): Promise<void> {
+  downloadBlob(new Blob([await diagramSvg(document, view)], { type: "image/svg+xml;charset=utf-8" }), downloadName("graph", "svg", { resource: { document }, answers: view === "answer" }));
+}
+
+export async function downloadDiagramPdf(document: DiagramDocumentV1, view: GraphView = "pupil"): Promise<void> {
   const { svgPdf } = await import("./diagram-pdf");
-  downloadBlob(await svgPdf(renderDiagramSvg(document)), downloadName("graph", "pdf", { resource: { document } }));
+  downloadBlob(await svgPdf(renderDiagramSvg(document, view)), downloadName("graph", "pdf", { resource: { document }, answers: view === "answer" }));
 }
 
-export async function downloadDiagramPng(document: DiagramDocumentV1): Promise<void> {
-  downloadBlob(await renderDiagramPng(document), downloadName("graph", "png", { resource: { document } }));
+export async function downloadDiagramPng(document: DiagramDocumentV1, view: GraphView = "pupil"): Promise<void> {
+  downloadBlob(await renderDiagramPng(document, view), downloadName("graph", "png", { resource: { document }, answers: view === "answer" }));
+}
+
+/** Pupil and answers copies of a graph in one ZIP (U28, ALG-03). */
+export async function downloadDiagramBoth(document: DiagramDocumentV1): Promise<void> {
+  const { downloadBothCopies } = await import("./bothCopies");
+  await downloadBothCopies("graph", { document }, async (view) => ({ svg: await diagramSvg(document, view), png: await renderDiagramPng(document, view) }));
 }

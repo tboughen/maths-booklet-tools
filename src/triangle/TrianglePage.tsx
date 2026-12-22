@@ -61,13 +61,14 @@ import {
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
 import { PageHeading, Panel } from "../site/PageHeading";
-import { ResourceSize } from "../site/ResourceSize";
-import { AnswerPreviewToggle } from "../site/AnswerPreviewToggle";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
+import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
-import { copyWord, downloadEditable, downloadImage, printPng } from "./export";
+import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { parseTriangleLink, triangleEditorLink } from "./links";
 import { OptionsBox } from "../site/OptionsBox";
 import { Eye, GraduationCap, Ruler, Triangle } from "lucide-react";
@@ -115,7 +116,7 @@ import {
 import { ContextCalculation } from "./ContextCalculation";
 import "./triangle.css";
 import "../site/settings-kit.css";
-import { handleUndoKeys, objectKeyCommand, pushHistory, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, pushHistory, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:triangle:v1"),
@@ -336,6 +337,18 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
       .map(([group, kind]) => [group, labels.filter((l) => l.kind === kind).map((l) => l.ref)] as const)
       .filter(([, refs]) => refs.length),
     spaces = labels.filter((l) => l.kind !== "caption" && seesAt(e, l.ref) === "hidden").map((l) => l.ref),
+    // A pupil space for the status line and the ghosts: a space, or a letter such as x with a saved answer, which the
+    // answers copy replaces with that answer (the mock-up's Missing hypotenuse).
+    isSpace = (ref: string) => {
+      const l = getLabel(e, ref);
+      return seesAt(e, ref) === "hidden" || (l.state === "symbol" && !!l.answer && !l.answerVisible);
+    },
+    tally = countPupilSpaces(
+      labels.filter((l) => l.kind !== "caption").map((l) => l.ref),
+      isSpace,
+      (ref) => !!getLabel(e, ref).answer,
+    ),
+    ghostOf = (ref: string) => pupilSpaceGhost(isSpace(ref), !!getLabel(e, ref).answer),
     seenSummary = spaces.length
       ? `${spaces.length} pupil ${spaces.length === 1 ? "space" : "spaces"}`
       : labels.every((l) => l.kind === "caption" || seesAt(e, l.ref) === "show")
@@ -437,6 +450,15 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
     explanation = "This replaces the current diagram. You can undo the replacement.",
   ) {
     if (!blocked) setPending({ e: next, title, explanation });
+  }
+  /** Loads a whole diagram at once: an example, Start again, or a confirmed file or link. Undo brings the work back (USE-55). */
+  function accept(next: Envelope, label: string) {
+    forgetLabelStates();
+    commit(next, label);
+    setPending(null);
+    setSelected(null);
+    setShowAnswers(false);
+    consumeLink();
   }
   function undo() {
     if (blocked) return;
@@ -915,14 +937,12 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                   examples={triangleGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) =>
-                    replacement(resource, `Open ${title}?`)
-                  }
+                  onUse={(resource, title) => accept(resource, exampleStep(title))}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
               answers={
-                <AnswerPreviewToggle
+                <AnswerCopyToggle
                   checked={showAnswers}
                   disabled={blocked}
                   onChange={setShowAnswers}
@@ -936,22 +956,20 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() =>
-                replacement(fresh(starter()), "Reset the triangle diagram?")
-              }
+              onReset={() => accept(fresh(starter()), stepName("Reset the triangle diagram?"))}
               resetDisabled={blocked}
               exportDisabled={blocked || !!exportMetrics.issues.length}
               menuDisabled={blocked}
               busy={busy}
               onCopyClipboard={() =>
                 void run(
-                  () => copyPngToClipboard(() => printPng(e)),
+                  () => copyPngToClipboard(() => printPng(e, showAnswers)),
                   "Image copied. Paste with Ctrl+V.",
                 )
               }
               onCopy={() =>
                 void run(
-                  () => copyWord(e),
+                  () => copyWord(e, showAnswers),
                   `Copied for Word at ${formatResourceSize(exportMetrics.width / 10, exportMetrics.height / 10)}. Paste with Ctrl+V.`,
                 )
               }
@@ -985,6 +1003,13 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                   disabled: blocked || !!exportMetrics.issues.length,
                   success: "PDF download started.",
                 },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(e, "svg", true), disabled: blocked || !!exportMetrics.issues.length, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", true), disabled: blocked || !!exportMetrics.issues.length, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", true), disabled: blocked || !!exportMetrics.issues.length, success: "Answers PDF download started." },
+                },
+                both: { action: () => downloadBoth(e), disabled: blocked || !!exportMetrics.issues.length, success: "Pupil and answers ZIP download started." },
                 save: {
                   action: () => downloadEditable(e),
                   disabled: blocked,
@@ -1020,13 +1045,6 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                 if (upload && !blocked) void importFile(upload);
               }}
             />
-            {showAnswers && (
-              <p className="tr-banner">
-                Answer preview only. Copy and image downloads use saved pupil
-                visibility. To export the answers, use Worked version in the
-                settings.
-              </p>
-            )}
             <div
               className="tr-scroll editor-stage"
               ref={scroll}
@@ -1132,8 +1150,10 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                             points={angleWedge(e, g, ref)!}
                             className={
                               "tr-angle-target" +
-                              (hoverAngle === ref ? " tr-angle-active" : "")
+                              (hoverAngle === ref ? " tr-angle-active" : "") +
+                              ` ${ghostOf(ref).className}`
                             }
+                            data-missing-answer={ghostOf(ref)["data-missing-answer"]}
                             data-tr-anchor={ref}
                             data-options-anchor
                             onDoubleClick={(ev) => {
@@ -1203,7 +1223,8 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                         <button
                           key={a.ref}
                           type="button"
-                          className={`tr-hit${selected === a.ref ? " tr-selected" : ""}`}
+                          className={`tr-hit${selected === a.ref ? " tr-selected" : ""} ${ghostOf(a.ref).className}`}
+                          data-missing-answer={ghostOf(a.ref)["data-missing-answer"]}
                           style={{
                             left: a.x * px,
                             top: a.y * px,
@@ -1366,7 +1387,9 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
               onZoom={(value) => setZoom(value ? String(value) : "fit")}
               scale={viewScale}
               size={
-                <ResourceSize
+                <CopyStatus
+                  teacher={showAnswers}
+                  count={tally}
                   width={exportMetrics.width / 10}
                   height={exportMetrics.height / 10}
                 />
@@ -2544,14 +2567,7 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
               setPending(null);
               consumeLink();
             }}
-            onConfirm={() => {
-              forgetLabelStates();
-              commit(pending.e, stepName(pending.title));
-              setPending(null);
-              setSelected(null);
-              setShowAnswers(false);
-              consumeLink();
-            }}
+            onConfirm={() => accept(pending.e, stepName(pending.title))}
             confirmLabel="Use this diagram"
           >
             <p>{pending.explanation}</p>

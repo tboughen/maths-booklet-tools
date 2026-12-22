@@ -22,7 +22,8 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote } from "../site/pupilSpaces";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { copyPngToClipboard } from "../export/clipboard";
 import { ratioPrintPng } from "./export";
@@ -66,7 +67,7 @@ import { EditorToolbar } from "../site/EditorToolbar";
 import { PageHeading, Panel } from "../site/PageHeading";
 import "./ratio-table.css";
 import "../site/settings-kit.css";
-import { handleUndoKeys, objectKeyCommand, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
 type Pending = {
@@ -341,6 +342,24 @@ export default function RatioTablePage({
       return null;
     });
   }, []);
+  // Pupil spaces: hidden cells, headings and arrows. Each keeps its value, which the answers copy prints.
+  const ratioSpaces =
+    envelope.document.headings.filter((h) => h.hidden).length +
+    envelope.document.rows.reduce((n, r) => n + r.cells.filter((c) => c.kind === "hidden").length, 0) +
+    envelope.document.transitions.filter((t) => t.hidden).length;
+  const ratioTally = { spaces: ratioSpaces, answered: ratioSpaces };
+  /** Loads a whole table at once: an example or Start again. Undo brings the work back (USE-55). */
+  function accept(next: RatioEnvelope, label: string) {
+    if (recovery || pendingInputs.size > 0) return;
+    attempt(() => {
+      commit(next, label);
+      setInputVersion((v) => v + 1);
+      setSelection(null);
+      setTool("edit");
+      setArrowFrom(null);
+    });
+    setExportsOpen(false);
+  }
   function replace(next: RatioEnvelope, title: string) {
     setPending({ envelope: next, title, confirmLabel: "Replace table" });
   }
@@ -604,7 +623,7 @@ export default function RatioTablePage({
                   examples={[...ratioTeachingGallery, ...ratioGallery]}
                   active={active}
                   disabled={exportDisabled || !!pending}
-                  onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                  onUse={(resource, title) => accept(resource, exampleStep(title))}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -617,7 +636,7 @@ export default function RatioTablePage({
               canRedo={!recovery && !!history.future.length}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(houseRatio(starterRatioTable()), "Reset this table?")}
+              onReset={() => accept(houseRatio(starterRatioTable()), stepName("Reset this table?"))}
               resetDisabled={structureDisabled}
               exportDisabled={exportDisabled}
               busy={busy}
@@ -665,27 +684,17 @@ export default function RatioTablePage({
                   disabled: exportDisabled,
                   success: "PDF download started.",
                 },
-                answers: hasRatioAnswers(envelope)
-                  ? {
-                      svg: {
-                        action: () => downloadRatioImage(envelope, "svg", "answer"),
-                        disabled: exportDisabled || !!notesIssue,
-                        success: "Answers SVG download started.",
-                      },
-                      png: {
-                        action: () => downloadRatioImage(envelope, "png", "answer"),
-                        disabled: exportDisabled || !!notesIssue,
-                        success: "Answers PNG download started.",
-                      },
-                    }
-                  : undefined,
-                both: hasRatioAnswers(envelope)
-                  ? {
-                      action: () => downloadRatioBoth(envelope),
-                      disabled: exportDisabled || !!notesIssue,
-                      success: "Pupil and answers ZIP download started.",
-                    }
-                  : undefined,
+                answers: {
+                  note: hasRatioAnswers(envelope) ? undefined : answersCopyNote(ratioTally),
+                  svg: { action: () => downloadRatioImage(envelope, "svg", "answer"), disabled: exportDisabled || !!notesIssue, success: "Answers SVG download started." },
+                  png: { action: () => downloadRatioImage(envelope, "png", "answer"), disabled: exportDisabled || !!notesIssue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadRatioImage(envelope, "pdf", "answer"), disabled: exportDisabled || !!notesIssue, success: "Answers PDF download started." },
+                },
+                both: {
+                  action: () => downloadRatioBoth(envelope),
+                  disabled: exportDisabled || !!notesIssue,
+                  success: "Pupil and answers ZIP download started.",
+                },
                 save: {
                   action: () =>
                     downloadBlob(
@@ -797,7 +806,7 @@ export default function RatioTablePage({
               zoom={zoom}
               onZoom={setZoom}
               scale={viewScale}
-              size={<ResourceSize width={metrics.widthCm} height={metrics.heightCm} />}
+              size={<CopyStatus teacher={showAnswers && hasRatioAnswers(envelope)} count={ratioTally} width={metrics.widthCm} height={metrics.heightCm} />}
               status={message}
               hint={
                 <EditorHint

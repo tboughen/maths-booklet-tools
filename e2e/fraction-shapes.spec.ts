@@ -33,7 +33,9 @@ test("parts pupils shade stay white on the pupil copy and show on the answers co
   expect(await art(page).innerHTML()).not.toContain(ANSWER_COLOUR);
   await expect(shaded()).toHaveCount(1);
   await answers(page).check();
-  await expect(shaded()).toHaveCount(2);
+  // The teacher copy on screen matches the answers download: the part pupils shade is drawn in answer red (USE-17).
+  await expect(shaded()).toHaveCount(1);
+  await expect(art(page).locator(`[fill="${ANSWER_COLOUR}"]`)).toHaveCount(1);
 });
 
 test("a hidden fraction label is a blank for pupils and prints stacked on the answers copy", async ({ page }) => {

@@ -5,7 +5,7 @@
  * `past` and the start of `future`, so the toolbar can say "Undo add row" (item U8). Labels are optional:
  * an unnamed change has the empty string.
  */
-import { isResetStep } from "./labels";
+import { isNoticeStep } from "./labels";
 
 export interface History<T> {
   past: T[];
@@ -30,7 +30,7 @@ export const EDITOR_HISTORY_LIMIT = 100;
 export interface PushOptions<T> {
   /** Name of the change, for "Undo …" (U8). */
   label?: string;
-  /** This step resets the resource. Defaults to `isResetStep(label)`. */
+  /** This step loads a whole resource (Start again or an example) and gets the Undo notice. Defaults to `isNoticeStep(label)`. */
   reset?: boolean;
   /** Changes equal to the present are not recorded. Defaults to `Object.is`. */
   equals?: (a: T, b: T) => boolean;
@@ -58,7 +58,7 @@ export function pushHistory<T>(history: History<T>, next: T, options: PushOption
   const done = [...labels(history.done, history.past.length, "end"), options.label ?? ""];
   const drop = Math.max(0, past.length - limit);
   const pushes = (history.pushes ?? 0) + 1;
-  const reset = options.reset ?? isResetStep(options.label);
+  const reset = options.reset ?? isNoticeStep(options.label);
   return { past: past.slice(drop), present: next, future: [], done: done.slice(drop), undone: [], pushes, resetStep: reset ? pushes : undefined };
 }
 

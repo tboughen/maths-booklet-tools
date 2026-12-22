@@ -133,15 +133,15 @@ test("source error remains; replacement cancellation, corrected variant and Undo
   page,
 }) => {
   const title = "Mock set 08 · 2H · Q4(a)";
+  // Examples load at once; Undo in the notice puts the old drawing back.
   await chooseExample(page, title);
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Undo loading the example", exact: true })
+    .click();
   await expect(
     page.getByTestId("number-line-resource").locator("circle"),
   ).toHaveCount(0);
   await chooseExample(page, title);
-  await page
-    .getByRole("button", { name: "Open resource", exact: true })
-    .click();
   await expect(
     page.getByText("This drawing intentionally disagrees", { exact: false }),
   ).toBeVisible();
