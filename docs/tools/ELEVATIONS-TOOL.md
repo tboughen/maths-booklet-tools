@@ -8,8 +8,14 @@ elevations) and GM8.09 (construct a shape from its plans and elevations, includi
 Code: `packages/elevation-core` (height map, views, isometric projection, layout, SVG, examples) and its
 `interchange.ts` connector adapter. MCP access is the `elevations` kind of the generic tools; drawings can be placed
 in worksheets and booklets. The website editor is `src/elevations/ElevationsPage.tsx` at `/tools/elevations`: a
-height grid (front at the bottom, rows added at the back), the panel list (view, drawn/blank/answer, label, grid
-size, order) and print settings. The connector returns an editor link to it.
+plan grid to build on (front at the bottom, rows added at the back), the panel list (view, drawn/blank/answer, label,
+grid size, order) and print settings.
+
+Building (GEO-19, 22 December 2026): each plan square is a button showing its cube count; click it to add a cube
+(− takes one off; the last cube is never removed). "Build on the 3D drawing" turns the isometric panel into a
+building surface: click a face to put a cube against it, Shift-, Alt- or right-click a cube to take it off. The
+faces come from the renderer (`Built.faces`, editor only, never exported) and `clickCube(heights, face, remove)`
+applies one click; each click is one undo step. A Start from strip offers the examples. The connector returns an editor link to it.
 
 ## Document
 

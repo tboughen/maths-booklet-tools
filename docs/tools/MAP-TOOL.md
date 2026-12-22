@@ -45,6 +45,12 @@ writes a length or bearing only when pressed.
 
 ## Editor
 
+Maps share the Constructions editor behaviour from 22 December 2026 (see
+[Constructions](CONSTRUCTION-TOOL.md#editor-campaign-22-december-2026)): constructions follow a dragged place, places
+are named by label, double-click adds a place, a place's box offers Join, Perpendicular bisector, Bearing (reusing a
+north line already at the place, and drawing A to B) and a circle of a typed radius. Cards: Map features, Scale,
+"On the map" and a folded "More options" (lines and marks, constructions, regions, drawing).
+
 Map features: add a feature, choose it to show its control points on the map (drag, or arrow keys; Shift for 1 cm),
 add or remove a point, name it, move its name, change roughness, mark it as an answer, delete it. Scale: wording,
 value, pupil space, prefix, box, position, scale bar. Drawing: size, grid, frame, accuracy note, crosses.
