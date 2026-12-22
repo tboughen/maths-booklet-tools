@@ -50,9 +50,12 @@ export const pieOf = (d: { pie?: PieSettings }): PieSettings => d.pie ?? PIE_DEF
 
 /** Pictogram symbols. Parts are exact: a sector of a circle, the left part of a square (a closed
  * rectangle), or whole small squares of a square divided 2 by 2 (a quarter is one small square). */
-export const symbolChoices = ["circle", "square", "grid"] as const;
+export const symbolChoices = ["circle", "square", "grid", "quartered"] as const;
 export type PictogramSymbol = (typeof symbolChoices)[number];
-export const symbolNames: Record<PictogramSymbol, string> = { circle: "Circle", square: "Square", grid: "Square in quarters" };
+export const symbolNames: Record<PictogramSymbol, string> = { circle: "Circle", square: "Square", grid: "Square in quarters", quartered: "Circle in quarters" };
+/** The quarters of a symbol, for part symbols that show chosen quarters. */
+export const quarterNames = ["top-left", "top-right", "bottom-right", "bottom-left"] as const;
+export type QuarterName = (typeof quarterNames)[number];
 export const SYMBOL_MM = { minimum: 6, maximum: 14, standard: 10 } as const;
 export const MAX_SYMBOLS = 20;
 export const pictogramSchema = z
@@ -69,6 +72,14 @@ export const pictogramSchema = z
     /** An empty key box: pupils copy only "Key:" and draw the symbol and its value themselves. Answers
      * copies print the whole key. Absent means the key prints as `key.show` says. */
     emptyKey: z.boolean().optional(),
+    /** Which quarters a row's part symbol shows (N23 3F Q6, N18 1F Q7): one entry per category
+     * whose value needs a quarter, a half or three quarters of a symbol; as many quarters as the
+     * part needs. Absent means the usual parts (a circle's anticlockwise from 12 o'clock, a square's
+     * left part). */
+    parts: z
+      .array(z.object({ category: z.number().int().min(0).max(11), quarters: z.array(z.enum(quarterNames)).min(1).max(3) }).strict())
+      .max(12)
+      .optional(),
   })
   .strict();
 export type PictogramSettings = z.infer<typeof pictogramSchema>;

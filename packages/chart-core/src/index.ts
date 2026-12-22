@@ -226,7 +226,7 @@ export function validate(input: unknown): Envelope {
     if (path.includes("scatter"))
       throw withFields(Error(`Use at most ${MAX_POINTS} scatter points and 3 readings, values of at most 12 characters, axis titles of at most 40 characters and axis lengths from 40 to 160 mm.`), parsed.error);
     if (path.includes("pictogram"))
-      throw withFields(Error(`Choose a circle, square or grid (square in quarters) symbol from ${SYMBOL_MM.minimum} to ${SYMBOL_MM.maximum} mm, a key value of at most 12 characters and a unit of at most 24 characters, without markup.`), parsed.error);
+      throw withFields(Error(`Choose a circle, square, grid (square in quarters) or quartered (circle in quarters) symbol from ${SYMBOL_MM.minimum} to ${SYMBOL_MM.maximum} mm, a key value of at most 12 characters, a unit of at most 24 characters, without markup, and chosen quarters (top-left, top-right, bottom-right, bottom-left) for at most 3 quarters of a part symbol.`), parsed.error);
     if (path.includes("pie"))
       throw withFields(Error(`Choose a pie chart radius from ${PIE_RADIUS.minimum} to ${PIE_RADIUS.maximum} mm and a supported label choice.`), parsed.error);
     if (path.includes("xTitle") || path.includes("yTitle"))
