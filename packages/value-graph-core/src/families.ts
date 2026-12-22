@@ -3,7 +3,7 @@ import type { Rational } from "../../ratio-table-core/src/numbers";
 import type { Equation } from "./schema";
 
 /** Which kind of graph an equation draws (U84). Saved quadratics carry only a, b and c. */
-export type EquationFamily = "quadratic" | "cubic" | "reciprocal" | "exponential";
+export type EquationFamily = "linear" | "quadratic" | "cubic" | "reciprocal" | "exponential";
 
 const value = (v: string | undefined) => (v === undefined ? 0 : Number(parseNumber(v).n) / Number(parseNumber(v).d));
 const nonzero = (v: string | undefined) => v !== undefined && parseNumber(v).n !== 0n;
@@ -12,6 +12,8 @@ export function equationFamily(e: Equation): EquationFamily {
   if (e.exponential) return "exponential";
   if (nonzero(e.reciprocal)) return "reciprocal";
   if (nonzero(e.cubic)) return "cubic";
+  // Tables of values for straight lines are the commonest task (ALG-01): drawn as one ruled line.
+  if (!nonzero(e.a)) return "linear";
   return "quadratic";
 }
 
@@ -33,7 +35,6 @@ export function equationProblem(e: Equation): string | null {
       return "Use a whole number or a decimal for k in y = k/x, such as y = 6/x or y = 0.5/x.";
     return null;
   }
-  if (!nonzero(e.a) && !nonzero(e.cubic)) return "Use a nonzero coefficient a for a quadratic.";
   return null;
 }
 
@@ -97,6 +98,11 @@ export function curvePathData(
   yRange: { min: number; max: number },
 ): string {
   const family = equationFamily(e);
+  if (family === "linear") {
+    // A straight line is ruled, as pupils draw it on an exam grid.
+    const m = value(e.b), cc = value(e.c);
+    return `M${px(min)} ${py(m * min + cc)}L${px(max)} ${py(m * max + cc)}`;
+  }
   if (family === "quadratic") {
     const a = value(e.a), bb = value(e.b), cc = value(e.c);
     const y0 = a * min * min + bb * min + cc,

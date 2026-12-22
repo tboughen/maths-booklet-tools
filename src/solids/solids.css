@@ -1,0 +1,18 @@
+/* Rarer settings folded inside a box or a card (GEO-12): one click away, out of the first view. */
+.fig-advanced > summary {
+  cursor: pointer;
+  font-size: 13px;
+  margin: 6px 0;
+}
+.fig-more + .fig-more {
+  border-top: 1px solid var(--line, #dbe3ec);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.fig-more h3 {
+  font-size: 14px;
+  margin: 4px 0 8px;
+}
+.fig-quick {
+  margin-bottom: 8px;
+}

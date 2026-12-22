@@ -91,7 +91,7 @@ describe("saved tables and three-column ratios", () => {
         cell: { kind: "number", value: "5" },
       },
     ]);
-    expect(ratioWarnings(wrong).join(" ")).toMatch(/column 3.*different ratio/);
+    expect(ratioWarnings(wrong).join(" ")).toMatch(/\(z\): ÷ 3 does not take.*different ratio/);
   });
   it("rejects mismatched rows, version claims, nonexistent columns and a fourth column atomically", () => {
     const added = thirdColumn();

@@ -79,6 +79,9 @@ h1 { margin: 0; font: 650 31px/1.1 Georgia, "Times New Roman", serif; letter-spa
 /* "Resource reset. Undo reset" floats at the bottom left of the window, clear of the toolbar, stage controls and the bottom-right toasts,
    so the resource does not move (U25). It never reaches exports, which render the document only. */
 .editor-reset-status { position: fixed; left: 16px; bottom: 20px; z-index: 40; max-width: calc(100vw - 32px); }
+/* In a diagram editor the notice sits over the top corner of the stage, just under Undo (where the Pupil copy chip
+   would be), clear of the foot strip's status line. */
+.booklet-editor .editor-toolbar .editor-reset-status { position: absolute; z-index: 4; top: calc(var(--editor-stage-top, var(--editor-toolbar-height, 58px)) + 8px); left: 8px; bottom: auto; }
 .editor-reset-notice { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 8px; color: #fff; background: #253e59; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 14px; }
 .editor-reset-notice button { min-height: 44px; min-width: 44px; border: 0; border-radius: 6px; color: #fff; background: transparent; font: inherit; font-weight: 700; cursor: pointer; }
 .editor-reset-notice .editor-reset-undo { padding: 0 12px; text-decoration: underline; text-underline-offset: 3px; }

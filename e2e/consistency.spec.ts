@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { allTools, clickAway, switchTool } from "./tool-switcher";
 import { menuFor } from "./resource-actions";
 import { showExamples, closeExamples } from "./example-gallery";
@@ -177,9 +178,8 @@ for (const tool of tools) {
       const labels = () =>
         menu
           .getByRole("menuitem")
-          .evaluateAll((items) =>
-            items.map((i) => i.querySelector("strong")!.textContent),
-          );
+          // Every item is named by its aria-label; the Which copy? items show only a short format word.
+          .evaluateAll((items) => items.map((i) => i.getAttribute("aria-label")));
       // Download holds the pictures. Optional answers-copy downloads (U28) sit among them.
       const pictures = page.getByRole("button", {
         name: "Download",
@@ -309,8 +309,9 @@ for (const tool of tools) {
         height: parseFloat(e.style.height || e.getAttribute("height")!),
       };
     }, html);
-    expect(word.width).toBe(dimensions.width);
-    expect(word.height).toBe(dimensions.height);
+    // To a micrometre: a size such as 6.149249999999999 cm is written with fewer digits in one file than another.
+    expect(word.width).toBeCloseTo(dimensions.width, 4);
+    expect(word.height).toBeCloseTo(dimensions.height, 4);
     expect(await pixelHash(page, word.src)).toEqual(expected);
     const styles = await page
       .getByRole("button", { name: "Copy image", exact: true })
@@ -348,10 +349,11 @@ for (const tool of tools) {
   });
 }
 
-test("Graph rejects stale exports and retains invalid equation/coordinate drafts across navigation", async ({
+test("Graph exports keep the last good graph while invalid equation/coordinate drafts stay across navigation", async ({
   page,
 }) => {
   await page.goto("/tools/graph");
+  await startBlank(page);
   await page
     .getByRole("button", { name: "Line by equation", exact: true })
     .click();
@@ -359,14 +361,13 @@ test("Graph rejects stale exports and retains invalid equation/coordinate drafts
   const original = JSON.parse(
     (await download(page, "Save editable file")).toString(),
   );
-  // The File menu is a press away from the box beside the graph, so the list opens the line's options again.
+  // A typed line is drawn with its box shut (ALG-07); the list opens the line's options.
   await page.locator(".objects-toggle").click();
   await page.getByRole("button", { name: /^Select Line 1/ }).click();
   await page
     .getByRole("button", { name: "Edit equation", exact: true })
     .click();
   await page.getByRole("button", { name: "Use m and c", exact: true }).click();
-  await openMenu(page, "Download");
   const gradient = page.getByRole("textbox", {
     name: "Gradient m",
     exact: true,
@@ -375,25 +376,16 @@ test("Graph rejects stale exports and retains invalid equation/coordinate drafts
   await gradient.press("Enter");
   await expect(gradient).toHaveValue("1/0");
   await expect(gradient).toHaveAttribute("aria-invalid", "true");
-  await expect(
-    page.getByRole("menuitem", { name: "Download SVG", exact: true }),
-  ).toBeDisabled();
-  await clickAway(page);
-  for (const name of [
-    "Copy image",
-    "Copy for Word",
-    "File",
-    "Undo",
-    "Redo",
-    "Start again",
-  ])
+  // Nothing locks: copies, files and Undo carry on with the last good graph.
+  for (const name of ["Copy image", "Copy for Word", "File", "Undo", "Start again"])
     await expect(
       page.getByRole("button", { name, exact: true }),
-    ).toBeDisabled();
+    ).toBeEnabled();
+  expect(
+    JSON.parse((await download(page, "Save editable file")).toString())
+      .document,
+  ).toEqual(original.document);
   await switchTool(page, "Ratio tables");
-  await expect(
-    page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeEnabled();
   await switchTool(page, "Graph tool");
   await expect(gradient).toHaveValue("1/0");
   await gradient.press("Escape");
@@ -401,6 +393,8 @@ test("Graph rejects stale exports and retains invalid equation/coordinate drafts
     JSON.parse((await download(page, "Save editable file")).toString())
       .document,
   ).toEqual(original.document);
+  const list = page.locator(".objects-toggle");
+  if ((await list.getAttribute("aria-expanded")) !== "true") await list.click();
   await page.getByRole("button", { name: /^Select Line 1/ }).click();
   const x = page.getByRole("textbox", { name: "Start x", exact: true });
   const before = await x.inputValue();
@@ -409,21 +403,16 @@ test("Graph rejects stale exports and retains invalid equation/coordinate drafts
   await expect(x).toHaveValue("1/0");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  // Escape cancels the visit: the field and the graph go back to how they were.
+  await x.focus();
   await x.press("Escape");
-  await expect(x).toHaveValue(before);
-  await x.fill("-3/2");
-  await x.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect(
-    page.getByRole("button", { name: "Cancel", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Enter");
   await expect(x).toHaveValue(before);
   expect(
     JSON.parse((await download(page, "Save editable file")).toString())
       .document,
   ).toEqual(original.document);
+  if ((await list.getAttribute("aria-expanded")) !== "true") await list.click();
   await page.getByRole("button", { name: /^Select Line 1/ }).click();
   await x.fill("-3/2");
   await x.press("Enter");
@@ -525,7 +514,8 @@ test("Graph precise ranges validate supported steps and pointer mapping survives
 }) => {
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto("/tools/graph");
-  await page.getByText("Precise axis ranges", { exact: true }).click();
+  await startBlank(page);
+  // "Precise axis ranges" starts open: typing a range is a first-line task (campaign change 3).
   const minimum = page.getByRole("textbox", { name: "x minimum", exact: true });
   await minimum.fill("-3/2");
   await minimum.press("Enter");
@@ -676,7 +666,9 @@ test("new Graph documents are portable and an old legacy document keeps its font
     body: legacy,
     contentType: "image/svg+xml",
   });
-  await page.getByText("Print settings", { exact: true }).click();
+  // The graph font sits under "More options", folded by default.
+  const more = page.locator(".md-fold-toggle").filter({ hasText: "More options" });
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
   await page
     .getByRole("button", { name: "Use portable graph font", exact: true })
     .click();
@@ -715,7 +707,8 @@ test("quadratic source cards keep scaffolds and intentional errors, and worked v
         exact: true,
       })
       .click();
-    await page.getByRole("dialog").getByRole("button").last().click();
+    // Examples load at once with an Undo notice, not a confirm dialog (campaign change 2).
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     const saved = await download(page, "Save editable file");
     const document = JSON.parse(saved.toString()).document;
     if (example.name === "November 2017 error")

@@ -60,8 +60,8 @@ export const operationSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("remove_caption"), id }).strict(),
   z.object({ op: z.literal("set_shared_label"), id, text: z.string().max(40) }).strict(),
   z.object({ op: z.literal("link_label"), ref, sharedId: id.nullable() }).strict(),
-  z.object({ op: z.literal("set_print"), widthCm: z.number().min(5).max(18).optional(), fontPt: z.number().int().min(m.TRIANGLE_MIN_PT).max(14).optional(), lines: z.enum(LINE_WEIGHTS).optional() }).strict()
-    .refine(o => o.widthCm !== undefined || o.fontPt !== undefined || o.lines !== undefined, "set_print needs widthCm, fontPt or lines."),
+  z.object({ op: z.literal("set_print"), widthCm: z.number().min(5).max(18).optional(), fontPt: z.number().int().min(m.TRIANGLE_MIN_PT).max(14).optional(), lines: z.enum(LINE_WEIGHTS).optional(), labelLetters: z.enum(["upright", "italic"]).optional() }).strict()
+    .refine(o => o.widthCm !== undefined || o.fontPt !== undefined || o.lines !== undefined || o.labelLetters !== undefined, "set_print needs widthCm, fontPt or lines (or labelLetters)."),
   z.object({ op: z.literal("set_not_to_scale"), visible: z.boolean() }).strict(),
   z.object({ op: z.literal("construct"), triangleId: id, method: z.enum(["SSS", "SAS", "ASA", "AAS", "right"]), inputs }).strict(),
   z.object({ op: z.literal("calculate_and_store"), ref, triangleId: id, method: z.enum(maths.methods), inputs: inputs.optional(), branch: z.string().max(80).optional(), rounding: z.object({ kind: z.enum(["dp", "sf", "exact"]), digits: z.number().int().min(0).max(10) }).strict(), overwrite: z.boolean().default(false) }).strict(),
@@ -78,6 +78,8 @@ export const createSchema = z.object({
     example: z.string().max(80).optional(),
     widthCm: z.number().min(5).max(18).optional(), notToScale: z.boolean().optional(),
     fontPt: z.number().int().min(m.TRIANGLE_MIN_PT).max(14).optional(), lines: z.enum(LINE_WEIGHTS).optional(),
+    /** italic: letters in side, angle and height labels print italic (x, 2y + 1), numbers and units upright. */
+    labelLetters: z.enum(["upright", "italic"]).optional(),
     labels: z.array(labelEdit).max(40).optional(), operations: z.array(operationSchema).max(30).optional(),
   }).strict().optional(),
 }).strict();
@@ -181,6 +183,8 @@ export function applyOperations(source: m.Envelope, operations: z.infer<typeof o
         else if (op.fontPt !== undefined) d.fontPt = op.fontPt;
         if (op.lines === "bold") d.lines = "bold";
         else if (op.lines === "normal") delete d.lines;
+        if (op.labelLetters === "italic") d.labelLetters = "italic";
+        else if (op.labelLetters === "upright") delete d.labelLetters;
         break;
       case "set_not_to_scale": d.notToScale = op.visible; break;
       case "construct": triangle(e, op.triangleId); e = maths.construct(e, op.triangleId, op.method, op.inputs); break;
@@ -217,6 +221,7 @@ export function create(input: unknown): m.Envelope {
   if (s?.notToScale !== undefined) e.document.notToScale = s.notToScale;
   if (s?.fontPt !== undefined && s.fontPt !== 11) e.document.fontPt = s.fontPt;
   if (s?.lines === "bold") e.document.lines = "bold";
+  if (s?.labelLetters === "italic") e.document.labelLetters = "italic";
   for (const l of s?.labels ?? []) e = m.editLabel(e, l.ref, l.label);
   return applyOperations(m.validate(e), s?.operations ?? []);
 }

@@ -780,7 +780,7 @@ const FRACTIONS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.12, 0.
 const ARC = 6;
 const CAPTION = "Diagram NOT accurately drawn";
 type Rect = { x: number; y: number; w: number; h: number };
-export type Placed = { id: string; slot: Slot; radius: number; box: Rect; centre: P; clear: boolean };
+export type Placed = { id: string; slot: Slot; radius: number; box: Rect; centre: P; clear: boolean; /** The innermost arc's radius (mm). */ arc?: number };
 export type Layout = {
   width: number;
   height: number;
@@ -827,6 +827,44 @@ const grow = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w 
 const arcRadius = (sweep: number) => (sweep < 25 ? ARC + 4 : sweep < 45 ? ARC + 2 : ARC);
 
 /**
+ * Arc radii (mm) for the marked angles. Two arc-marked angles that share a ray at one vertex would join into one long
+ * arc (a straight line's two angles read as one semicircle), so neighbours step out 2.5 mm, as on exam papers
+ * (audit GEO-06). Each angle takes the smallest step that clears every neighbour already placed.
+ */
+export function arcRadii(d: AngleDocument, slots: Map<string, Slot>): Map<string, number> {
+  const out = new Map<string, number>();
+  const marked = d.angles.filter((a) => a.mark !== "none" && a.mark !== "right" && slots.has(a.id));
+  for (const a of d.angles) if (slots.has(a.id)) out.set(a.id, arcRadius(slots.get(a.id)!.sweep));
+  const at = (v: P) => `${Math.round(v.x * 100)},${Math.round(v.y * 100)}`;
+  const turn = (x: number) => ((x % 360) + 360) % 360;
+  const meets = (u: Slot, w: Slot) => {
+    const close = (x: number) => Math.min(turn(x), 360 - turn(x)) < 0.5;
+    return close(u.start + u.sweep - w.start) || close(w.start + w.sweep - u.start);
+  };
+  const extra = (a: Angle) => (a.mark === "double" ? 1 : a.mark === "triple" ? 2 : 0);
+  const groups = new Map<string, Angle[]>();
+  for (const a of marked) {
+    const k = at(slots.get(a.id)!.vertex);
+    groups.set(k, [...(groups.get(k) ?? []), a]);
+  }
+  for (const list of groups.values()) {
+    list.sort((a, b) => turn(slots.get(a.id)!.start) - turn(slots.get(b.id)!.start));
+    const done: Angle[] = [];
+    for (const a of list) {
+      const s = slots.get(a.id)!,
+        own = out.get(a.id)!;
+      const near = done.filter((b) => meets(s, slots.get(b.id)!));
+      // An arc ring is clear of a neighbour when it starts outside the neighbour's outer ring, or ends inside its inner one.
+      const clear = (r: number) => near.every((b) => r > out.get(b.id)! + extra(b) + 1.5 || r + extra(a) < out.get(b.id)! - 1.5);
+      const step = [0, 2.5, 5, 7.5].find((k) => clear(own + k)) ?? 0;
+      out.set(a.id, own + step);
+      done.push(a);
+    }
+  }
+  return out;
+}
+
+/**
  * Places every label once, sized for the wider of its pupil and answers text, so both copies share
  * one layout. Labels sit on the angle's bisector, just clear of its lines and of each other.
  */
@@ -840,14 +878,16 @@ export function layout(e: Envelope): Layout {
   const lines = g.segments;
   const placedBoxes: Rect[] = [];
   const labels: Placed[] = [];
+  const arcs = arcRadii(d, slots);
   // Work in y-up mm; boxes are axis-aligned in the same frame.
   for (const a of d.angles) {
     const slot = slots.get(a.id)!;
-    const radius = arcRadius(slot.sweep) + (a.mark === "double" ? 1 : a.mark === "triple" ? 2 : 0);
+    const arc = arcs.get(a.id) ?? arcRadius(slot.sweep);
+    const radius = arc + (a.mark === "double" ? 1 : a.mark === "triple" ? 2 : 0);
     const texts = [printed(a.label, "pupil").text, printed(a.label, "answer").text];
     const w = Math.max(...texts.map((t) => (t ? textWidth(t, font) : 0)));
     if (!w) {
-      labels.push({ id: a.id, slot, radius, box: { x: slot.vertex.x, y: slot.vertex.y, w: 0, h: 0 }, centre: slot.vertex, clear: true });
+      labels.push({ id: a.id, slot, radius, box: { x: slot.vertex.x, y: slot.vertex.y, w: 0, h: 0 }, centre: slot.vertex, clear: true, arc });
       continue;
     }
     const h = font * 1.05;
@@ -875,7 +915,7 @@ export function layout(e: Envelope): Layout {
       issues.push(`The label for ${slot.name} (${a.id}) has no clear space. Make that angle wider, the diagram larger or the label shorter.`);
     }
     placedBoxes.push(chosen.box);
-    labels.push({ id: a.id, slot, radius, box: chosen.box, centre: chosen.centre, clear });
+    labels.push({ id: a.id, slot, radius, box: chosen.box, centre: chosen.centre, clear, arc });
   }
   const names: Layout["names"] = [];
   for (const nm of d.names) {
@@ -1091,7 +1131,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     if (a.mark === "right") marks.push(rightMark(l.slot, map));
     else {
       const count = a.mark === "double" ? 2 : a.mark === "triple" ? 3 : 1;
-      const base = arcRadius(l.slot.sweep);
+      const base = l.arc ?? arcRadius(l.slot.sweep);
       for (let i = 0; i < count; i++) marks.push(arcPath(l.slot.vertex, base + i, l.slot.start, l.slot.sweep, map));
     }
   }

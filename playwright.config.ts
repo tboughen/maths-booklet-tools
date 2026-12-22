@@ -58,6 +58,12 @@ const suites: Suite[] = [
     name: "usability", server: "dev", external: env.USABILITY_SITE, testMatch: "usability.spec.ts", timeout: 45000,
     use: { viewport: { width: 1280, height: 900 }, trace: "retain-on-failure" },
   },
+  // The novice benchmark (docs/tools/USABILITY-BENCHMARK.md): on demand only, never in pull-request checks.
+  {
+    name: "usability-benchmark", server: "dev", external: env.USABILITY_BENCH_SITE, testMatch: "usability/novice.bench.ts",
+    timeout: 120000, teardown: "usability-benchmark-report", use: { trace: "off", acceptDownloads: true },
+  },
+  { name: "usability-benchmark-report", server: "dev", testMatch: "usability/report.teardown.ts" },
   { name: "charts", server: "dev", testMatch: "charts.spec.ts" },
   { name: "probability-tree", server: "dev", testMatch: "probability-tree.spec.ts" },
   { name: "frequency-tree", server: "dev", testMatch: "frequency-tree.spec.ts" },
@@ -148,7 +154,8 @@ export default defineConfig({
   // Screenshot baselines (e2e/screenshots.spec.ts) are made only in the pinned Linux image, so one
   // file per screenshot serves every project that runs them.
   snapshotPathTemplate: "{testDir}/fixtures/screenshots/{arg}{ext}",
-  workers: 1,
+  // The novice benchmark runs three tools at a time (USABILITY_BENCH_WORKERS to change); every other suite runs one.
+  workers: requested.includes("usability-benchmark") ? Number(env.USABILITY_BENCH_WORKERS || 3) : 1,
   retries: 0,
   timeout: 30000,
   reporter: requested.includes("usability")

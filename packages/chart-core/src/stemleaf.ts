@@ -89,7 +89,8 @@ export function stemleafSvg(e: Envelope): string {
     if (r.stemDrawn && r.stem) out.push(richText(plain(r.stem), g.x0 + g.stemW / 2, r.mid + BASE, "middle", ink(r.stemPink)));
     if (r.leavesDrawn) r.leaves.forEach((l, j) => out.push(richText(plain(l), g.lineX + FIRST + j * PITCH, r.mid + BASE, "middle", ink(r.leavesPink))));
   }
-  if (g.key) {
+  // A key for the answers only leaves its space empty on the pupil copy, so both copies are the same size.
+  if (g.key && !(s.key.answersOnly && s.key.show === "hidden")) {
     const k = s.key,
       kb = g.key,
       y = kb.y + kb.height / 2 + BASE;

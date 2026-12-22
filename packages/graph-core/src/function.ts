@@ -12,7 +12,15 @@ const RAD = Math.PI / 180;
 /** y and dy/dx at x, or null where the curve has no value (an asymptote). */
 export function functionValue(e: FunctionEquation, x: number): { y: number; slope: number } | null {
   let out: { y: number; slope: number };
-  if (e.family === "polynomial") {
+  if (e.family === "sum") {
+    out = { y: 0, slope: 0 };
+    for (const t of e.terms) {
+      const v = functionValue(t, x);
+      if (!v) return null;
+      out.y += v.y;
+      out.slope += v.slope;
+    }
+  } else if (e.family === "polynomial") {
     const d = e.cubic ?? 0;
     out = { y: d * x ** 3 + e.a * x * x + e.b * x + e.c, slope: 3 * d * x * x + 2 * e.a * x + e.b };
   } else if (e.family === "reciprocal") {
@@ -36,6 +44,16 @@ export function functionValue(e: FunctionEquation, x: number): { y: number; slop
 
 /** A teacher-readable reason the equation cannot be drawn, or null. */
 export function functionProblem(e: FunctionEquation): string | null {
+  if (e.family === "sum") {
+    if (!Array.isArray(e.terms) || e.terms.length < 2 || e.terms.length > 4) return "a sum needs 2 to 4 terms.";
+    for (const t of e.terms) {
+      if ((t.family as string) === "sum") return "a sum cannot hold another sum.";
+      // A linear or constant polynomial is fine as part of a sum (y = x + 1/x).
+      const problem = t.family === "polynomial" ? (Object.values(t).some((v) => typeof v === "number" && !Number.isFinite(v)) ? "use finite numbers." : null) : functionProblem(t);
+      if (problem) return problem;
+    }
+    return null;
+  }
   const values = Object.values(e).filter((v): v is number => typeof v === "number");
   if (values.some((v) => !Number.isFinite(v))) return "use finite numbers.";
   if (e.family === "polynomial" && !(e.cubic ?? 0) && !e.a) return "the equation needs an x² or x³ term; use a straight line for y = mx + c.";
@@ -53,6 +71,10 @@ export function functionProblem(e: FunctionEquation): string | null {
 
 /** The x values inside (from, to) where the curve has an asymptote. */
 export function asymptotes(e: FunctionEquation, from: number, to: number): number[] {
+  if (e.family === "sum") {
+    const all = e.terms.flatMap((t) => asymptotes(t, from, to)).sort((a, b) => a - b);
+    return all.filter((x, i) => i === 0 || x - all[i - 1] > 1e-9);
+  }
   if (e.family === "reciprocal") return from < 0 && to > 0 ? [0] : [];
   if (e.family !== "trig" || e.fn !== "tan") return [];
   // multiplier·x + shift = 90 + 180k.
@@ -91,7 +113,7 @@ export function functionRuns(object: FunctionObject, bounds: Bounds): Sample[][]
     const b = edges[i + 1] - (i + 2 < edges.length ? 1e-6 * (domain.to - domain.from) : 0);
     // At least 24 pieces per trig period, so a fast-repeating graph is not undersampled.
     const e = object.equation;
-    const periods = e.family === "trig" ? ((b - a) * Math.abs(e.multiplier)) / (e.fn === "tan" ? 180 : 360) : 0;
+    const periods = Math.max(0, ...(e.family === "sum" ? e.terms : [e]).map((t) => (t.family === "trig" ? ((b - a) * Math.abs(t.multiplier)) / (t.fn === "tan" ? 180 : 360) : 0)));
     const steps = Math.min(4000, Math.max(8, Math.ceil(((b - a) / (domain.to - domain.from)) * 160), Math.ceil(periods * 24)));
     const sample = (x: number): Sample | null => {
       const v = functionValue(e, x);
@@ -184,6 +206,15 @@ function term(k: number, power: string, first: boolean): string {
 
 /** The equation as printed, such as y = x² − 3x + 1 or y = 2 sin(x + 30)° + 1 (degrees). */
 export function formatFunction(e: FunctionEquation): string {
+  if (e.family === "sum") {
+    let out = "";
+    for (const t of e.terms) {
+      const right = formatFunction(t).slice(4);
+      if (right === "0" || right === "") continue;
+      out += out === "" ? right : right.startsWith("−") ? ` − ${right.slice(1)}` : ` + ${right}`;
+    }
+    return `y = ${out || "0"}`;
+  }
   if (e.family === "polynomial") {
     const parts = [[e.cubic ?? 0, "x³"], [e.a, "x²"], [e.b, "x"], [e.c, ""]] as const;
     let out = "";

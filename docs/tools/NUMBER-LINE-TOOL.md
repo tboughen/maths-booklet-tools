@@ -79,3 +79,21 @@ an error, so widen the line, label fewer ticks or use a coarser step.
 
 This website release does not deploy or refresh the separate MCP service/client.
 Publication uses docs/release/RELEASE-PIPELINE.md and its exact qualified artifact.
+
+## Exam diagram options (22 Dec 2026)
+
+Optional saved fields for rebuilding Edexcel questions; a line without them prints exactly as
+before. The connector takes them in the spec and in revisions; the editor does not offer them yet.
+
+- **Shaded bar (gauge).** `shade: {from, to}` draws the line as a closed bar from the first tick to
+  the last (as the percentage bar) with the section between the two values shaded 25% grey with no
+  outline (Jun 2019 3F Q8). Not with markers, jumps or a solution; with a second scale only of
+  style `bar`; not with plain ends. Revise with `set_shade {shade | null}`.
+- **× markers.** A marker takes `style: "cross"`: a × on the line at its value with the label just
+  above (mock 7 2F Q9, mock 8). Arrows stay the default; `set_marker {id, style: "arrow" | "cross"}`
+  switches. Spacing checks are the arrows' checks.
+- **Ticks above the line.** `axis.ticksAbove: true` draws ticks upwards from the line (with
+  `minorTicks`, long labelled and short unlabelled ticks), so a stacked fraction's numerator never
+  meets its tick (Nov 2025 1F Q7). The default tick hangs 2 mm below the line and stops about
+  0.1 mm above a stacked numerator: they look touching at print size. That default is unchanged
+  here (changing it would move every fraction line); a bar's ticks still hang below the bar.

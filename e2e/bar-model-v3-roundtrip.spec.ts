@@ -94,11 +94,13 @@ test("v3 bar MCP resource survives secondary-label and caption browser edits and
       .getByRole("button", { name: "Open bar model", exact: true })
       .click();
     await mark("opened");
+    const more = page.getByRole("button", { name: "More options", exact: true });
+    if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
     await page
-      .getByLabel("Label position", { exact: true })
+      .getByLabel("Labels to edit", { exact: true })
       .selectOption("above");
     await page
-      .getByRole("button", { name: "Edit above label", exact: true })
+      .getByRole("button", { name: "Label above", exact: true })
       .first()
       .click();
     await page.getByLabel("Saved label", { exact: true }).fill("1/4");

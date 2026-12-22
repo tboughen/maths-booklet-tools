@@ -22,6 +22,8 @@ import {
   CLOSED,
 } from "./index";
 import { examples, plainMaps } from "./examples";
+import * as c from "./index";
+import * as io from "./interchange";
 
 const withFeature = (type: (typeof FEATURE_TYPES)[number]) => {
   const e = blank();
@@ -129,4 +131,20 @@ describe("map core", () => {
     e.document.features.push(feature("r1", "road", [[0, 9.8], [14, 9.9]], { label: { text: "A46", show: "show" } }));
     expect(exportIssue(validate(e))).toBeNull();
   });
+
+  it("runs a road into the cross at its end and can print the accuracy note inside the map", () => {
+    const e = io.create({ spec: { widthCm: 10, heightCm: 6, points: [{ id: "A", x: 2, y: 2 }, { id: "C", x: 5, y: 5 }], features: [{ type: "road", points: [[2, 2], [5, 5]], smooth: false }], accuracy: "accurate" } });
+    // No white edge is drawn over the road where it meets the cross along an arm.
+    expect(c.renderSvg(e)).not.toContain('stroke="white"');
+    const below = c.layout(e).texts.find((t) => t.text === c.ACCURATE)!;
+    expect(below.y).toBeGreaterThan(c.layout(e).frame.y + c.layout(e).frame.height);
+    const inside = io.create({ spec: { widthCm: 10, heightCm: 6, accuracy: "accurate", accuracyAt: [4.6, 0.4] } });
+    const g = c.layout(inside);
+    const t = g.texts.find((x) => x.text === c.ACCURATE)!;
+    expect(t.x).toBeCloseTo(g.frame.x + 46);
+    expect(t.y).toBeCloseTo(g.frame.y + g.frame.height - 4);
+    expect(g.issues).toEqual([]);
+    expect(c.layout(io.create({ spec: { widthCm: 10, heightCm: 6, accuracy: "accurate", accuracyAt: [8, 0.4] } })).issues.join(" ")).toMatch(/outside the map/);
+  });
 });
+

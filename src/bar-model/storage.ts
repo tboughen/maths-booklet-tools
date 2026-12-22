@@ -1,7 +1,9 @@
 import * as c from "../../packages/bar-model-core/src/versioned";
-import * as v from "../../packages/bar-model-core/src/v3";
 import { houseModel } from "./house";
-const houseFresh = () => houseModel(v.fresh());
+import { plainShapes } from "../../packages/bar-model-core/src/plain";
+/** A new bar model opens on a finished plain example, not a blank bar (campaign change 3, NUM-03). */
+export const firstModel = () => houseModel(plainShapes.find((s) => s.id === "sharing")!.make());
+const houseFresh = firstModel;
 export interface StorageRecord {
   storageVersion: 1;
   envelope: c.Envelope;

@@ -77,6 +77,16 @@ describe("hidden answers", () => {
     expect(wrong.document.rows[1].cells[1]).toEqual({ kind: "hidden", value: "3" });
   });
 
+  it("never quotes a hidden operation or a hidden heading in a warning", () => {
+    const wrong = createRatioTable({ columns: ["[Cost £]", "Mass"], table: [["12", "6"], ["5", "5"]], steps: ["[÷ 3]"] });
+    const said = ratioWarnings(wrong).join(" ");
+    expect(said).toContain("Row 1 to row 2 (column 1): the hidden operation does not take 12 to 5.");
+    expect(said).toContain("(Mass): the hidden operation does not take 6 to 5.");
+    expect(said).not.toMatch(/÷|Cost/);
+    const shown = createRatioTable({ columns: ["Cost £", "Mass"], table: [["12", "6"], ["4", "5"]], steps: ["÷ 3"] });
+    expect(ratioWarnings(shown).join(" ")).toContain("(Mass): ÷ 3 does not take 6 to 5.");
+  });
+
   it("asks before fill_next_row replaces a hidden answer", () => {
     const e = createRatioTable({ table: [["4", "8"], ["1", "[2]"]], steps: ["÷ 4"] });
     expect(() => applyRatioOperations(e, [{ op: "fill_next_row", from: "row-1" }])).toThrow(/Confirm/);

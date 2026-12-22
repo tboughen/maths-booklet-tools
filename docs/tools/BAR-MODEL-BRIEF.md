@@ -107,6 +107,16 @@ errors without scaling, clipping or quietly exporting stale data.
 
 ## Teacher interactions
 
+**Since 22 December 2026 (diagram usability campaign, changes 3, 4 and 6):** the editor opens on the
+finished "Two bars sharing in a ratio" example, with a "Start from" row of the plain examples under
+the toolbar (one click, one Undo, no confirm). The settings column holds Type the maths (see
+[the saved format](BAR-MODEL-V3.md#type-the-maths-editor)), What pupils see, Bars (a name and
+equal parts per bar, add a bar, the total and where it goes) and a folded More options card with
+everything else. Brackets and totals are edited in the small box beside them on the drawing (label,
+what pupils see, then the line, place and span); dragging across parts selects them to shade or
+bracket; the box of one part can shade it. Show answers previews, and the image downloads carry,
+the answers copy. The table below records the original brief.
+
 | Intention | Direct / labelled interaction | Validation and Undo |
 |---|---|---|
 | Name/label | Click transparent artwork target; matching inspector buttons | Docked field, explicit Apply/Enter;Cancel/Escape |

@@ -169,4 +169,17 @@ describe("frequency tree core", () => {
     deep.document.nodes.push({ ...deep.document.nodes[1], id: "n20", parent: "n2" }, { ...deep.document.nodes[1], id: "n21", parent: "n2" });
     expect(() => validate(deep)).toThrow(/levels/);
   });
+
+  it("prints group names bold and on two lines when asked, and leaves other trees unchanged", () => {
+    const e = create();
+    const plain = renderSvg(e);
+    e.document.branchNames = { bold: true, twoLines: true };
+    const svg = renderSvg(validate(e));
+    expect(svg).toMatch(/<text font-weight="bold"[^>]*>like</);
+    expect(svg).toMatch(/<text font-weight="bold"[^>]*>coffee</);
+    expect(layout(validate(e)).issues).toEqual([]);
+    e.document.branchNames = {};
+    expect(renderSvg(validate(e))).toBe(plain);
+  });
 });
+

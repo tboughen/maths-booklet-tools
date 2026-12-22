@@ -3,9 +3,10 @@
  * connector, so every copy of a graph numbers and names things the same way.
  */
 import { axisNumberText, axisNumbersTouch, axisTickValues } from "./axis-scale";
-import { axesHidden, gridDivisions, isSketch } from "./diagram";
+import { axesHidden, fineDivisions, isSketch } from "./diagram";
 import { AXIS_LABEL_FONT_POINTS, axisLabelBoxWidth, pointsToDiagramUnits } from "./graphStyle";
-import type { AxisConfig, DiagramDocumentV1 } from "./types";
+import type { AxisConfig, DiagramDocumentV1, NameStyle } from "./types";
+export type { NameStyle };
 
 export interface AxisTick {
   /** 1 cm lines from the negative end of the axis (0 is the left or bottom edge). */
@@ -71,12 +72,20 @@ export function originLabelSlot(document: DiagramDocumentV1): "corner" | "x" | "
  * returns left to right; the y-axis returns bottom to top.
  */
 export function axisTicks(document: DiagramDocumentV1, axis: "x" | "y"): AxisTick[] {
-  if (isSketch(document) || axesHidden(document)) return [];
   const config = document.axes[axis];
+  if (isSketch(document) || axesHidden(document) || config.numbersHidden) return [];
   const origin = config.origin ?? 0;
   const total = config.negativeSquares + config.positiveSquares;
   const skipOrigin = sharedOriginLabel(document);
   const step = config.unitsPerSquare;
+  if (config.numbers) {
+    // Chosen numbers: each at its own value, which need not be on a 1 cm line.
+    const min = origin - config.negativeSquares * step;
+    return config.numbers
+      .map((number) => ({ index: (number.at - min) / step, value: number.at, label: number.text ?? formatAxisValue(number.at, config) }))
+      .filter((tick) => tick.index > -1e-9 && tick.index < total + 1e-9 && !(skipOrigin && Math.abs(tick.index - config.negativeSquares) < 1e-9))
+      .sort((a, b) => a.index - b.index);
+  }
   // Every labelEvery-th line from the origin; at 0.5 per square, every 2nd line by default.
   const every = (config.labelEvery ?? (step === 0.5 ? 2 : 1)) * step;
   const min = origin - config.negativeSquares * step;
@@ -85,11 +94,12 @@ export function axisTicks(document: DiagramDocumentV1, axis: "x" | "y"): AxisTic
     .filter((tick) => tick.index >= 0 && tick.index <= total && !(skipOrigin && tick.index === config.negativeSquares));
 }
 
-/** The 1 cm line pitch and, for a fine grid, its smaller pitch, in millimetres. */
-export function gridPitchesMm(document: Pick<DiagramDocumentV1, "grid">): number[] {
+/** The square pitch (1 cm unless squareMm) and, for a fine grid, its smaller pitch, in millimetres. */
+export function gridPitchesMm(document: Pick<DiagramDocumentV1, "grid" | "squareMm" | "fineMm">): number[] {
   if (isSketch(document)) return [];
-  const divisions = gridDivisions(document);
-  return divisions === 1 ? [10] : [10, 10 / divisions];
+  const divisions = fineDivisions(document);
+  const square = document.squareMm ?? 10;
+  return divisions === 1 ? [square] : [square, square / divisions];
 }
 
 /** A capital letter, an optional prime and an optional one- or two-digit subscript. */
@@ -117,7 +127,6 @@ export function mathsLetter(letter: string, style: NameStyle): string {
   return String.fromCodePoint((style === "bold" ? 0x1d400 : 0x1d434) + code);
 }
 
-export type NameStyle = "bold" | "italic" | "upright";
 export function mathsDigits(digits: string, style: NameStyle): string {
   if (style !== "bold") return digits;
   return [...digits].map((d) => String.fromCodePoint(0x1d7ce + Number(d))).join("");
@@ -134,8 +143,10 @@ export const LABEL_SIDES = [
   "below-right",
 ] as const;
 
-/** The longest label text a line can carry, such as "(−12, 3.5)". */
-export const MAX_LABEL_TEXT_LENGTH = 16;
+/** The longest label text a line can carry, such as "(−12, 3.5)" or a short phrase. */
+export const MAX_LABEL_TEXT_LENGTH = 60;
+/** The largest labelEvery: an axis has at most 26 squares. */
+export const MAX_LABEL_EVERY = 26;
 
 /** Label text prints minus signs, not hyphens: "-2" becomes "−2". */
 export function normaliseLabelText(text: string): string {

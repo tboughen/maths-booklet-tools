@@ -17,6 +17,7 @@ const settings = z
     nodeShape: core.documentSchema.shape.nodeShape,
     branchMm: core.documentSchema.shape.branchMm,
     gapMm: core.documentSchema.shape.gapMm,
+    branchNames: core.branchNamesSchema,
     lines: core.documentSchema.shape.lines,
   })
   .partial()

@@ -167,6 +167,13 @@ function quadratic(equation: Equation, known: Record<number, string>, bounds: { 
 const columns = (e: ValueEnvelope) => e.document.columns.map((c) => c.id);
 const SQUARES: Record<number, string> = { [-3]: "9", [-2]: "4", [-1]: "1", 0: "0", 1: "1", 2: "4", 3: "9" };
 export const plainQuadratics: Plain<ValueEnvelope>[] = [
+  // Straight-line tables of values are the commonest task (ALG-01); the tool opens on this one (campaign change 3).
+  {
+    id: "straight-line-table",
+    title: "Straight line y = 2x + 1",
+    note: "A table of values for y = 2x + 1 from x = −3 to 3 with two values given, and graph paper that fits it.",
+    make: () => quadratic({ a: "0", b: "2", c: "1" }, { [-1]: "-1", 2: "5" }, { yMin: "-6", yMax: "8" }),
+  },
   { id: "table", title: "Table of values with blank graph paper", note: "y = x² − 3 for x from −3 to 3: the table blank and the graph paper empty.", make: () => quadratic({ a: "1", b: "0", c: "-3" }, {}, { yMin: "-4", yMax: "7" }) },
   {
     id: "y-equals-x-squared",

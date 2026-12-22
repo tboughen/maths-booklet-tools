@@ -134,3 +134,17 @@ describe("stem-and-leaf diagrams", () => {
     expect(layout(next).issues).toEqual([]);
   });
 });
+
+it("a key for the answers only prints no key box for pupils and the whole key on answers copies", () => {
+  const e = stems((s) => void (s.key = { ...s.key, show: "hidden", answersOnly: true }));
+  const pupil = renderSvg(e);
+  expect(pupil).not.toContain(">Key:<");
+  expect(texts(pupil)).not.toContain("23 years");
+  const answer = renderSvg(forView(e, "answer", true));
+  expect(answer).toContain(">Key:<");
+  expect(texts(answer, PINK).join(" ")).toContain("represents 23 years");
+  expect(layout(e).width).toBe(layout(forView(e, "answer", true)).width);
+  expect(hasHidden(e)).toBe(true);
+  // Without answersOnly a hidden key is an empty Key: box for pupils, as before.
+  expect(renderSvg(stems((s) => void (s.key = { ...s.key, show: "hidden" })))).toContain(">Key:<");
+});

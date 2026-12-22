@@ -34,6 +34,12 @@ const plain = (max: number) =>
       (s) => ![...s].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"),
       "Use ordinary text without markup.",
     );
+/** Path spacing up to 40 mm: exam trees with tall fractions or wide second stages need more than 24 (J19 2H Q10). */
+export const MAX_GAP = 40;
+export const branchNamesSchema = z
+  .object({ bold: z.literal(true).optional(), twoLines: z.literal(true).optional() })
+  .strict();
+export type NameStyle = z.infer<typeof branchNamesSchema>;
 export const labelSchema = z
   .object({ text: plain(24), show: z.enum(["show", "hidden", "omit"]) })
   .strict();
@@ -73,7 +79,12 @@ export const documentSchema = z
     questions: z.array(questionSchema).max(MAX_QUESTIONS),
     blankStyle: z.enum(["dots", "box"]),
     branchMm: z.number().int().min(12).max(50),
-    gapMm: z.number().int().min(8).max(24),
+    gapMm: z.number().int().min(8).max(MAX_GAP),
+    /** How outcome names print: bold, and/or broken onto two lines at a space, as some papers set them
+     * (N25 2F Q13, mock 7 3F Q16). Absent means one line in roman type. */
+    branchNames: branchNamesSchema
+      .transform((v) => (v.bold || v.twoLines ? v : undefined))
+      .optional(),
     /** Bold lines (U111). Normal lines are the default and are never saved. */
     lines: z
       .enum(LINE_WEIGHTS)
@@ -169,7 +180,7 @@ export function validate(input: unknown): Envelope {
     if (path.includes("questions"))
       throw withFields(Error(`Use at most ${MAX_QUESTIONS} questions with IDs such as q1.`), parsed.error);
     if (path.includes("branchMm")) throw withFields(Error("Choose a branch length from 12 to 50 mm."), parsed.error);
-    if (path.includes("gapMm")) throw withFields(Error("Choose a path spacing from 8 to 24 mm."), parsed.error);
+    if (path.includes("gapMm")) throw withFields(Error(`Choose a path spacing from 8 to ${MAX_GAP} mm.`), parsed.error);
     throw withFields(Error("This is not a supported probability tree file (version 1 is supported)."), parsed.error);
   }
   const e = parsed.data,
@@ -642,7 +653,23 @@ const MARGIN = 2;
 export const textWidth = (text: string, font = FONT) =>
   [...text].reduce((n, c) => n + glyphAdvance(c), 0) * font;
 /** Size of a printed label or of its pupil space. */
-export function labelBox(l: Label, blank: TreeDocument["blankStyle"], kind: "probability" | "text") {
+/** A name's printed lines: two at the most even space when asked. */
+export function nameLines(text: string, style?: NameStyle): string[] {
+  const t = text.trim();
+  if (!style?.twoLines || !t.includes(" ")) return [t];
+  const words = t.split(/\s+/);
+  let best = [t],
+    widest = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const lines = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
+    const w = Math.max(...lines.map((x) => textWidth(x)));
+    if (w < widest) [best, widest] = [lines, w];
+  }
+  return best;
+}
+/** Bold type runs about 8% wider. */
+const BOLD_WIDTH = 1.08;
+export function labelBox(l: Label, blank: TreeDocument["blankStyle"], kind: "probability" | "text", style?: NameStyle) {
   const text = l.text.trim();
   if (l.show === "omit") return { width: 0, height: 0 };
   if (l.show === "hidden")
@@ -653,6 +680,10 @@ export function labelBox(l: Label, blank: TreeDocument["blankStyle"], kind: "pro
   if (isFractionText(text)) {
     const [a, b] = text.split("/").map((s) => s.trim());
     return { width: Math.max(textWidth(a), textWidth(b)) + 1.2, height: FONT * 2 + 1.5 };
+  }
+  if (style && kind === "text") {
+    const lines = nameLines(text, style);
+    return { width: Math.max(...lines.map((x) => textWidth(x))) * (style.bold ? BOLD_WIDTH : 1), height: FONT * 1.2 * lines.length };
   }
   return { width: textWidth(text), height: FONT * 1.2 };
 }
@@ -666,7 +697,7 @@ export type Target = {
   height: number;
 };
 /** `name` says in words which label this is, for layout errors ("probability on Red, Blue"). */
-export type Placed = { label: Label; kind: "probability" | "text"; cx: number; cy: number; align: "middle" | "start"; name?: string };
+export type Placed = { label: Label; kind: "probability" | "text"; cx: number; cy: number; align: "middle" | "start"; name?: string; style?: NameStyle };
 export type Layout = ReturnType<typeof layout>;
 
 type Box = { x1: number; x2: number; y1: number; y2: number };
@@ -675,7 +706,7 @@ const PROBABILITY_POSITIONS = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 
 /** A label prints something: text, or a pupil space for a hidden answer. */
 const drawnLabel = (l: Label) => l.show === "hidden" || (l.show === "show" && !!l.text.trim());
 function boxOf(p: Placed, blank: TreeDocument["blankStyle"]): Box {
-  const b = labelBox(p.label, blank, p.kind);
+  const b = labelBox(p.label, blank, p.kind, p.style);
   const x1 = p.align === "start" ? p.cx : p.cx - b.width / 2;
   return { x1, x2: x1 + b.width, y1: p.cy - b.height / 2, y2: p.cy + b.height / 2 };
 }
@@ -721,7 +752,7 @@ export function layout(e: Envelope) {
   const depth = new Map(d.branches.map((b) => [b.id, depthOf(d, b.id)]));
   // Stage columns: each stage's branches start after the widest outcome label of the stage before.
   const outcomeWidth = Array.from({ length: depthCount }, (_, k) =>
-    Math.max(4, ...d.branches.filter((b) => depth.get(b.id) === k + 1).map((b) => labelBox(b.outcome, d.blankStyle, "text").width)),
+    Math.max(4, ...d.branches.filter((b) => depth.get(b.id) === k + 1).map((b) => labelBox(b.outcome, d.blankStyle, "text", d.branchNames).width)),
   );
   const startX: number[] = [];
   let x = 0;
@@ -757,8 +788,8 @@ export function layout(e: Envelope) {
     const line = { x1: k === 0 ? 0 : startX[k], x2: startX[k] + d.branchMm, y1: parentY, y2: nodeY.get(b.id)!, bold: b.bold };
     lines.push(line);
     // Outcome name just after the branch end.
-    const ob = labelBox(b.outcome, d.blankStyle, "text");
-    const outcome: Placed = { label: b.outcome, kind: "text", cx: line.x2 + 1.5, cy: line.y2, align: "start", name: `outcome on ${pathName(d, b.id)}` };
+    const ob = labelBox(b.outcome, d.blankStyle, "text", d.branchNames);
+    const outcome: Placed = { label: b.outcome, kind: "text", cx: line.x2 + 1.5, cy: line.y2, align: "start", name: `outcome on ${pathName(d, b.id)}`, ...(d.branchNames ? { style: d.branchNames } : {}) };
     placed.push(outcome);
     return { b, line, outcome, outcomeTarget: { kind: "outcome", id: b.id, x: line.x2 + 1, y: line.y2 - 3, width: Math.max(ob.width, 8) + 1, height: 6 } as Target };
   });
@@ -808,7 +839,7 @@ export function layout(e: Envelope) {
   targets.push(...branchTargets);
   // End columns line up at the right for every path, whatever its length.
   const endX = x + 3;
-  let right = Math.max(...d.branches.map((b) => startX[depth.get(b.id)! - 1] + d.branchMm + 1.5 + labelBox(b.outcome, d.blankStyle, "text").width));
+  let right = Math.max(...d.branches.map((b) => startX[depth.get(b.id)! - 1] + d.branchMm + 1.5 + labelBox(b.outcome, d.blankStyle, "text", d.branchNames).width));
   const headings: { text: string; x: number; y: number }[] = [];
   if (d.endColumn !== "none") {
     const working = d.endColumn === "working",
@@ -859,13 +890,13 @@ export function layout(e: Envelope) {
     const tight = withProbability && tallest > d.gapMm - 1;
     if (tight) {
       const need = Math.ceil(tallest + 1);
-      issues.push(`End-column fractions overlap. Increase the path spacing to at least ${Math.min(24, Math.max(need, d.gapMm + 1))} mm.`);
+      issues.push(`End-column fractions overlap. Increase the path spacing to at least ${Math.min(MAX_GAP, Math.max(need, d.gapMm + 1))} mm.`);
     }
   }
   // Bounding box of the tree.
   const boxes = placed
     .map((p) => {
-      const b = labelBox(p.label, d.blankStyle, p.kind);
+      const b = labelBox(p.label, d.blankStyle, p.kind, p.style);
       return p.align === "start"
         ? { x1: p.cx, x2: p.cx + b.width, y1: p.cy - b.height / 2, y2: p.cy + b.height / 2 }
         : { x1: p.cx - b.width / 2, x2: p.cx + b.width / 2, y1: p.cy - b.height / 2, y2: p.cy + b.height / 2 };
@@ -997,7 +1028,7 @@ const text = (t: string, x: number, y: number, anchor = "middle", fill = "black"
 const typeset = (t: string) => t.trim().replace(/^-/, "−").replace(/(\s)-(\s)/g, "$1−$2");
 function drawLabel(p: Placed, blank: TreeDocument["blankStyle"]): string {
   const l = p.label,
-    b = labelBox(l, blank, p.kind);
+    b = labelBox(l, blank, p.kind, p.style);
   const left = p.align === "start" ? p.cx : p.cx - b.width / 2;
   if (l.show === "omit") return "";
   if (l.show === "hidden") {
@@ -1017,6 +1048,13 @@ function drawLabel(p: Placed, blank: TreeDocument["blankStyle"]): string {
       `<line x1="${n(left + 0.2)}" y1="${n(p.cy)}" x2="${n(left + b.width - 0.2)}" y2="${n(p.cy)}" stroke="${ink}" stroke-width="0.25"/>` +
       text(c, mid, p.cy + FONT * 0.72 + 0.9, "middle", ink)
     );
+  }
+  if (p.style && p.kind === "text") {
+    const lines = nameLines(t, p.style);
+    const weight = p.style.bold ? '<text font-weight="bold" ' : "<text ";
+    return lines
+      .map((line, i) => text(typeset(line), p.align === "start" ? left : p.cx, p.cy + FONT * 0.33 + (i - (lines.length - 1) / 2) * FONT * 1.2, p.align === "start" ? "start" : "middle", ink).replace("<text ", weight))
+      .join("");
   }
   return text(typeset(t), p.align === "start" ? left : p.cx, p.cy + FONT * 0.33, p.align === "start" ? "start" : "middle", ink);
 }

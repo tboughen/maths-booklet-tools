@@ -60,8 +60,11 @@ partial result. Keep the newly returned envelope/hash.
 Move/copy needs explicit `overwrite` if the destination holds content. `autoName:true`
 removes a stored manual name width. `equal_sections` keeps the exact total bar length and
 other bars; a changed count that affects labels, fills or fixed ranges needs
-`discardContent:true`. Removing a bar or section an annotation refers to needs
-`discardSpans:true` or removing the annotation first; anchors never reattach. No edit
+`discardContent:true`. Removing a bar, or a section an annotation's section edge refers to,
+needs `discardSpans:true` or removing the annotation first; section anchors never
+reattach. A range end may be a bar end, `{barId,edge:"bar-start"|"bar-end"}`, which
+follows the bar as sections are added or removed; the comparison starter's difference uses
+bar ends (22 Dec 2026; needs a manual Render deploy before connected clients see it). No edit
 calculates or reveals answers.
 
 ```js

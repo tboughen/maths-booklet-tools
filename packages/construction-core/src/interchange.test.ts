@@ -57,6 +57,16 @@ describe("construction connector adapter", () => {
     expect(e.document.objects.find((o) => o.type === "segment")).toMatchObject({ label: { text: "18 km" } });
   });
 
+  it("a bearing reuses a north line already drawn at its start unless asked for its own", () => {
+    const pts = [{ id: "A", x: 3, y: 3 }, { id: "B", x: 7, y: 5 }];
+    const reuse = io.create({ spec: { points: pts, objects: [{ type: "north", at: "A" }, { type: "bearing", from: "A", to: "B" }] } });
+    expect(reuse.document.objects.find((o) => o.type === "bearing")).toMatchObject({ northLine: false });
+    const own = io.create({ spec: { points: pts, objects: [{ type: "bearing", from: "A", to: "B" }] } });
+    expect(own.document.objects.find((o) => o.type === "bearing")).toMatchObject({ northLine: true });
+    const asked = io.create({ spec: { points: pts, objects: [{ type: "north", at: "A" }, { type: "bearing", from: "A", to: "B", northLine: true }] } });
+    expect(asked.document.objects.find((o) => o.type === "bearing")).toMatchObject({ northLine: true });
+  });
+
   it("makes examples, worked copies and refuses mixed requests", () => {
     for (const example of io.exampleIds) expect(c.exportIssue(io.create({ spec: { example } }))).toBeNull();
     const worked = io.create({ spec: { example: "angle-bisector", worked: true } });
@@ -94,4 +104,31 @@ describe("moving points", () => {
     const e = c.create();
     await expect(io.revise({ envelope: e, baseHash: await c.hash(e), operations: [{ op: "set_point", id: "B", point: { x: 8 } }] })).rejects.toThrow(/remove_group/);
   });
+
+  it("draws exam options: segment arrowheads, a filled shape, an upright label and N beside a north arrow", async () => {
+    const spec = {
+      widthCm: 12,
+      heightCm: 8,
+      points: [{ id: "A", x: 1, y: 1 }, { id: "B", x: 5, y: 1 }, { id: "C", x: 3, y: 4 }, { id: "P", x: 7, y: 2, label: "Port" }, { id: "R", x: 9, y: 4, label: "", mark: "none" as const }],
+      objects: [
+        { type: "polygon" as const, points: ["A", "B", "C"] },
+        { type: "segment" as const, from: "B", to: "P" },
+        { type: "north" as const, at: "R", length: 1.5 },
+      ],
+    };
+    const plain = io.create({ spec });
+    const plainSvg = c.renderSvg(plain);
+    const e = io.create({ spec: { ...spec, points: spec.points.map((p) => (p.id === "P" ? { ...p, upright: true } : p)), objects: [{ ...spec.objects[0], fill: true }, { ...spec.objects[1], arrow: "both" }, { ...spec.objects[2], letterAt: "right" }] } });
+    const svg = c.renderSvg(e);
+    expect(svg).toContain(`fill="${c.SHADE}"`);
+    expect(svg.match(/fill="black"/g)!.length).toBeGreaterThan(plainSvg.match(/fill="black"/g)!.length + 1);
+    expect(svg).toMatch(/<text[^>]*>Port</);
+    expect(svg).not.toMatch(/<text[^>]*italic[^>]*>Port</);
+    const n = (g: c.Layout) => g.texts.find((t) => t.text === "N")!;
+    expect(n(c.layout(e)).x).toBeGreaterThan(n(c.layout(plain)).x + 2);
+    // Turning the options off again saves the plain drawing.
+    const back = await io.revise({ envelope: e, baseHash: await c.hash(e), operations: [{ op: "set_object", id: e.document.objects[0].id, fields: { fill: false } }, { op: "set_object", id: e.document.objects[1].id, fields: { arrow: "none" } }, { op: "set_object", id: e.document.objects[2].id, fields: { letterAt: "above" } }, { op: "set_point", id: "P", point: { upright: false } }] });
+    expect(c.canonical(back)).toBe(c.canonical(plain));
+  });
 });
+

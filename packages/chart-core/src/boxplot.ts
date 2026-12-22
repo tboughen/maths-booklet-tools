@@ -1,6 +1,6 @@
 import { boldLines } from "../../envelope-core/src/house-style";
 import { ARROW, AXIS_W, DATA_W, LINE, paperGrid, paperScale, richText, runWidth, wrap } from "./grouped";
-import { CHART_ANSWER_COLOUR, FONT, MARGIN, boxValueNames, boxValuePhrases as phrase, boxplotOf, esc, formatNumber, n, readNumber, revealed, type BoxValueName } from "./shared";
+import { boldTitle, CHART_ANSWER_COLOUR, FONT, MARGIN, boxValueNames, boxValuePhrases as phrase, boxplotOf, esc, formatNumber, n, readNumber, revealed, type BoxValueName } from "./shared";
 import type { Envelope, Target } from "./index";
 
 /**
@@ -19,7 +19,10 @@ export function boxplotLayout(e: Envelope) {
   const xs = paperScale(b.axis, "horizontal", issues);
   const labels = b.rows.map((r) => wrap(r.label, 30, ""));
   const labelWidth = Math.max(0, ...labels.flat().map(runWidth));
-  const x0 = MARGIN + (labelWidth ? labelWidth + 4 : 0),
+  // The first scale number is centred under the grid's left edge, so the grid starts far enough
+  // in for half of it (J18 1H Q10, N23 1H Q11: a plot with no label clipped it).
+  const firstHalf = xs.ticks.length ? runWidth([{ t: formatNumber(xs.ticks[0]), italic: false }]) / 2 : 0;
+  const x0 = MARGIN + Math.max(labelWidth ? labelWidth + 4 : 0, firstHalf),
     y0 = MARGIN + 1,
     W = xs.length,
     H = b.rows.length * b.bandMm;
@@ -78,7 +81,7 @@ export function boxplotSvg(e: Envelope): string {
   if (b.line !== "none") out.push(`<path d="M${n(p.x)},${n(bottom)}H${n(p.x + p.width + (b.line === "arrow" ? ARROW : 0))}" stroke="black" stroke-width="${n(AXIS_W)}" fill="none"/>`);
   if (b.line === "arrow") out.push(`<path d="M${n(p.x + p.width + ARROW + 1.2)},${n(bottom)}l-2.8,-1.1l0,2.2z" fill="black" stroke="none"/>`);
   g.xs.ticks.forEach((v) => out.push(richText([{ t: formatNumber(v), italic: false }], g.X(v), g.labelY)));
-  g.titleLines.forEach((l, i) => out.push(richText(l, p.x + p.width / 2, g.titleY + i * LINE)));
+  g.titleLines.forEach((l, i) => out.push(boldTitle(richText(l, p.x + p.width / 2, g.titleY + i * LINE), e.document.boldTitles)));
   g.labels.forEach((lines, ri) => {
     const top = g.plots[ri].mid - ((lines.length - 1) * LINE) / 2 + FONT * 0.33;
     lines.forEach((l, i) => out.push(richText(l, MARGIN, top + i * LINE, "start")));

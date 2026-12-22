@@ -397,7 +397,7 @@ export function warnings(e: ValueEnvelope): string[] {
       out.push(
         "Some plotted points disagree with the equation; replot explicitly or retain the deliberate error.",
       );
-    if (s.connection === "straight-joins")
+    if (s.connection === "straight-joins" && equationFamily(d.equation) !== "linear")
       out.push(
         `Straight segments are selected. This can show the mistake of joining a ${equationFamily(d.equation)} graph's points with straight lines.`,
       );

@@ -109,4 +109,19 @@ describe("box plots", () => {
     expect(b.rows).toHaveLength(2);
     expect(layout(next).issues).toEqual([]);
   });
+  it("keeps the first scale number inside the drawing when the plot has no label (J18 1H Q10)", () => {
+    const e = box((b) => {
+      b.rows[0].label = "";
+      b.axis = { min: "100", max: "200", step: "10", stepMm: 10, title: "" };
+      for (const k of boxValueNames) b.rows[0][k].value = String(110 + boxValueNames.indexOf(k) * 20);
+    });
+    const g = boxplotLayout(e);
+    expect(g.issues).toEqual([]);
+    // "100" is centred under the grid's left edge: half of it must sit right of the margin.
+    const half = (g.plot.x - 2) * 2;
+    expect(half).toBeGreaterThan(4);
+    const svg = renderSvg(e);
+    const first = svg.match(/<text x="([\d.]+)"[^>]*>100<\/text>/);
+    expect(Number(first![1])).toBeCloseTo(g.plot.x, 3);
+  });
 });

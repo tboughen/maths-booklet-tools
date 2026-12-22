@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { test, expect } from "./release-fixtures";
 import { createGraph } from "../packages/graph-core/src/interchange";
 
@@ -33,8 +34,13 @@ test("a saved Edexcel-style graph shows its titles, times, fine grid, names and 
 
 test("exam-style axis, grid, name and answer-only controls are undoable edits", async ({ page }) => {
   await page.goto("/tools/graph");
+  await startBlank(page);
   await page.getByRole("button", { name: "Line by equation", exact: true }).click();
   await page.getByRole("button", { name: "Add line", exact: true }).click();
+  // A typed line is drawn with its box shut, so it can be seen (ALG-07); clicking it opens the box.
+  await expect(page.locator(".md-options-box")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Objects 1/ }).click();
+  await page.getByRole("button", { name: /^Select / }).first().click();
 
   await page.getByLabel("Name printed beside the line").fill("l1");
   await page.getByLabel("Name printed beside the line").press("Enter");

@@ -88,7 +88,13 @@ export const appearanceSchema = z
   .strict();
 export const shapeSchema = baseShapeSchema.extend({
   appearance: appearanceSchema.optional(),
+  /** "right" puts the height label beside the right-hand upright edge (the back-right edge when the depth goes
+   * right), as J19 2H Q4 and J23 2F Q14 do. Absent keeps it on the left. Plain labels only: arrows and layers ignore it. */
+  heightSide: z.literal("right").optional(),
 });
+/** Whether the height label moves to the right-hand upright edge. */
+const heightOnRight = (s: { heightSide?: "right"; arrows: boolean; view: string }) =>
+  s.heightSide === "right" && !s.arrows && s.view !== "layers";
 export const envelopeSchema = z
   .object({
     tool: z.literal("cuboids"),
@@ -487,9 +493,12 @@ function layoutCurrent(envelope: Envelope): Layout {
       p =
         s.projection === "compact" ? 0.34 : s.projection === "deep" ? 0.7 : 0.5;
     const arrowMode = s.arrows && s.view !== "layers";
+    const onRight = heightOnRight(s);
     const heightWidth = textWidth(labelText(s, "height")),
       depthWidth = textWidth(labelText(s, "depth"));
-    const left = Math.max(
+    const left = onRight
+      ? Math.max(7, (s.direction === "right" ? 0 : depthWidth) + 5)
+      : Math.max(
       7,
       arrowMode && s.direction === "left"
         ? Math.max(heightWidth, depthWidth) + 8
@@ -499,7 +508,9 @@ function layoutCurrent(envelope: Envelope): Layout {
               : heightWidth
             : depthWidth) + 5,
     );
-    const right = Math.max(
+    const right = onRight
+      ? Math.max(7, (s.direction === "right" ? Math.max(depthWidth, heightWidth) : heightWidth) + 5)
+      : Math.max(
       7,
       arrowMode && s.direction === "right"
         ? Math.max(heightWidth, depthWidth) + 8
@@ -734,7 +745,10 @@ function layoutCurrent(envelope: Envelope): Layout {
             bottom + v / 2 + ny * DEPTH_GAP + font * 0.7,
           ];
         }
-        localTargets.height = [
+        localTargets.height = heightOnRight(s)
+          ? // Beside the middle of the right-hand upright edge, outside the cuboid.
+            [baseX + w + Math.max(dx, 0) + 4, bottom - h / 2 + 1 + (dx > 0 ? v : 0)]
+          : [
           s.arrows && s.view !== "layers"
             ? baseX + (dx > 0 ? w + dx + 6 : dx - 6)
             : baseX + (dx > 0 ? -4 : w + 4),
@@ -753,7 +767,9 @@ function layoutCurrent(envelope: Envelope): Layout {
       x += l.x;
       y += l.y;
       let anchor =
-        k === "height"
+        k === "height" && heightOnRight(s)
+          ? "start"
+          : k === "height"
           ? (s.arrows && s.view !== "layers" ? dx < 0 : dx > 0)
             ? "end"
             : "start"

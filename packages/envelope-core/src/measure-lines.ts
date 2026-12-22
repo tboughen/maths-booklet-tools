@@ -76,14 +76,14 @@ export function armNote(what: string, arms: readonly [number, number], north = f
   if (best === "supported") return null;
   const [longer, shorter] = sorted(arms);
   if (!best)
-    return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: too short for pupils to measure with a protractor without extending the lines. Exam level needs ${armRule("exam", north)}; Supported level needs ${armRule("supported", north)} (rule N43).`;
+    return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: too short for pupils to measure with a protractor without extending the lines. Exam level needs ${armRule("exam", north)}; Supported level needs ${armRule("supported", north)}.`; // rule N43
   const levels = MEASURE_LEVELS.slice(MEASURE_LEVELS.indexOf(best)).map((l) => MEASURE_LEVEL_NAMES[l]);
-  return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: fine at ${levels.join(" and ")} level, but too short for Supported level (Year 7), which needs ${armRule("supported", north)} (rule N43).`;
+  return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: fine at ${levels.join(" and ")} level, but too short for Supported level (Year 7), which needs ${armRule("supported", north)}.`; // rule N43
 }
 
 /** A teacher-facing note for a pie chart pupils measure or draw whose radius is under the minimum, or null. */
 export function pieNote(radiusMm: number): string | null {
   return tenth(radiusMm) >= PIE_RADIUS_MIN_MM
     ? null
-    : `The pie chart's radius is ${mm(radiusMm)}. If pupils measure or draw its angles, make the radius at least ${PIE_RADIUS_MIN_MM} mm so the lines reach the protractor's scale (rule N43).`;
+    : `The pie chart's radius is ${mm(radiusMm)}. If pupils measure or draw its angles, make the radius at least ${PIE_RADIUS_MIN_MM} mm so the lines reach the protractor's scale.`; // rule N43
 }

@@ -152,11 +152,13 @@ schema plus `qualification` (on the catalogue and every question) and `topicList
 codes such as `P7.3` or `S5.2`, and a part may carry `largeDataSet: true`. There are no performance data,
 grades, AOs, scheme units, worked solutions or Sparx codes.
 
-A level Further Maths (Pearson Edexcel 8FM0 AS and 9FM0 A level; 697 questions, 1,897 parts, 107 papers: Core
-Pure and every option paper except Decision, December 2026) is a second post-16 qualification in the same way:
+A level Further Maths (Pearson Edexcel 8FM0 AS and 9FM0 A level; 865 questions, 2,468 parts, 137 papers: Core
+Pure and every option paper, December 2026) is a second post-16 qualification in the same way:
 `data/post16/alevel-further/catalogue.json`, question folders also in `post16-2026-12/`, topic codes from the
 Further Maths topic list (draft 2). The Question bank lists A level Maths first, then Further Maths
-(`post16Qualifications` in `scripts/cloudflare/release.ts`).
+(`post16Qualifications` in `scripts/cloudflare/release.ts`). The 30 Decision papers (8FM0 27/28, 9FM0 3D/4D; 168
+questions, codes D1-x.y and D2-x.y) came in a second batch; 47 of them ask for work in the paper's answer book, which
+is not in the bank.
 
 - **Served apart.** The build and the release list `data/post16/` (`bankData.ts`, `post16Qualifications` in
   `scripts/cloudflare/release.ts`) and serve each qualification under `bank/post16/<qualification>/`:

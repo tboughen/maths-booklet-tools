@@ -134,4 +134,117 @@ describe("chart core", () => {
     const back = await io.revise({ envelope: e, baseHash: await io.hash(e), operations: [{ op: "set_presentation", presentation: { wrongScale: null } }] });
     expect(back.document.wrongScale).toBeUndefined();
   });
+
+  it("vertical grid lines on a bar chart's major grid, one every axis step", async () => {
+    const e = create();
+    e.document.kind = "bar";
+    const before = renderSvg(e);
+    const g = axesLayout(e);
+    e.document.verticalGrid = true;
+    expect(parseFile(canonical(e))).toEqual(e);
+    const svg = renderSvg(e);
+    const verticals = svg.match(/<path d="((?:M[\d.]+,[\d.]+V[\d.]+)+)" stroke="#a6a6a6"/);
+    expect(verticals).not.toBeNull();
+    expect(verticals![1].split("M").length - 1).toBe(Math.floor((g.plot.width + 1e-6) / g.major));
+    // Absent or false: as before; no grid: nothing.
+    e.document.verticalGrid = false;
+    expect(renderSvg(e)).toBe(before);
+    e.document.verticalGrid = true;
+    e.document.grid = "none";
+    expect(renderSvg(e)).not.toContain("#a6a6a6");
+    const c = io.create({ spec: { kind: "bar", presentation: { verticalGrid: true } } });
+    expect(c.document.verticalGrid).toBe(true);
+  });
+
+  it("bold axis titles on every kind that prints axis titles", () => {
+    const e = create();
+    e.document.xTitle = "Transport";
+    const before = renderSvg(e);
+    e.document.boldTitles = true;
+    const svg = renderSvg(e);
+    expect(svg).toMatch(/<text font-weight="bold" [^>]*>Frequency</);
+    expect(svg).toMatch(/<text font-weight="bold" [^>]*>Transport</);
+    expect(svg).not.toMatch(/<text font-weight="bold" [^>]*>Car</);
+    expect(svg.replace(/<text font-weight="bold" /g, "<text ")).toBe(before);
+    for (const id of ["scatter-judges", "histogram-puzzle", "boxplot-holiday", "timeseries-gas", "pictogram-pictures"]) {
+      const ex = examples.find((y) => y.id === id)!.make(false);
+      if (id.startsWith("pictogram")) ex.document.xTitle = "Day";
+      const plain = renderSvg(ex);
+      ex.document.boldTitles = true;
+      const bold = renderSvg(ex);
+      expect(bold, id).toContain(`font-weight="bold"`);
+      expect(bold.replace(/<text font-weight="bold" /g, "<text "), id).toBe(plain);
+    }
+  });
+});
+
+describe("exam bar-family options", () => {
+  it("a vertical line chart can keep horizontal grid lines only", () => {
+    const e = create();
+    e.document.kind = "vline";
+    const before = renderSvg(e);
+    e.document.verticalGrid = true;
+    expect(renderSvg(e)).toBe(before);
+    e.document.verticalGrid = false;
+    const svg = renderSvg(e);
+    expect(svg).not.toMatch(/<path d="(M[\d.]+,[\d.]+V[\d.]+)+" stroke="#a6a6a6"/);
+    expect(svg).toMatch(/<path d="(M[\d.]+,[\d.]+H[\d.]+)+" stroke="#a6a6a6"/);
+  });
+
+  it("arrowheads on the vertical axis, or on both axes", () => {
+    const e = create();
+    e.document.kind = "bar";
+    const plain = axesLayout(e);
+    e.document.axisArrows = "vertical";
+    const g = axesLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.plot.y).toBeGreaterThan(plain.plot.y);
+    expect(Math.abs(g.height - plain.height - (g.plot.y - plain.plot.y))).toBeLessThan(0.11);
+    const svg = renderSvg(e);
+    expect(svg).toContain(`M${Math.round(g.plot.x * 1000) / 1000},${Math.round((g.plot.y - 4) * 1000) / 1000}V`);
+    expect((svg.match(/l-1\.1,2\.8l2\.2,0z/g) ?? []).length).toBe(1);
+    expect(svg).not.toContain("l-2.8,-1.1l0,2.2z");
+    e.document.axisArrows = "both";
+    const both = renderSvg(e);
+    expect(both).toContain("l-2.8,-1.1l0,2.2z");
+    expect(axesLayout(e).width).toBeGreaterThan(g.width);
+    expect(parseFile(canonical(e))).toEqual(e);
+  });
+
+  it("bars sit on whole grid squares", () => {
+    const e = create();
+    e.document.kind = "bar";
+    e.document.grid = "major";
+    e.document.verticalGrid = true;
+    e.document.axis = { min: "0", max: "10", step: "1", minor: 1 };
+    e.document.heightMm = 60;
+    e.document.barMm = 7;
+    e.document.barsOnGrid = true;
+    const g = axesLayout(e);
+    expect(g.issues).toEqual([]);
+    // 6 mm squares: a 7 mm bar becomes one square, in a slot of an odd number of squares.
+    expect(g.major).toBeCloseTo(6, 9);
+    for (const b of g.bars) {
+      expect(b.width).toBeCloseTo(6, 9);
+      const squares = (b.x - g.plot.x) / g.major;
+      expect(Math.abs(squares - Math.round(squares))).toBeLessThan(1e-9);
+    }
+    expect((g.slot / g.major) % 2).toBe(1);
+    // Dual bars: each data set's bar on whole squares too, on a fine grid's small squares.
+    e.document.kind = "dual";
+    e.document.grid = "fine";
+    e.document.axis.minor = 2;
+    const d = axesLayout(e);
+    for (const b of d.bars) {
+      const squares = (b.x - d.plot.x) / d.minor;
+      expect(Math.abs(squares - Math.round(squares))).toBeLessThan(1e-9);
+      expect(b.width).toBeCloseTo(6, 9);
+    }
+    // Absent: bars as before; line kinds ignore it.
+    const before = create();
+    before.document.kind = "vline";
+    const withFlag = structuredClone(before);
+    withFlag.document.barsOnGrid = true;
+    expect(renderSvg(withFlag)).toBe(renderSvg(before));
+  });
 });

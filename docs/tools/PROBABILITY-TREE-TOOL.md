@@ -86,3 +86,13 @@ The service is not redeployed by merging; a Render deploy needs Tim's go-ahead.
 ## Line weight (U111)
 
 Lines are normal or bold (the Lines control beside Branch length): bold multiplies every stroke by 1.5 and is saved as `lines: "bold"`; normal is never saved. A new tree starts with the house style's lines. The connector takes `lines` in `settings` (create spec and `set_settings`).
+
+## Exam options (22 December 2026)
+
+- `gapMm` (path spacing) now runs from 8 to 40 mm (it stopped at 24). Exam trees with wide second stages or tall
+  fractions use more (June 2019 2H Q10, November 2023 2H Q10, November 2018 1F Q27). The editor stepper still stops
+  at 24 until the editor is updated.
+- `branchNames: {bold?: true, twoLines?: true}` (optional, also in `set_settings`): outcome names print bold, and/or
+  break onto two lines at the most even space ("Does / not win"), as some papers set them (November 2025 2F Q13,
+  Mock Set 7 3F Q16). End-column names and probabilities are unchanged. An empty object is not saved.
+

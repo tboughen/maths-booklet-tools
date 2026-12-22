@@ -8,6 +8,40 @@ Source research and agreed brief: reports/mathsdock-venn-tool-plan-2026-10-15/
 in the enclosing workspace. The downloaded papers are research evidence, not
 runtime dependencies or newly published question-bank assets.
 
+## Campaign changes, 22 December 2026 (diagram usability campaign)
+
+Branch evidence, not production state. Findings STA-01 to STA-04; mock-ups in
+`diagram-usability-2026-12/mockups/type-the-maths/2*` and `first-screen-and-live-edits/`.
+
+- **Opens on a finished example.** A new Venn is "ξ = 1-12, A = multiples of 3, B = even",
+  sorted, with the intersection as a pupil space (`starterVenn` in
+  `packages/venn-core/src/typeTheMaths.ts`). A saved diagram or link opens as saved.
+  A "Start from" strip offers it again and the plain shapes.
+- **Type the maths** (first settings card, `src/venn/VennTypeCard.tsx`). The teacher types
+  "ξ = 1-20, A = multiples of 3, B = even"; chips show how it was read (and anything not
+  read). It draws the circles, labels and definitions only. Placing numbers is a separate
+  pink teacher button, "Sort the numbers into regions", one undo step; it refuses a universe
+  over 40 numbers or a region over 20. "Make every region a pupil space" hides every
+  region with something in it (the numbers stay as hidden answers). Nothing is calculated
+  or filled until the teacher presses a button.
+- **Definitions print as exam lines**: "ξ = {…}", "A = {…}" (`definitionLine`). Text that
+  already contains "=" prints as typed; braces are added unless typed.
+- **Click a label or region** on the drawing: the shared `LabelHit` targets and the options
+  box ("What pupils see" first). Double-click toggles a pupil space and closes the box (STA-19);
+  a pupil space shows a pink dotted ghost on screen only.
+- **Live text.** Region, label and definition text applies as typed; one field's typing is
+  one undo step. A refused value stays in the field with its error (it is never thrown
+  away), the drawing keeps its last good version, the box stays open, and Escape puts the
+  saved text back. Changing the content type when the old text does not fit starts the
+  region blank, with an Undo note.
+- **No "Are you sure?" for undoable steps.** Examples, Start again, the number of sets and
+  the arrangement apply at once with an Undo note that says what was cleared
+  ("… (including hidden answers)"). A file or link from outside still shows its preview first.
+- **Exports never switch off for a fixable problem.** Each copy (pupil, answers, both) keeps
+  its own last good diagram; Copy and Download use it, and the message says so. A label that
+  only overflows in the answers copy never stops the pupil copy. A brand-new diagram never
+  borrows the previous diagram's good copy.
+
 ## Interface simplification, 15 October 2026
 
 - Only Overlap, Separate and Nested are offered for two sets. A new Nested
@@ -114,6 +148,33 @@ Adding C preserves the first four regions and creates four empty regions.
 Removing populated/hidden/shaded C regions requires confirmation and is undoable.
 Neither operation merges values or silently calculates frequencies.
 
+### Exam placements (22 December 2026)
+
+Optional document fields for faithful copies of exam Venn diagrams; absent, nothing moves.
+
+- `boxAspect` (1 to 2.5): the universal set's box width ÷ height. The loops keep their size and sit
+  in the middle; a box too short for them (and their labels) is made just tall enough. A box with
+  no room under the loops puts the outside number in the bottom right corner unless
+  `outsidePlace` says otherwise.
+- `outsidePlace` (bottom | bottom-left | bottom-right | top-right | left | right): where the number
+  or members outside every set sit (November 2025 3H Q18, mock set 7 2H Q16).
+- `thirdLabel` (side | bottom, three sets only): `bottom` centres C's label under its loop; the
+  outside number then moves to the bottom right unless `outsidePlace` is set. Changing to one or
+  two sets drops it.
+
+The connector takes all three in the create spec; `set_layout` takes `outsidePlace` and
+`thirdLabel`, and `set_print` takes `boxAspect`; `null` returns each to the standard layout.
+
+Batch 2 (22 December 2026):
+
+- `labelAngles` ([A, B, C], each degrees anticlockwise from the right or null): puts a set's label on
+  its loop at that angle (November 2018 2H Q1, label at the top of the loop: 90). null keeps the
+  standard place; angles for sets the diagram does not have are refused, and dropping the third set
+  drops C's. `set_layout` takes it; `null` for the whole list clears it.
+- `memberStyle: "spread"`: a members region prints its items spaced out without commas (November 2025
+  3F Q23). Commas are the default and are never saved; `set_layout` takes `memberStyle`.
+- Ellipses (November 2023 2H Q21) were already possible: `shape: "ovals"`.
+
 ## Bounds and errors
 
 Print width 8..16 cm; text size 10..14 pt (house minimum 10 pt). UI offers integer widths/sizes. `lines: "normal" | "bold"` (optional, absent = normal) prints every stroke 1.5 times as thick; `set_print` and the create spec accept it. New diagrams start from the house style chosen on the booklet tools page.
@@ -130,7 +191,7 @@ geometric clearance. Geometry changes do not implicitly reduce text size.
 ## Editing
 
 Click a label/region/printed definition or use labelled inspector controls.
-Apply/Enter commits; Cancel/Escape restores. Shift+Enter adds a member-list
+Since 22 Dec 2026 text applies as typed (see Campaign changes); Escape restores. Shift+Enter adds a member-list
 newline. One draft can be open at a time; a pending draft blocks other edits
 and exports. It stays present through scrolling, resizing and tool navigation;
 inactive overlays are hidden/inert. Floating editors are portal children of

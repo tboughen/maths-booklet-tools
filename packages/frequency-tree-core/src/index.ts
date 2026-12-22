@@ -41,6 +41,10 @@ export const countSchema = z.object({ text: plain(12), show }).strict();
 export const categorySchema = z.object({ text: plain(30), show }).strict();
 export const answerSchema = z.object({ text: plain(24), show }).strict();
 const nodeId = z.string().regex(/^n[0-9]{1,2}$/);
+export const branchNamesSchema = z
+  .object({ bold: z.literal(true).optional(), twoLines: z.literal(true).optional() })
+  .strict();
+export type NameStyle = z.infer<typeof branchNamesSchema>;
 export const nodeSchema = z
   .object({
     id: nodeId,
@@ -72,6 +76,11 @@ export const documentSchema = z
     questions: z.array(questionSchema).max(MAX_QUESTIONS),
     branchMm: z.number().int().min(24).max(60),
     gapMm: z.number().int().min(14).max(30),
+    /** How group names print: bold, and/or always broken onto two lines at a space, as some papers set them
+     * (N18 1F Q17). Absent means roman type, broken only when too wide. */
+    branchNames: branchNamesSchema
+      .transform((v) => (v.bold || v.twoLines ? v : undefined))
+      .optional(),
     /** Bold lines (U111). Normal lines are the default and are never saved. */
     lines: z
       .enum(LINE_WEIGHTS)
@@ -506,11 +515,13 @@ export type PlacedText = { lines: string[]; hidden: boolean; revealed?: boolean;
 export type Layout = ReturnType<typeof layout>;
 
 /** Size of a group name or of its pupil line. */
-function categoryBlock(l: Label, max: number) {
+function categoryBlock(l: Label, max: number, style?: NameStyle) {
   if (l.show === "hidden") return { lines: [] as string[], width: 16, height: LINE };
   if (l.show === "omit") return { lines: [] as string[], width: 0, height: 0 };
-  const lines = l.text.trim() ? wrapLabel(l.text, max) : [];
-  return { lines, width: Math.max(0, ...lines.map((x) => textWidth(x))), height: lines.length * LINE };
+  // Two lines when asked: wrapping to no width breaks at the most even space.
+  const lines = l.text.trim() ? wrapLabel(l.text, style?.twoLines ? 0 : max) : [];
+  // Bold type runs about 8% wider.
+  return { lines, width: Math.max(0, ...lines.map((x) => textWidth(x))) * (style?.bold ? 1.08 : 1), height: lines.length * LINE };
 }
 const overlaps = (a: Box, b: Box, slack = 0.3) =>
   a.x1 < b.x2 - slack && b.x1 < a.x2 - slack && a.y1 < b.y2 - slack && b.y1 < a.y2 - slack;
@@ -575,7 +586,7 @@ export function layout(e: Envelope) {
     const leaf = isLeaf(d, b.id);
     let block, x: number, y: number, align: "start" | "middle";
     if (d.labelPlace === "branch") {
-      block = categoryBlock(b.category, Math.max(d.branchMm, 24));
+      block = categoryBlock(b.category, Math.max(d.branchMm, 24), d.branchNames);
       const w = Math.max(block.width, 8),
         h = Math.max(block.height, LINE);
       // Step out from the branch's midpoint along its normal (up and left of a rising branch,
@@ -589,12 +600,12 @@ export function layout(e: Envelope) {
       y = (y1 + y2) / 2 + ny * reach;
       align = "middle";
     } else if (leaf) {
-      block = categoryBlock(b.category, 60);
+      block = categoryBlock(b.category, 60, d.branchNames);
       x = cx + W / 2 + 2;
       y = cy;
       align = "start";
     } else {
-      block = categoryBlock(b.category, W + d.branchMm * 0.6);
+      block = categoryBlock(b.category, W + d.branchMm * 0.6, d.branchNames);
       x = cx;
       y = cy + H / 2 + 1 + Math.max(block.height, LINE) / 2;
       align = "middle";
@@ -721,7 +732,8 @@ export function renderSvg(e: Envelope): string {
     }
     t.lines.forEach((line, i) => {
       const y = t.y - t.height / 2 + LINE * i + LINE * 0.5 + FONT * 0.33;
-      out.push(text(line, t.x, y, t.align === "start" ? "start" : "middle", t.revealed ? TREE_ANSWER_COLOUR : "black"));
+      const svg = text(line, t.x, y, t.align === "start" ? "start" : "middle", t.revealed ? TREE_ANSWER_COLOUR : "black");
+      out.push(d.branchNames?.bold ? svg.replace("<text ", '<text font-weight="bold" ') : svg);
     });
   }
   for (const r of g.questions) {

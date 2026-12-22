@@ -14,7 +14,8 @@ import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -40,9 +41,10 @@ import {
   PARTS,
   PRESET_NAMES,
   PRESETS,
-  presetShape,
   printed,
   prune,
+  presetOf,
+  withPreset,
   renderSvg,
   starter,
   stretch,
@@ -59,8 +61,7 @@ import {
 } from "../../packages/area-core/src";
 import { areaLink, LINK_PREFIX, parseAreaLink } from "./links";
 import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
-import { answersMatchPupil, noAnswersNote } from "./answersCopy";
-import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, exampleStep, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
 import "./area.css";
@@ -207,8 +208,8 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
   const spaceCount = d.labels.filter((l) => houseVisibility(l) === "hidden").length;
+  const tally = countPupilSpaces(d.labels, (l) => houseVisibility(l) === "hidden", (l) => !!l.answer.trim());
   // Never promise answers the answers copy would not hold.
-  const noAnswers = useMemo(() => (view === "answer" && answersMatchPupil(e) ? noAnswersNote(spaceCount) : undefined), [e, view, spaceCount]);
   // The box closes when its place goes (a new shape, an undo).
   useEffect(() => {
     if (boxAnchor && (!current || !boxAnchor.isConnected)) setBoxAnchor(null);
@@ -303,6 +304,15 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   function replace(next: Envelope, title: string, explanation = "This replaces the current diagram. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
   }
+  /** Loads a whole resource at once: an example, Start again, or a confirmed file or link. Undo brings the work back (USE-55). */
+  function accept(p: NonNullable<typeof pending>, label = stepName(p.title)) {
+    if (busy || recovery !== null) return;
+    consumeLink();
+    commit(p.e, label);
+    setPending(null);
+    setSelected(null);
+    setView("pupil");
+  }
 
   // Autosave with protection for another tab's newer draft (the shared device-draft adapter).
   const savedText = useMemo(() => canonical(history.present), [history.present]);
@@ -395,9 +405,23 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
     const k = v / size[axis];
     return setShape((n) => Object.assign(n, stretch(n, axis === "width" ? k : 1, axis === "height" ? k : 1)), axis === "width" ? "change width" : "change height");
   }
+  /**
+   * A new shape comes with its own example labels, so no old length is left on the wrong side (GEO-09). The old shape
+   * and labels are one Undo away, and the message says so.
+   */
   function applyPreset(p: Preset) {
-    // A new shape lets go of the selection even when its outline has the same form.
-    if (setShape((n) => Object.assign(n, presetShape(p)), "change shape")) setSelected(null);
+    if (blocked) return;
+    let next: Envelope;
+    try {
+      next = prune(withPreset(e, p));
+    } catch (err) {
+      return setMessage(err instanceof Error ? err.message : String(err));
+    }
+    if (commit(next, `change shape to ${PRESET_NAMES[p].toLowerCase()}`)) {
+      setSelected(null);
+      const words = next.document.labels.filter((l) => l.state === "value").map((l) => l.text);
+      setMessage(`${PRESET_NAMES[p]}${words.length ? ` with its example lengths (${words.join(", ")})` : ""}. Click a label to change it. Undo brings back the old shape and labels.`);
+    }
   }
   function setHole(next: Hole | null) {
     setShape((n) => {
@@ -408,6 +432,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(answerSvg), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
   const anchors = hitAnchors(e, g);
+  const currentPreset = presetOf(d);
   const slotName = (id: string) => slots.find((x) => x.id === id)?.name ?? id;
   const mmField = (labelText: string, value: number, apply: (v: number) => boolean, min: number, max: number) => (
     <DraftField
@@ -440,11 +465,11 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                   examples={areaGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                  onUse={(resource, title) => accept({ e: resource, title, explanation: "" }, exampleStep(title))}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
-              answers={<AnswerCopyToggle checked={view === "answer"} disabled={blocked} noAnswers={noAnswers} onChange={(checked) => setView(checked ? "answer" : "pupil")} />}
+              answers={<AnswerCopyToggle checked={view === "answer"} disabled={blocked} onChange={(checked) => setView(checked ? "answer" : "pupil")} />}
               canUndo={!blocked && history.past.length > 0}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
@@ -453,7 +478,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(fresh(), "Reset the area and perimeter diagram?")}
+              onReset={() => accept({ e: fresh(), title: "Reset the area and perimeter diagram?", explanation: "" })}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -476,9 +501,15 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                svg: { action: () => downloadImage(e, "svg", view), disabled: blocked || !!issue, success: "SVG download started." },
-                png: { action: () => downloadImage(e, "png", view), disabled: blocked || !!issue, success: "PNG download started." },
-                pdf: { action: () => downloadImage(e, "pdf", view), disabled: blocked || !!issue, success: "PDF download started." },
+                svg: { action: () => downloadImage(e, "svg", "pupil"), disabled: blocked || !!issue, success: "SVG download started." },
+                png: { action: () => downloadImage(e, "png", "pupil"), disabled: blocked || !!issue, success: "PNG download started." },
+                pdf: { action: () => downloadImage(e, "pdf", "pupil"), disabled: blocked || !!issue, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(e, "svg", "answer"), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", "answer"), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", "answer"), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                },
                 save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                 open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                 link: { action: () => navigator.clipboard.writeText(areaLink(e, location.href)), disabled: blocked, success: "Editable link copied." },
@@ -512,7 +543,11 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                     <button
                       key={a.id}
                       type="button"
-                      className={`area-hit${a.id === current ? " area-current" : ""}${d.labels.some((x) => x.id === a.id) ? "" : " area-unmarked"}`}
+                      {...(() => {
+                        const m = d.labels.find((x) => x.id === a.id);
+                        const ghost = pupilSpaceGhost(!!m && houseVisibility(m) === "hidden", !!m?.answer.trim());
+                        return { ...ghost, className: `area-hit${a.id === current ? " area-current" : ""}${m ? "" : " area-unmarked"} ${ghost.className}` };
+                      })()}
                       style={{ left: a.at.x * pxPerMm, top: a.at.y * pxPerMm }}
                       aria-label={`Select the label on ${a.name} (${a.id})${(() => {
                         const m = d.labels.find((x) => x.id === a.id);
@@ -616,7 +651,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="area">Click a side, line or the middle of the shape to label it. Double-click it for a pupil space.</EditorHint>
@@ -660,19 +695,19 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                 Double-click a label for a pupil space.
               </PupilSpaceHint>
             </FoldCard>
-            <FoldCard tool="area" title="Shape" icon={Square} defaultOpen summary={s.type === "circle" ? "Circle" : `${s.arcs.length} corners`}>
+            <FoldCard tool="area" title="Shape" icon={Square} defaultOpen summary={currentPreset ? PRESET_NAMES[currentPreset] : s.type === "circle" ? "Circle" : `Your own shape, ${s.arcs.length} corners`}>
               <div className="pt-fields">
                 <label>
-                  Start from
+                  Shape
                   <select
                     aria-label="Start from a shape"
-                    value=""
+                    value={currentPreset ?? ""}
                     disabled={blocked}
                     onChange={(ev) => {
                       if (ev.target.value) applyPreset(ev.target.value as Preset);
                     }}
                   >
-                    <option value="">Choose a shape…</option>
+                    <option value="">{currentPreset ? "Choose a shape…" : "Your own shape"}</option>
                     {PRESETS.map((p) => (
                       <option key={p} value={p}>
                         {PRESET_NAMES[p]}
@@ -693,7 +728,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                   </>
                 )}
               </div>
-              <p className="pt-note">Labels stay on their sides when the shape changes. The drawing does not have to match the lengths you print.</p>
+              <p className="pt-note">A new shape brings its own example lengths; changing the width or height keeps your labels. The drawing does not have to match the lengths you print.</p>
               {s.type === "circle" && (
                 <>
                   <div className="pt-fields">
@@ -1034,14 +1069,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
               consumeLink();
               setPending(null);
             }}
-            onConfirm={() => {
-              if (busy || recovery !== null) return;
-              consumeLink();
-              commit(pending.e, stepName(pending.title));
-              setPending(null);
-              setSelected(null);
-              setView("pupil");
-            }}
+            onConfirm={() => accept(pending)}
           >
             <p>{pending.explanation}</p>
             <div className="ratio-import-preview" dangerouslySetInnerHTML={{ __html: renderSvg(pending.e) }} />

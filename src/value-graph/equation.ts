@@ -79,14 +79,10 @@ export function parseEquation(input: string): Equation {
     );
     pos = term.lastIndex;
   }
-  // A straight line (or a constant) is not a curve family here: say where to draw it (ALG-01).
-  if (count && !sums.a.n && !sums.cubic.n && !sums.reciprocal.n)
-    throw Error(
-      "This is a straight line. This tool plots curves; for a straight line, use the Graph tool and choose Line by equation.",
-    );
+  // Straight lines and constants are tables of values too (ALG-01): drawn as a ruled line.
   if (!count)
     throw Error(
-      "Include an x², x³ or k/x term, or write an exponential such as y = 2ˣ.",
+      "Type an equation such as y = 2x + 1, y = x² − 3, y = x³ − 4x, y = 3/x or y = 2ˣ.",
     );
   const equation: Equation = {
     a: fractionString(sums.a),

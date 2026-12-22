@@ -347,3 +347,10 @@
   border: 0;
   box-shadow: none;
 }
+
+/* Live fields (campaign change 2): a message under one range field leaves its neighbour where it was. */
+.graph-editor .md-kit .panel-card .graph-axis-ranges {
+  align-items: start;
+}
+.graph-editor .graph-tools--more { display: grid; gap: 6px; border: 0; }
+.graph-editor .graph-more-heading { margin: 14px 0 4px; font-size: 14px; }

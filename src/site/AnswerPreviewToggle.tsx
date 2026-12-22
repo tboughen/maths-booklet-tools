@@ -72,16 +72,17 @@ export function AnswerPreviewToggle(props: AnswerSwitchProps) {
 /**
  * Shows saved hidden answers on screen and in SVG and PNG downloads. Editable files and links keep
  * the saved pupil visibility. Sits in the action bar; while it is on, its pink label says that
- * downloads show the answers. `noAnswers` replaces that note when the answers copy would hold no answers.
+ * downloads show the answers. `noAnswers` replaces that note when the answers copy would hold no answers; `note` replaces
+ * it in a tool whose Download menu offers the Pupil and Answers copies whatever the screen shows.
  */
-export function AnswerCopyToggle({ noAnswers, ...props }: AnswerSwitchProps & { noAnswers?: string }) {
+export function AnswerCopyToggle({ noAnswers, note, ...props }: AnswerSwitchProps & { noAnswers?: string; note?: string }) {
   return (
     <AnswerSwitch
       {...props}
       name={ANSWER_COPY_LABEL}
       kind="answer-copy-toggle"
-      title="Downloads show the answers too. Editable files keep the pupil version."
-      note={noAnswers ?? "Downloads show the answers too."}
+      title={`${note ?? "Downloads show the answers too."} Editable files keep the pupil version.`}
+      note={noAnswers ?? note ?? "Downloads show the answers too."}
     />
   );
 }

@@ -2,7 +2,7 @@ import { regionProblem } from "./region";
 import { curveProblem } from "./curve";
 import { functionProblem } from "./function";
 import { LABEL_SIDES, MAX_LABEL_TEXT_LENGTH, OBJECT_NAME_PATTERN } from "./axes";
-import { AXIS_LIMITS, isAxisConfig } from "./diagram";
+import { AXIS_LIMITS, isAxisConfig, isFineMm, isSquareMm } from "./diagram";
 import type { Coordinate, DiagramDocumentV1, FunctionEquation, GraphObject } from "./types";
 
 function isGradientTriangle(value: unknown): boolean {
@@ -44,6 +44,22 @@ function isPointLabel(value: unknown): boolean {
 function isFunctionEquation(value: unknown): value is FunctionEquation {
   if (!value || typeof value !== "object") return false;
   const e = value as Record<string, unknown>;
+  if (e.family === "sum")
+    return (
+      Object.keys(e).every((k) => k === "family" || k === "terms") &&
+      Array.isArray(e.terms) &&
+      e.terms.length >= 2 &&
+      e.terms.length <= 4 &&
+      e.terms.every((t) => t && typeof t === "object" && (t as Record<string, unknown>).family !== "sum" && isTermShape(t)) &&
+      functionProblem(e as unknown as FunctionEquation) === null
+    );
+  return isTermShape(e) && functionProblem(e as unknown as FunctionEquation) === null;
+}
+
+/** A single family's keys, all finite numbers (the drawing check is separate). */
+function isTermShape(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const e = value as Record<string, unknown>;
   const keys: Record<string, string[]> = {
     polynomial: ["a", "b", "c"],
     reciprocal: ["k", "c"],
@@ -56,8 +72,24 @@ function isFunctionEquation(value: unknown): value is FunctionEquation {
   if (e.family === "trig" && e.fn !== "sin" && e.fn !== "cos" && e.fn !== "tan") return false;
   if (!Object.keys(e).every((k) => k === "family" || required.includes(k) || optional.includes(k))) return false;
   const numbers = [...required, ...(e.cubic !== undefined ? ["cubic"] : [])];
-  if (!numbers.every((k) => typeof e[k] === "number" && Number.isFinite(e[k]))) return false;
-  return functionProblem(e as unknown as FunctionEquation) === null;
+  return numbers.every((k) => typeof e[k] === "number" && Number.isFinite(e[k]));
+}
+
+function isOneLine(value: unknown, max: number): boolean {
+  return typeof value === "string" && value.length > 0 && value.length <= max && value.trim() === value && ![...value].some((c) => c.charCodeAt(0) < 32);
+}
+
+function isGraphText(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const t = value as Record<string, unknown>;
+  return (
+    Object.keys(t).every((key) => ["at", "text", "side", "style", "answerOnly"].includes(key)) &&
+    isCoordinate(t.at) &&
+    isOneLine(t.text, MAX_LABEL_TEXT_LENGTH) &&
+    (t.side === undefined || (LABEL_SIDES as readonly unknown[]).includes(t.side)) &&
+    (t.style === undefined || t.style === "italic" || t.style === "bold") &&
+    (t.answerOnly === undefined || t.answerOnly === true)
+  );
 }
 
 function isGraphObject(value: unknown): value is GraphObject {
@@ -68,7 +100,8 @@ function isGraphObject(value: unknown): value is GraphObject {
     (candidate.name !== undefined &&
       (typeof candidate.name !== "string" || !OBJECT_NAME_PATTERN.test(candidate.name))) ||
     (candidate.namePosition !== undefined && !isCoordinate(candidate.namePosition)) ||
-    (candidate.answerOnly !== undefined && candidate.answerOnly !== true)
+    (candidate.answerOnly !== undefined && candidate.answerOnly !== true) ||
+    (candidate.nameStyle !== undefined && candidate.nameStyle !== "bold" && candidate.nameStyle !== "italic" && candidate.nameStyle !== "upright")
   )
     return false;
   if (candidate.kind === "curve")
@@ -83,7 +116,7 @@ function isGraphObject(value: unknown): value is GraphObject {
     );
   if (candidate.kind === "function")
     return (
-      Object.keys(candidate).every((key) => ["id", "kind", "equation", "from", "to", "strokeStyle", "name", "namePosition", "answerOnly"].includes(key)) &&
+      Object.keys(candidate).every((key) => ["id", "kind", "equation", "from", "to", "strokeStyle", "name", "namePosition", "nameStyle", "answerOnly"].includes(key)) &&
       isFunctionEquation(candidate.equation) &&
       (candidate.from === undefined || (typeof candidate.from === "number" && Number.isFinite(candidate.from))) &&
       (candidate.to === undefined || (typeof candidate.to === "number" && Number.isFinite(candidate.to))) &&
@@ -92,7 +125,7 @@ function isGraphObject(value: unknown): value is GraphObject {
     );
   if (candidate.kind === "circle")
     return (
-      Object.keys(candidate).every((key) => ["id", "kind", "centre", "radius", "strokeStyle", "name", "namePosition", "answerOnly"].includes(key)) &&
+      Object.keys(candidate).every((key) => ["id", "kind", "centre", "radius", "strokeStyle", "name", "namePosition", "nameStyle", "answerOnly"].includes(key)) &&
       isCoordinate(candidate.centre) &&
       typeof candidate.radius === "number" && Number.isFinite(candidate.radius) && candidate.radius > 0 &&
       (candidate.strokeStyle === undefined || candidate.strokeStyle === "dashed")
@@ -106,11 +139,14 @@ function isGraphObject(value: unknown): value is GraphObject {
   if (candidate.kind === "point")
     return (
       isCoordinate(candidate.position) &&
-      (candidate.coordinates === undefined || candidate.coordinates === "show" || candidate.coordinates === "blank")
+      (candidate.coordinates === undefined || candidate.coordinates === "show" || candidate.coordinates === "blank") &&
+      (candidate.nameSide === undefined || (LABEL_SIDES as readonly unknown[]).includes(candidate.nameSide)) &&
+      (candidate.coordinatesSide === undefined || (LABEL_SIDES as readonly unknown[]).includes(candidate.coordinatesSide)) &&
+      (candidate.marker === undefined || candidate.marker === "none")
     );
   if (candidate.kind === "polygon")
     return (
-      Object.keys(candidate).every((key) => ["id", "kind", "vertices", "shaded", "name", "namePosition", "answerOnly"].includes(key)) &&
+      Object.keys(candidate).every((key) => ["id", "kind", "vertices", "shaded", "name", "namePosition", "nameStyle", "answerOnly"].includes(key)) &&
       Array.isArray(candidate.vertices) &&
       candidate.vertices.length >= 3 &&
       candidate.vertices.length <= 12 &&
@@ -163,6 +199,14 @@ export function isDiagramDocument(value: unknown): value is DiagramDocumentV1 {
     (candidate.lines !== undefined && candidate.lines !== "bold") ||
     (candidate.axesHidden !== undefined && candidate.axesHidden !== true) ||
     (candidate.axesHidden === true && candidate.grid === "none") ||
+    (candidate.originPosition !== undefined &&
+      !["below-left", "below-right", "above-left", "above-right"].includes(candidate.originPosition)) ||
+    (candidate.squareMm !== undefined && !isSquareMm(candidate.squareMm)) ||
+    (candidate.halos !== undefined && candidate.halos !== false) ||
+    (candidate.fineMm !== undefined && (!(candidate.grid === "5mm" || candidate.grid === "2mm") || !isFineMm(candidate.fineMm, candidate.squareMm ?? 10))) ||
+    (candidate.gridWeights !== undefined && ((candidate.gridWeights !== 1 && candidate.gridWeights !== 2) || !(candidate.grid === "5mm" || candidate.grid === "2mm"))) ||
+    (candidate.texts !== undefined && (!Array.isArray(candidate.texts) || candidate.texts.length > 20 || !candidate.texts.every(isGraphText))) ||
+    (candidate.caption !== undefined && !isOneLine(candidate.caption, 120)) ||
     !candidate.axes ||
     !Array.isArray(candidate.objects)
   )

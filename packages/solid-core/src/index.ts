@@ -55,10 +55,13 @@ export type LineStyle = (typeof STYLES)[number];
 export const MARKS = ["none", "arc", "right"] as const;
 export const DIM_KINDS = ["beside", "arrow"] as const;
 export const SIDES = ["auto", "left", "right"] as const;
+export const HEADS = ["both", "a", "b"] as const;
+/** Edexcel prints an arrow beside a slanting edge (a slant height) at least this far from it, in mm. */
+export const SLANT_ARROW_MM = 8;
 export const SHOWS = ["none", "dot"] as const;
 export const MAX_LABEL = 24;
 export const LIMITS = {
-  solids: 4,
+  solids: 8,
   points: 20,
   lines: 20,
   dims: 12,
@@ -106,6 +109,8 @@ export const solidSchema = z.discriminatedUnion("type", [
   z
     .object({
       id: solidId,
+      /** true draws every edge and outline of this solid dashed: a hollow, or a solid hidden inside another (N23 3H Q19). Absent means drawn as usual. */
+      hollow: z.literal(true).optional(),
       type: z.literal("prism"),
       at: p3,
       section: z.array(p2).min(3).max(12),
@@ -117,6 +122,7 @@ export const solidSchema = z.discriminatedUnion("type", [
   z
     .object({
       id: solidId,
+      hollow: z.literal(true).optional(),
       type: z.literal("pyramid"),
       at: p3,
       base: z.array(p2).min(3).max(12),
@@ -128,6 +134,7 @@ export const solidSchema = z.discriminatedUnion("type", [
   z
     .object({
       id: solidId,
+      hollow: z.literal(true).optional(),
       type: z.literal("cylinder"),
       at: p3,
       r: size(3, 80),
@@ -139,28 +146,36 @@ export const solidSchema = z.discriminatedUnion("type", [
   z
     .object({
       id: solidId,
+      hollow: z.literal(true).optional(),
       type: z.literal("cone"),
       at: p3,
       r: size(3, 80),
       h: size(1, 150),
       top: size(0, 80),
       axis: z.enum(AXES),
+      /** true turns the cone the other way along its axis: upright (axis y), the base is at the top and the
+       * apex points down, as for an ice-cream cone with a hemisphere on it. Absent means base first. */
+      down: z.boolean().optional(),
     })
     .strict(),
   /** A sphere: centre at `at` (ido) and radius r; equator draws its rim with the back half dashed. */
   z
     .object({
       id: solidId,
+      hollow: z.literal(true).optional(),
       type: z.literal("sphere"),
       at: p3,
       r: size(3, 80),
       equator: z.boolean(),
+      /** true fills the sphere's outline 25% grey (#bfbfbf), as the papers shade a ball (J19 1H Q12). Absent means unshaded. */
+      shade: z.literal(true).optional(),
     })
     .strict(),
   /** A hemisphere: the middle of its flat face at `at` (ido), radius r, flat face up (a bowl) or down (a dome). */
   z
     .object({
       id: solidId,
+      hollow: z.literal(true).optional(),
       type: z.literal("hemisphere"),
       at: p3,
       r: size(3, 80),
@@ -193,7 +208,17 @@ export const placeSchema = z.discriminatedUnion("type", [
 export const pointSchema = z
   .object({ id, place: placeSchema, show: z.enum(SHOWS) })
   .strict();
-export const nameSchema = z.object({ id, text: plain(3) }).strict();
+export const NAME_SIDES = ["centre", "above", "below", "left", "right", "above-left", "above-right", "below-left", "below-right"] as const;
+export const nameSchema = z
+  .object({
+    id,
+    text: plain(3),
+    /** true prints the letter bold and upright, as papers letter whole shapes (A, B, C under each solid). Absent means italic. */
+    bold: z.literal(true).optional(),
+    /** Where the name sits from its point, tried first; left out (or no room there) means the roomiest side. centre puts the letter on the point itself: a free letter placed with an `at` point. */
+    side: z.enum(NAME_SIDES).optional(),
+  })
+  .strict();
 export const lineSchema = z
   .object({ id, a: id, b: id, style: z.enum(STYLES) })
   .strict();
@@ -204,6 +229,8 @@ export const dimSchema = z
     b: id,
     /** beside: the label sits beside the edge or line ab. arrow: a double-headed arrow drawn offset mm from ab (0 is on it), the label in a gap in the arrow or beside it. */
     kind: z.enum(DIM_KINDS),
+    /** An arrow's heads: both ends (absent), or only the a or b end, as for a one-headed slant-height or radius arrow. */
+    heads: z.enum(HEADS).optional(),
     offset: z.number().finite().min(-40).max(40),
     gap: z.boolean(),
     side: z.enum(SIDES),
@@ -517,8 +544,9 @@ export function build(d: SolidsDocument): Built {
       }
       faces.set(s.id, outward(points, list));
     } else if (s.type === "cylinder" || s.type === "cone") {
-      const a = unit3(AXIS[s.axis]),
-        [e1, e2] = frame(a);
+      // A cone pointing down runs the other way along its axis; rim angles keep the axis's frame.
+      const [e1, e2] = frame(unit3(AXIS[s.axis])),
+        a = mul3(unit3(AXIS[s.axis]), s.type === "cone" && s.down ? -1 : 1);
       points.set(`${s.id}o`, at);
       points.set(`${s.id}t`, add3(at, mul3(a, s.h)));
       rounds.set(s.id, {
@@ -593,7 +621,8 @@ export function build(d: SolidsDocument): Built {
 /* ---------- Visible and hidden lines ---------- */
 
 /** A drawn piece in screen mm (y up): a straight line or a polyline (rims and outlines). */
-export type Piece = { pts: P[]; hidden: boolean; style: LineStyle };
+/** hollow: part of a hollow solid, drawn dashed even when hidden lines are left out. */
+export type Piece = { pts: P[]; hidden: boolean; style: LineStyle; hollow?: true };
 const EPS = 1e-6;
 const STEPS = 144;
 /** A cap is hidden inside the figure when another solid's flat face covers it, facing it, at least as wide. */
@@ -687,6 +716,8 @@ export type Geometry = {
   projection: Projection;
   screen: Map<string, P>;
   pieces: Piece[];
+  /** Outlines filled 25% grey before the lines are drawn (shaded spheres). */
+  fills: P[][];
 };
 export function geometry(d: SolidsDocument): Geometry {
   const built = build(d),
@@ -695,11 +726,17 @@ export function geometry(d: SolidsDocument): Geometry {
     pr = proj.project;
   const screen = new Map([...built.points].map(([k, p]) => [k, pr(p)]));
   const pieces: Piece[] = [];
-  const push = (pts: P[], visible: boolean) =>
-    pieces.push({ pts, hidden: !visible, style: visible ? "solid" : "dashed" });
-  type Rim = { c: V3; r: number; e1: V3; e2: V3; visible: (phi: number) => boolean };
+  const fills: P[][] = [];
+  // A hollow solid (inside another) is drawn all dashed.
+  let hollow = false;
+  const push = (pts: P[], seen: boolean, inHollow = hollow) => {
+    const visible = seen && !inHollow;
+    pieces.push({ pts, hidden: !visible, style: visible ? "solid" : "dashed", ...(inHollow ? { hollow: true as const } : {}) });
+  };
+  type Rim = { c: V3; r: number; e1: V3; e2: V3; visible: (phi: number) => boolean; hollow?: boolean };
   const rims: Rim[] = [];
   for (const s of d.solids) {
+    hollow = s.hollow === true;
     const fs = built.faces.get(s.id);
     if (fs) {
       const facing = fs.map((f) => dot3(f.normal, V) > EPS);
@@ -743,8 +780,8 @@ export function geometry(d: SolidsDocument): Geometry {
         r.r2 > 0 &&
         dot3(r.a, V) > EPS &&
         !glued(d, built, s.id, top, r.a, r.r2);
-      rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, visible: (phi) => baseCap || dot3(sideNormal(phi), V) > EPS });
-      if (r.r2 > 0) rims.push({ c: top, r: r.r2, e1: r.e1, e2: r.e2, visible: (phi) => topCap || dot3(sideNormal(phi), V) > EPS });
+      rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && (baseCap || dot3(sideNormal(phi), V) > EPS) });
+      if (r.r2 > 0) rims.push({ c: top, r: r.r2, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && (topCap || dot3(sideNormal(phi), V) > EPS) });
       // Outline: the slanting or straight sides where the surface turns away from the viewer.
       const A = r.h * dot3(r.e1, V),
         B = r.h * dot3(r.e2, V),
@@ -769,7 +806,7 @@ export function geometry(d: SolidsDocument): Geometry {
         cross3(V, Math.abs(V.y) < 0.95 ? v3(0, 1, 0) : v3(1, 0, 0)),
       ),
       s2 = cross3(V, s1);
-    const ring = (keep: (p: V3) => boolean) => {
+    const ring = (keep: (p: V3) => boolean, fill = false) => {
       const samples = Array.from({ length: STEPS + 1 }, (_, i) => {
         const t = (2 * Math.PI * i) / STEPS;
         const p = add3(
@@ -778,12 +815,13 @@ export function geometry(d: SolidsDocument): Geometry {
         );
         return { p: pr(p), visible: keep(p) };
       });
+      if (fill) fills.push(samples.map((x) => x.p));
       for (const run of splitRuns(samples, true))
         if (run.visible) push(run.pts, true);
     };
     if (s.type === "sphere") {
-      ring(() => true);
-      if (s.equator) rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, visible: (phi) => dot3(radial(phi), V) > EPS });
+      ring(() => true, s.shade === true);
+      if (s.equator) rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && dot3(radial(phi), V) > EPS });
       continue;
     }
     if (s.type !== "hemisphere") continue;
@@ -794,8 +832,9 @@ export function geometry(d: SolidsDocument): Geometry {
     const face =
       dot3(flatNormal, V) > EPS &&
       !glued(d, built, s.id, r.c, flatNormal, r.r1);
-    rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, visible: (phi) => face || dot3(radial(phi), V) > EPS });
+    rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && (face || dot3(radial(phi), V) > EPS) });
   }
+  hollow = false;
   // Stuck-together round solids share a rim: draw it once, each part solid if either solid shows it.
   const groups: Rim[][] = [];
   for (const rim of rims) {
@@ -809,9 +848,11 @@ export function geometry(d: SolidsDocument): Geometry {
       const phi = (2 * Math.PI * i) / STEPS;
       return { p: pr(add3(c, add3(mul3(e1, r * Math.cos(phi)), mul3(e2, r * Math.sin(phi))))), visible: gr.some((x) => x.visible(phi)) };
     });
-    for (const run of splitRuns(samples, true)) push(run.pts, run.visible);
+    // A rim belongs to a hollow only when every solid sharing it is hollow.
+    const allHollow = gr.every((x) => x.hollow);
+    for (const run of splitRuns(samples, true)) push(run.pts, run.visible, allHollow);
   }
-  return { built, projection: proj, screen, pieces };
+  return { built, projection: proj, screen, pieces, fills };
 }
 
 /* ---------- Text ---------- */
@@ -1069,7 +1110,7 @@ export type Layout = {
   lines: Piece[];
   dims: PlacedDim[];
   angles: PlacedAngle[];
-  names: { id: string; text: string; centre: P }[];
+  names: { id: string; text: string; centre: P; bold?: true }[];
   caption: P | null;
   issues: string[];
   notes: string[];
@@ -1133,6 +1174,7 @@ function roomiest(dirs: number[], fallback: number): number {
   }
   return at;
 }
+const SIDE_DEG: Record<Exclude<(typeof NAME_SIDES)[number], "centre">, number> = { right: 0, "above-right": 45, above: 90, "above-left": 135, left: 180, "below-left": 225, below: 270, "below-right": 315 };
 const segmentsOf = (p: Piece): [P, P][] =>
   p.pts.slice(1).map((q, i) => [p.pts[i], q]);
 
@@ -1149,7 +1191,7 @@ export function layout(e: Envelope): Layout {
     style: l.style,
   }));
   const drawn = [
-    ...g.pieces.filter((p) => !p.hidden || d.hidden === "dashed"),
+    ...g.pieces.filter((p) => !p.hidden || p.hollow || d.hidden === "dashed"),
     ...lines,
   ];
   const obstacles: [P, P][] = drawn.flatMap(segmentsOf);
@@ -1349,7 +1391,8 @@ export function layout(e: Envelope): Layout {
   const names: Layout["names"] = [];
   for (const nm of d.names) {
     const at = S(nm.id);
-    const w = textWidth(nm.text, font),
+    // Bold letters run a little wider.
+    const w = textWidth(nm.text, font) * (nm.bold ? 1.12 : 1),
       h = font * 1.05;
     // Directions of every drawn line leaving the point.
     const dirs: number[] = [];
@@ -1362,9 +1405,14 @@ export function layout(e: Envelope): Layout {
           dirs.push(heading(sub(y, at)));
     const best = roomiest(dirs, heading(sub(at, middle)));
     let centre: P | null = null;
-    search: for (let dist = 0.8; dist < 12; dist += 0.3)
-      for (const off of [0, -15, 15, -30, 30, -45, 45, -60, 60]) {
-        const u = dir(best + off);
+    // A chosen side is tried first, straight out from the point; with no room there the roomiest side is used.
+    const fan = [0, -15, 15, -30, 30, -45, 45, -60, 60];
+    const tries: [number, number[]][] = nm.side && nm.side !== "centre" ? [[SIDE_DEG[nm.side], [0]], [best, fan]] : [[best, fan]];
+    if (nm.side === "centre") centre = at;
+    else search: for (const [aim, offs] of tries)
+    for (let dist = 0.8; dist < 12; dist += 0.3)
+      for (const off of offs) {
+        const u = dir(aim + off);
         const c = add(at, mul(u, dist + reachOf(u, w, h)));
         if (clearOf(boxAt(c, w, h), 0.3)) {
           centre = c;
@@ -1379,7 +1427,7 @@ export function layout(e: Envelope): Layout {
       );
     }
     placed.push(boxAt(centre, w, h));
-    names.push({ id: nm.id, text: nm.text, centre });
+    names.push({ id: nm.id, text: nm.text, centre, ...(nm.bold ? { bold: true as const } : {}) });
   }
 
   const xs: number[] = [],
@@ -1463,6 +1511,18 @@ export function teacherNotes(
         `Angle ${a.id} has a right-angle mark but its arms meet at ${Math.round(deg)}° in the solid.`,
       );
   }
+  // An arrow beside a slanting edge sits at least SLANT_ARROW_MM from it, as Edexcel prints slant heights.
+  for (const m of d.dims) {
+    if (m.kind !== "arrow" || m.offset === 0) continue;
+    const a = g.screen.get(m.a),
+      b = g.screen.get(m.b);
+    if (!a || !b) continue;
+    const deg = Math.abs((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) % 90;
+    if (deg > 10 && deg < 80 && Math.abs(m.offset) < SLANT_ARROW_MM)
+      notes.push(
+        `Length ${m.id}'s arrow is ${Math.abs(m.offset)} mm from a slanting edge. Exam papers draw a slant-height arrow at least ${SLANT_ARROW_MM} mm away: set its offset to ${SLANT_ARROW_MM} or more.`,
+      );
+  }
   const seen = new Map<string, string>();
   for (const nm of d.names) {
     const before = seen.get(nm.text);
@@ -1519,9 +1579,11 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   ];
   const path = (pts: P[]) =>
     pts.map((p, i) => `${i ? "L" : "M"}${n(map(p).x)} ${n(map(p).y)}`).join("");
+  for (const f of g.geometry.fills)
+    out.push(`<path d="${path(f)}Z" fill="#bfbfbf" stroke="none"/>`);
   const groups = new Map<LineStyle, string[]>();
   for (const p of [
-    ...g.geometry.pieces.filter((x) => !x.hidden || d.hidden === "dashed"),
+    ...g.geometry.pieces.filter((x) => !x.hidden || x.hollow || d.hidden === "dashed"),
     ...g.lines,
   ]) {
     const list = groups.get(p.style) ?? [];
@@ -1581,7 +1643,8 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
         path([add(mid, mul(u, half)), b]),
       );
     } else marks.push(path([a, b]));
-    heads.push(head(a, b, map), head(b, a, map));
+    if (dm.heads !== "b") heads.push(head(a, b, map));
+    if (dm.heads !== "a") heads.push(head(b, a, map));
   }
   if (marks.length)
     out.push(
@@ -1608,8 +1671,9 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   }
   for (const nm of g.names) {
     const c = map(nm.centre);
+    const style = nm.bold ? 'font-weight="bold"' : 'font-style="italic"';
     texts.push(
-      `<text x="${n(c.x)}" y="${n(c.y + g.font * 0.34)}" text-anchor="middle" font-family="${FAMILY}" font-size="${n(g.font)}" font-style="italic" fill="black">${esc(nm.text)}</text>`,
+      `<text x="${n(c.x)}" y="${n(c.y + g.font * 0.34)}" text-anchor="middle" font-family="${FAMILY}" font-size="${n(g.font)}" ${style} fill="black">${esc(nm.text)}</text>`,
     );
   }
   if (g.caption)
@@ -1730,12 +1794,14 @@ export function pointList(d: SolidsDocument): { id: string; name: string }[] {
 export function hitAnchors(
   e: Envelope,
   g: Layout = layout(e),
-): { id: string; kind: "dim" | "angle" | "point"; name: string; at: P }[] {
+): { id: string; kind: "dim" | "angle" | "point"; name: string; at: P; size?: { w: number; h: number } }[] {
   const out: {
     id: string;
     kind: "dim" | "angle" | "point";
     name: string;
     at: P;
+    /** The printed label's box (mm), so the editor's target covers the whole label (audit GEO-13). */
+    size?: { w: number; h: number };
   }[] = [];
   const named = new Map(e.document.names.map((x) => [x.id, x.text]));
   const nm = (pid: string) => named.get(pid) ?? pid;
@@ -1750,6 +1816,7 @@ export function hitAnchors(
           ? l.centre
           : add(l.vertex, mul(dir(l.start + l.sweep / 2), l.radius + 2)),
       ),
+      size: l.box.w ? { w: l.box.w, h: l.box.h } : undefined,
     });
   }
   for (const l of g.dims) {
@@ -1759,6 +1826,7 @@ export function hitAnchors(
       kind: "dim",
       name: `length ${nm(m.a)}${nm(m.b)}`,
       at: g.map(l.centre),
+      size: l.box.w ? { w: l.box.w, h: l.box.h } : undefined,
     });
   }
   for (const [pid, p] of g.geometry.screen)

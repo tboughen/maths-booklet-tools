@@ -16,7 +16,9 @@ worksheets and booklets through the diagram registry.
 - `objects` (1 to 4), left to right, sharing a middle line. Each has an `id`, a `type` and an optional `caption`
   printed underneath ("Spinner A"; empty prints nothing).
 - **Spinner**: `shape` `circle` or `polygon` (a regular polygon with one side per sector, equal sectors only, as
-  the 4-sided and 8-sided spinners on recent papers); 2 to 12 `sectors`, each `{ label, fill, angle }`. `angle` is
+  the 4-sided and 8-sided spinners on recent papers), or `parallelogram` (added 22 December 2026 for November 2023
+  3H Q2: a parallelogram leaning right, as wide as `sizeMm` and a little over half as tall, cut corner to corner into
+  exactly 4 sectors with no angles given, labels in the middle of each triangle; `rotation` does not apply); 2 to 12 `sectors`, each `{ label, fill, angle }`. `angle` is
   in degrees, or null to share what the given angles leave equally; all null is a fair spinner. Angles that do
   not make 360° are refused. `rotation` (where the first sector starts) and `pointerAngle` are degrees clockwise
   from 12 o'clock. `pointer` is `arrow` (from the centre, circles on older papers), `stick` (the thick wedge and

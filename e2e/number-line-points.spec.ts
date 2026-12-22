@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { clickResourceAction } from "./resource-actions";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
@@ -9,6 +10,7 @@ test("hollow existing points can be joined without losing other points; Undo and
     localStorage.removeItem("maths-booklet-tools:number-line:v1"),
   );
   await page.reload();
+  await startBlank(page);
   const resource = page.getByTestId("number-line-resource");
   await page.getByRole("button", { name: "Point", exact: true }).click();
   for (const value of ["-2", "3", "4"])
@@ -77,6 +79,7 @@ test("joining ticks to a point set adds only missing endpoints and preserves oth
     localStorage.removeItem("maths-booklet-tools:number-line:v1"),
   );
   await page.reload();
+  await startBlank(page);
   await page.getByRole("button", { name: "Point", exact: true }).click();
   await page.getByRole("button", { name: "Tick -2", exact: true }).click();
   await page.getByRole("button", { name: "Tick 4", exact: true }).click();
@@ -102,6 +105,7 @@ test("arrow markers point at values between ticks with short minor ticks, and Un
     localStorage.removeItem("maths-booklet-tools:number-line:v1"),
   );
   await page.reload();
+  await startBlank(page);
   const resource = page.getByTestId("number-line-resource");
   await page.getByText("More settings", { exact: true }).click();
   await page.getByText("Labels", { exact: true }).click();

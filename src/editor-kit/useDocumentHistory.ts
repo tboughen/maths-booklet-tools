@@ -1,7 +1,8 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { createHistory, pushHistory, redoHistory, redoLabel, replacePresent, undoHistory, undoLabel, type History } from "./history";
+import { cancelMerge, createHistory, pushHistory, redoHistory, redoLabel, replacePresent, undoHistory, undoLabel, type History } from "./history";
 import { handleUndoKeys } from "./shortcuts";
 import { DocumentChangeContext } from "./documentChange";
+import { liveEditSession, registerLiveEditCancel } from "./liveField";
 
 export interface DocumentHistoryOptions<T> {
   /** Treat a change equal to the present as no change (no undo step). */
@@ -20,7 +21,24 @@ export function useDocumentHistory<T>(initial: T | (() => T), options: DocumentH
   const [history, setHistory] = useState<History<T>>(() => options.from ?? createHistory(typeof initial === "function" ? (initial as () => T)() : initial));
   const settings = useRef(options);
   settings.current = options;
-  const commit = useCallback((next: T, label?: string) => setHistory(h => pushHistory(h, next, { ...settings.current, label })), []);
+  const latest = useRef(history);
+  latest.current = history;
+  // The live typing session this history may drop on Escape (see `cancelLiveEdit`).
+  const unregister = useRef<(() => void) | null>(null);
+  useEffect(() => () => unregister.current?.(), []);
+  const commit = useCallback((next: T, label?: string) => {
+    // A change made while a live field applies what is being typed joins that field's one undo step.
+    const merge = liveEditSession();
+    if (merge) {
+      unregister.current?.();
+      unregister.current = registerLiveEditCancel(merge, () => {
+        if (latest.current.merge !== merge || !latest.current.past.length) return false;
+        setHistory(h => cancelMerge(h, merge));
+        return true;
+      });
+    }
+    setHistory(h => pushHistory(h, next, { ...settings.current, label, ...(merge ? { merge } : {}) }));
+  }, []);
   const undo = useCallback(() => setHistory(undoHistory), []);
   const redo = useCallback(() => setHistory(redoHistory), []);
   const replace = useCallback((next: T) => setHistory(h => replacePresent(h, next)), []);

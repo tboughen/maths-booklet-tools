@@ -187,7 +187,7 @@ export function blank(): Envelope {
     tool: "elevations",
     schemaVersion: 1,
     rendererVersion: RENDERER_VERSION,
-    document: { heights: [[1]], panels: [panel("isometric")], unitCm: 1, arrows: true, isoDots: false, maxWidthCm: 26 },
+    document: { heights: [[1]], panels: [panel("isometric")], unitCm: 1, arrows: true, isoDots: false, maxWidthCm: 17 },
   };
 }
 /** The starting solid: an L of five cubes with a tower; plan, front and side are hidden answers. */
@@ -281,7 +281,9 @@ function merge(edges: Seg[]): Seg[] {
 const C = Math.cos(Math.PI / 6);
 /** Screen position in centimetres (x right, y up) of the solid's point (x, row depth d, z). */
 export const iso = (x: number, d: number, z: number) => ({ u: (x - d) * C, v: z + (x + d) / 2 });
-type Face = { pts: { u: number; v: number }[]; key: number };
+/** Which cube face this is: the top of stack (x, r), or the side facing the front (row r - 1) or the left (column x - 1). */
+export type CubeFace = { x: number; r: number; z: number; side: "top" | "front" | "left" };
+type Face = { pts: { u: number; v: number }[]; key: number; cell: CubeFace };
 /** Visible cube faces in painting order (far first). */
 export function isoFaces(d: ElevationDocument): Face[] {
   const H = d.heights!,
@@ -294,9 +296,9 @@ export function isoFaces(d: ElevationDocument): Face[] {
       for (let z = 0; z < H[r][x]; z++) {
         const key = x + r - z;
         const q = (a: number, b: number, c: number) => iso(a, b, c);
-        if (!has(x, r, z + 1)) faces.push({ key: key - 0.5, pts: [q(x, r, z + 1), q(x + 1, r, z + 1), q(x + 1, r + 1, z + 1), q(x, r + 1, z + 1)] });
-        if (!has(x, r - 1, z)) faces.push({ key: key - 0.4, pts: [q(x, r, z), q(x + 1, r, z), q(x + 1, r, z + 1), q(x, r, z + 1)] });
-        if (!has(x - 1, r, z)) faces.push({ key: key - 0.4, pts: [q(x, r, z), q(x, r + 1, z), q(x, r + 1, z + 1), q(x, r, z + 1)] });
+        if (!has(x, r, z + 1)) faces.push({ key: key - 0.5, cell: { x, r, z, side: "top" }, pts: [q(x, r, z + 1), q(x + 1, r, z + 1), q(x + 1, r + 1, z + 1), q(x, r + 1, z + 1)] });
+        if (!has(x, r - 1, z)) faces.push({ key: key - 0.4, cell: { x, r, z, side: "front" }, pts: [q(x, r, z), q(x + 1, r, z), q(x + 1, r, z + 1), q(x, r, z + 1)] });
+        if (!has(x - 1, r, z)) faces.push({ key: key - 0.4, cell: { x, r, z, side: "left" }, pts: [q(x, r, z), q(x, r + 1, z), q(x, r + 1, z + 1), q(x, r, z + 1)] });
       }
   return faces.sort((a, b) => b.key - a.key);
 }
@@ -312,7 +314,8 @@ const textWidth = (t: string) => [...t].reduce((s, c) => s + glyphAdvance(c), 0)
 const text = (t: string, x: number, y: number, anchor = "middle") =>
   `<text x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" font-family="STIX Two Text,STIX Two Math,serif" font-size="${n(FONT)}" fill="black">${esc(t)}</text>`;
 
-type Built = { width: number; height: number; svg: string };
+/** `faces`: the isometric drawing's cube faces in panel millimetres (y down), for the editor to click; never printed. */
+type Built = { width: number; height: number; svg: string; faces?: { pts: { x: number; y: number }[]; cell: CubeFace }[] };
 
 /** The strokes of a shapes solid's view as SVG: visible lines, hidden lines dashed when asked, cone apex dots. */
 function shapeStrokes(d: ElevationDocument, l: Lines, X: (a: number) => number, Y: (b: number) => number, width: number, colour = "black"): string {
@@ -431,6 +434,7 @@ function isoPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
       }
     out.push(`<g fill="#6b6b6b">${dots.join("")}</g>`);
   }
+  const hitFaces = (dx: number) => (ghost || d.shapes ? undefined : faces.map((f) => ({ cell: f.cell, pts: f.pts.map((q) => ({ x: X(q.u) + dx, y: Y(q.v) })) })));
   if (p.state === "drawn") {
     for (const f of ghost ? [] : faces)
       out.push(`<path d="M${f.pts.map((q) => `${n(X(q.u))} ${n(Y(q.v))}`).join("L")}Z" fill="white" stroke="${ink}" stroke-width="0.35" stroke-linejoin="round"/>`);
@@ -477,10 +481,48 @@ function isoPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
       const lowest = Math.max(a1.y, a2.y) + FONT * 0.4;
       const left = Math.min(0, a2.x - a2.w / 2 - 1, a1.x - a1.w / 2 - 1),
         right = Math.max(W, a1.x + a1.w / 2 + 1, a2.x + a2.w / 2 + 1);
-      return { width: right - left, height: Math.max(Hh, lowest), svg: `<g transform="translate(${n(-left)} 0)">${out.join("")}</g>` };
+      return { width: right - left, height: Math.max(Hh, lowest), svg: `<g transform="translate(${n(-left)} 0)">${out.join("")}</g>`, faces: hitFaces(-left) };
     }
   }
-  return { width: W, height: Hh, svg: out.join("") };
+  return { width: W, height: Hh, svg: out.join(""), faces: p.state === "drawn" ? hitFaces(0) : undefined };
+}
+
+/**
+ * The stacks after a click on a cube face (audit GEO-19): a top face puts a cube on that stack; a front or left face
+ * puts one on the stack in front or to the left, at that level (with the stack filled up to it, as stacks stand on the
+ * ground). A click past the front row or left column adds a row or column there. `remove` takes the top cube off the
+ * clicked stack instead. Returns null when the solid would pass 6 squares, 6 cubes high, or lose its last cube.
+ */
+export function clickCube(heights: number[][], f: CubeFace, remove = false): number[][] | null {
+  let H = heights.map((row) => [...row]);
+  let { x, r } = f;
+  if (remove) {
+    if (H.flat().reduce((a, b) => a + b, 0) <= 1) return null;
+    H[r][x] = Math.max(0, H[r][x] - 1);
+    return H;
+  }
+  if (f.side === "top") {
+    if (H[r][x] >= MAX_HEIGHT) return null;
+    H[r][x] += 1;
+    return H;
+  }
+  if (f.side === "front") {
+    if (r === 0) {
+      if (H.length >= MAX_SIDE) return null;
+      H = [Array(H[0].length).fill(0), ...H];
+      r = 1;
+    }
+    r -= 1;
+  } else {
+    if (x === 0) {
+      if (H[0].length >= MAX_SIDE) return null;
+      H = H.map((row) => [0, ...row]);
+      x = 1;
+    }
+    x -= 1;
+  }
+  H[r][x] = Math.max(H[r][x], f.z + 1);
+  return H;
 }
 
 type LengthPlace = { text: string; show: LengthLabel["show"]; x: number; y: number; w: number };

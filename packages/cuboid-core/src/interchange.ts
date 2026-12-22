@@ -90,6 +90,7 @@ const presentation = shapeSchema
     counts: true,
     layerNumbers: true,
     caption: true,
+    heightSide: true,
   })
   .partial();
 export const operationSchema = z.discriminatedUnion("op", [

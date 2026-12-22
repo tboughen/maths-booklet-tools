@@ -33,6 +33,11 @@ const presentation = z
     /** Deliberately wrong vertical scale numbers, bottom to top; null removes them. */
     wrongScale: z.array(z.string().max(12)).max(41).nullable().optional(),
     grid: z.enum(core.gridChoices).optional(),
+    verticalGrid: z.boolean().optional(),
+    /** null removes the arrowheads. */
+    axisArrows: core.envelopeSchema.shape.document.shape.axisArrows.unwrap().nullable().optional(),
+    barsOnGrid: z.boolean().optional(),
+    boldTitles: z.boolean().optional(),
     key: z.boolean().optional(),
     heightMm: z.number().int().min(25).max(140).optional(),
     barMm: z.number().int().min(5).max(20).optional(),
@@ -55,6 +60,8 @@ const presentation = z
       .partial()
       .extend({
         yAxis: axisPatch,
+        /** null removes a deliberately wrong scale. */
+        wrongScale: core.timeseriesSchema.shape.wrongScale.unwrap().nullable().optional(),
         // Hidden labels and a second series are optional on each time.
         points: z
           .array(
@@ -92,8 +99,10 @@ const presentation = z
 type Presentation = z.infer<typeof presentation>;
 /** Pie, pictogram and scatter settings merge field by field with the current ones; everything else replaces. */
 function present(d: core.ChartDocument, p: Presentation) {
-  const { pie, pictogram, scatter, grouped, boxplot, stemleaf, timeseries, wrongScale, ...rest } = p;
+  const { pie, pictogram, scatter, grouped, boxplot, stemleaf, timeseries, wrongScale, axisArrows, ...rest } = p;
   Object.assign(d, rest);
+  if (axisArrows === null) delete d.axisArrows;
+  else if (axisArrows) d.axisArrows = axisArrows;
   if (wrongScale === null) delete d.wrongScale;
   else if (wrongScale) d.wrongScale = wrongScale;
   if (pie) d.pie = { ...core.pieOf(d), ...pie };
@@ -108,7 +117,10 @@ function present(d: core.ChartDocument, p: Presentation) {
   }
   if (timeseries) {
     const now = core.timeseriesOf(d);
-    d.timeseries = { ...now, ...timeseries, yAxis: { ...now.yAxis, ...timeseries.yAxis } };
+    const { wrongScale: wrong, ...fields } = timeseries;
+    d.timeseries = { ...now, ...fields, yAxis: { ...now.yAxis, ...timeseries.yAxis } };
+    if (wrong === null) delete d.timeseries.wrongScale;
+    else if (wrong) d.timeseries.wrongScale = wrong;
   }
   if (stemleaf) {
     const now = core.stemleafOf(d);
@@ -141,7 +153,7 @@ export const createSchema = z
         example: z.enum(exampleNames).optional(),
         worked: z.boolean().optional(),
         kind: z.enum(core.kinds).optional(),
-        categories: z.array(z.string().max(16)).min(1).max(core.MAX_CATEGORIES).optional(),
+        categories: z.array(z.string().max(32)).min(1).max(core.MAX_CATEGORIES).optional(),
         series: z.array(seriesSpec).min(1).max(core.MAX_SERIES).optional(),
         axis: axis.optional(),
         presentation: presentation.optional(),
@@ -163,8 +175,8 @@ export const operationSchema = z.discriminatedUnion("op", [
       hidden: z.boolean().optional(),
     })
     .strict(),
-  z.object({ op: z.literal("set_category"), category: index, label: z.string().max(16) }).strict(),
-  z.object({ op: z.literal("add_category"), label: z.string().max(16).optional() }).strict(),
+  z.object({ op: z.literal("set_category"), category: index, label: z.string().max(32) }).strict(),
+  z.object({ op: z.literal("add_category"), label: z.string().max(32).optional() }).strict(),
   z.object({ op: z.literal("remove_category"), category: index }).strict(),
   z
     .object({ op: z.literal("add_series"), name: z.string().max(24), fill: z.enum(core.fills).optional() })

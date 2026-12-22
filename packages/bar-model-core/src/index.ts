@@ -35,10 +35,22 @@ export const label = (
   text = "",
   state: Label["state"] = text ? "value" : "blank",
 ): Label => ({ text, state });
-export const anchorSchema = z
+/** A section boundary: the start or end edge of one identified section. It stays with that section. */
+export const partAnchorSchema = z
   .object({ barId: id, partId: id, edge: z.enum(["start", "end"]) })
   .strict();
+/**
+ * A bar end: the start or end of the whole bar, whatever its sections. A comparison difference is
+ * anchored to the bar ends, so it follows sections added later (NUM-01, 22 Dec 2026).
+ */
+export const barEdgeAnchorSchema = z
+  .object({ barId: id, edge: z.enum(["bar-start", "bar-end"]) })
+  .strict();
+export const anchorSchema = z.union([partAnchorSchema, barEdgeAnchorSchema]);
+export type PartAnchor = z.infer<typeof partAnchorSchema>;
+export type BarEdgeAnchor = z.infer<typeof barEdgeAnchorSchema>;
 export type Anchor = z.infer<typeof anchorSchema>;
+export const isBarEdge = (a: Anchor): a is BarEdgeAnchor => !("partId" in a);
 export type Q = { n: bigint; d: bigint };
 function gcd(a: bigint, b: bigint): bigint {
   return b ? gcd(b, a % b) : a < 0n ? -a : a;

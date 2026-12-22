@@ -21,7 +21,22 @@ export interface DownloadAction {
   success?: string;
   separator?: boolean;
   picker?: boolean;
+  /** In the Download menu's "Which copy?" layout: the copy the item downloads. */
+  group?: CopyGroup;
+  /** The button's own words in that layout ("SVG"); `label` stays its full name for screen readers. */
+  short?: string;
 }
+export type CopyGroup = "pupil" | "answers" | "both";
+const COPY_GROUPS: Record<CopyGroup, { title: string; text: string }> = {
+  pupil: { title: "Pupil copy", text: "What pupils get: every pupil space left empty." },
+  answers: { title: "Answers copy", text: "Each pupil space filled with its saved answer in red." },
+  both: { title: "Both", text: "" },
+};
+/**
+ * Under the copies (shown only in a tool that offers Pupil, Answers and Both): what the copy buttons copy. The graph's
+ * copy buttons always copy the pupil copy, so the note says so rather than promising the screen's view.
+ */
+export const COPY_MENU_NOTE = "Copy image and Copy for Word copy the copy on screen (the graph always copies the pupil copy).";
 /** The File menu item whose success shows a short "Saved to file" check (improvement list U42). */
 export const SAVE_EDITABLE_LABEL = "Save editable file";
 export const SAVED_NOTE = "Saved to file";
@@ -244,10 +259,7 @@ export function EditorDownloadMenu({
               "button:not(:disabled)",
             ) ?? []),
           ]
-            .find(
-              (button) =>
-                button.querySelector("strong")?.textContent === item.label,
-            )
+            .find((button) => button.getAttribute("aria-label") === item.label)
             ?.focus();
         }
       });
@@ -307,28 +319,71 @@ export function EditorDownloadMenu({
         }
       }}
     >
-      {items.map((item, index) => (
-        <div key={item.label}>
-          {item.separator && index > 0 && <div role="separator" />}
-          <button
-            role="menuitem"
-            aria-label={item.label}
-            aria-describedby={
-              item.description ? `${id}-description-${index}` : undefined
-            }
-            tabIndex={-1}
-            disabled={busy || item.disabled}
-            onClick={() => void invoke(item)}
-          >
-            <strong>{item.label}</strong>
-            {item.description && (
-              <small id={`${id}-description-${index}`}>
-                {item.description}
-              </small>
-            )}
-          </button>
-        </div>
-      ))}
+      {items.some((item) => item.group) && <p className="md-copy-menu-head">Which copy?</p>}
+      {items.map((item, index) => {
+        if (item.group && items[index - 1]?.group === item.group) return null;
+        if (item.group) {
+          const members = items.filter((other) => other.group === item.group);
+          const info = COPY_GROUPS[item.group];
+          const note = members.find((other) => other.description)?.description;
+          return (
+            <div key={item.group} className={`md-copy-group md-copy-${item.group}`} role="group" aria-label={item.group === "both" ? "Both copies" : info.title}>
+              {item.group !== "both" && (
+                <div className="md-copy-title">
+                  <strong>{info.title}</strong>
+                  {item.group === "answers" && <span className="md-copy-tag">ANSWERS</span>}
+                  <small>{info.text}</small>
+                  {note && item.group === "answers" && (
+                    <small className="md-copy-note" id={`${id}-description-${index}`}>
+                      {note}
+                    </small>
+                  )}
+                </div>
+              )}
+              <div className="md-copy-formats">
+                {members.map((member) => (
+                  <button
+                    key={member.label}
+                    role="menuitem"
+                    aria-label={member.label}
+                    aria-describedby={item.group === "answers" && note ? `${id}-description-${index}` : undefined}
+                    title={member.group === "both" ? member.description : undefined}
+                    tabIndex={-1}
+                    disabled={busy || member.disabled}
+                    onClick={() => void invoke(member)}
+                  >
+                    {member.short ?? member.label}
+                    {member.group === "both" && member.description && <small>{member.description}</small>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={item.label}>
+            {item.separator && index > 0 && <div role="separator" />}
+            <button
+              role="menuitem"
+              aria-label={item.label}
+              aria-describedby={
+                item.description ? `${id}-description-${index}` : undefined
+              }
+              tabIndex={-1}
+              disabled={busy || item.disabled}
+              onClick={() => void invoke(item)}
+            >
+              <strong>{item.label}</strong>
+              {item.description && (
+                <small id={`${id}-description-${index}`}>
+                  {item.description}
+                </small>
+              )}
+            </button>
+          </div>
+        );
+      })}
+      {items.some((item) => item.group) && <p className="md-copy-menu-note">{COPY_MENU_NOTE}</p>}
     </div>,
     globalThis.document.body,
   );
