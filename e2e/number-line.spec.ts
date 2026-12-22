@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { showExamples, galleryCard, chooseExample } from "./example-gallery";
 import { clickResourceAction } from "./resource-actions";
 import { test, expect } from "@playwright/test";
@@ -12,6 +13,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.removeItem("maths-booklet-tools:number-line:v1"),
   );
   await page.reload();
+  await startBlank(page);
 });
 test("Cancel input is only available when there is something to cancel", async ({
   page,
@@ -70,28 +72,25 @@ test("Cancel input keeps keyboard focus and matches Escape", async ({
   await expect(field).toBeFocused();
 });
 
-test("a pending change says why copy, save, reset and undo are unavailable", async ({
+test("a typed mistake locks nothing: copy stays on and the reason sits under its field", async ({
   page,
 }) => {
-  const note = page.locator(".nl-pending-note");
   const copy = page.getByRole("button", { name: "Copy image", exact: true });
-  await expect(note).toHaveCount(0);
+  await expect(page.locator(".nl-pending-note")).toHaveCount(0);
   const field = page.getByLabel("Inequality or value", { exact: true });
   await field.fill("2 < x");
-  await expect(copy).toBeDisabled();
-  await expect(note).toHaveText(
-    "Apply or cancel your change to “Inequality or value” to copy, save, reset or undo.",
-  );
-  await expect(note).toHaveAttribute("role", "status");
-  await page.getByRole("button", { name: "Cancel input", exact: true }).click();
-  await expect(note).toHaveCount(0);
   await expect(copy).toBeEnabled();
+  await page.getByRole("button", { name: "Cancel input", exact: true }).click();
   const step = page.getByLabel("Tick step", { exact: true });
   await step.fill("1/0");
   await step.press("Enter");
-  await expect(note).toContainText("“Tick step”");
+  await expect(step).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("The line keeps its last good value; Escape puts it back.")).toBeVisible();
+  await expect(copy).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start again", exact: true })).toBeEnabled();
   await step.press("Escape");
-  await expect(note).toHaveCount(0);
+  await expect(step).toHaveValue("1");
+  await expect(page.locator(".nl-pending-note")).toHaveCount(0);
 });
 
 test("blank, direct drawing, exact endpoint edit, label blanks and Undo", async ({
@@ -115,14 +114,14 @@ test("blank, direct drawing, exact endpoint edit, label blanks and Undo", async 
   await page.reload();
   await expect(resource.locator('circle[data-value="3.5"]')).toHaveCount(1);
 });
-test("invalid draft blocks actual exports and Escape restores", async ({
+test("an invalid draft keeps the last good line for exports and Escape restores", async ({
   page,
 }) => {
   await page.getByLabel("Tick step", { exact: true }).fill("1/0");
   await page.getByLabel("Tick step", { exact: true }).press("Enter");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await expect(page.getByText("zero denominator")).toBeVisible();
   await page.getByLabel("Tick step", { exact: true }).press("Escape");
   await expect(
@@ -133,15 +132,15 @@ test("source error remains; replacement cancellation, corrected variant and Undo
   page,
 }) => {
   const title = "Mock set 08 · 2H · Q4(a)";
+  // Examples load at once; Undo in the notice puts the old drawing back.
   await chooseExample(page, title);
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Undo loading the example", exact: true })
+    .click();
   await expect(
     page.getByTestId("number-line-resource").locator("circle"),
   ).toHaveCount(0);
   await chooseExample(page, title);
-  await page
-    .getByRole("button", { name: "Open resource", exact: true })
-    .click();
   await expect(
     page.getByText("This drawing intentionally disagrees", { exact: false }),
   ).toBeVisible();
@@ -305,4 +304,27 @@ test("bold lines are saved, printed and undoable; normal lines are not saved (U1
   await expect.poll(saved).not.toContain('"lines"');
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(async () => JSON.parse(await saved()).document.lines).toBe("bold");
+});
+test("a new scale that leaves the drawing off the line is offered, never forced, as one undo step (NUM-02)", async ({ page }) => {
+  // Draw −1 ≤ x < 3 on the blank line, then type the 6 to 8 scale field by field.
+  const field = page.getByLabel("Inequality or value", { exact: true });
+  await field.fill("-1 <= x < 3");
+  await page.getByRole("button", { name: "Apply drawing", exact: true }).click();
+  for (const [label, value] of [["First tick", "6"], ["Last tick", "8"], ["Tick step", "0.5"]]) {
+    const f = page.getByLabel(label, { exact: true });
+    await f.fill(value);
+    await f.press("Tab");
+  }
+  const offer = page.getByRole("button", { name: "Take the drawing off and use this scale", exact: true });
+  await expect(offer).toBeVisible();
+  await expect(page.getByText("is off a 6 to 8 line.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy image", exact: true })).toBeEnabled();
+  // Nothing has changed yet: the line still has its drawing.
+  await expect(page.getByTestId("number-line-resource").locator("circle")).toHaveCount(2);
+  await offer.click();
+  await expect(page.getByTestId("number-line-resource").locator("circle")).toHaveCount(0);
+  await expect(page.getByLabel("Tick step", { exact: true })).toHaveValue("0.5");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByTestId("number-line-resource").locator("circle")).toHaveCount(2);
+  await expect(page.getByLabel("First tick", { exact: true })).toHaveValue("-5");
 });

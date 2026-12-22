@@ -216,7 +216,8 @@ function object(d: core.ConstructionDocument, o: ObjectInput): core.Obj {
     case "north":
       return { id: oid, type: "north", at: o.at, length: o.length ?? 2, role: r, ...(o.letterAt && o.letterAt !== "above" ? { letterAt: o.letterAt } : {}) };
     case "bearing":
-      return { id: oid, type: "bearing", from: o.from, to: o.to, northLine: o.northLine ?? true, label: lbl(o.label, o.labelHidden), role: r };
+      // Left unset, a bearing reuses a north line object already at its first point instead of drawing a second (GEO-23).
+      return { id: oid, type: "bearing", from: o.from, to: o.to, northLine: o.northLine ?? !d.objects.some((x) => x.type === "north" && x.at === o.from), label: lbl(o.label, o.labelHidden), role: r };
     case "polygon":
       return { id: oid, type: "polygon", points: o.points, dash: !!o.dash, role: r, ...(o.fill ? { fill: true as const } : {}) };
     case "text":

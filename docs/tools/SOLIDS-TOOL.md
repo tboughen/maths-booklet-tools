@@ -103,8 +103,16 @@ with the same name.
 ## Editing
 
 - Click a length, an angle or a corner on the preview, or choose any object (solids too) in the Selected object card.
+  The click target for a length or angle covers its whole printed label (at least 24 px), and its box opens with the
+  text field first (GEO-13, 22 December 2026).
+- Objects are named in teacher words (`packages/solid-core/src/words.ts`): "Cuboid", "Square-based pyramid", "front
+  corner 2", "apex", "Length 8 cm" or "Length from A to B", "Angle 35°" (GEO-12); internal ids never show.
 - A solid's card changes its type (keeping its radius, height and direction where the new type has them), position,
-  sizes, cross-section or base corners (typed as pairs, such as `0 0, 30 0, 30 20`), apex and frustum cut.
+  and sizes. A prism's cross-section is chosen by name (rectangle, triangle, right-angled triangle, trapezium,
+  L-shape, hexagon) with its width and height; typing the corners as pairs (such as `0 0, 30 0, 30 20`) sits under
+  "Corners by coordinates", position under "Position on the drawing". With one solid, its main sizes sit in the
+  "Solids and lines" card.
+- A Start from strip offers the examples; View and Printing are one folded "More options" card.
 - Changing type removes anything on corners or rims the new type does not have, says so, and Undo brings it back.
 - A corner's card names it. An extra point's card also places it.
 - The View card switches between the two views and sets the angle, scale, turn and tilt, and turns dashed hidden edges

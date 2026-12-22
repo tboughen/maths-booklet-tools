@@ -14,7 +14,7 @@ import {
   pointLabelPlacement,
 } from "../export/svg";
 import { polygonVisible } from "../../packages/graph-core/src/polygon";
-import { axisBreakEnds, onAxisStep, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
+import { autoEquationLabelPosition, axisBreakEnds, onAxisStep, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
 import { arrowheadPath } from "../../packages/graph-core/src/arrow";
 import { axesCrossing, circleVisible, readingLegs, smoothCurvePath } from "../../packages/graph-core/src/curve";
 import { functionNameAnchor, functionPathData, functionRuns } from "../../packages/graph-core/src/function";
@@ -188,20 +188,8 @@ function editorAutoLabelPosition(
   object: StraightObject,
   layout: SvgLayout,
 ): Coordinate {
-  const visible = visibleStraightPoints(object, layout.bounds);
-  if (!visible) return { x: layout.plotLeft + 12, y: layout.plotTop + 28 };
-  const start = coordinateToSvg(visible[0], layout);
-  const end = coordinateToSvg(visible[1], layout);
-  return {
-    x: Math.min(
-      layout.plotRight - 108,
-      Math.max(layout.plotLeft + 8, start.x + (end.x - start.x) * 0.72),
-    ),
-    y: Math.min(
-      layout.plotBottom - 8,
-      Math.max(layout.plotTop + 24, start.y + (end.y - start.y) * 0.72 - 13),
-    ),
-  };
+  // The same place the printed label takes, clear of its line (ALG-05).
+  return autoEquationLabelPosition(object, layout);
 }
 
 function objectHitIds(

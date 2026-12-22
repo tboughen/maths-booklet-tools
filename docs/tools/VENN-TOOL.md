@@ -8,6 +8,40 @@ Source research and agreed brief: reports/mathsdock-venn-tool-plan-2026-10-15/
 in the enclosing workspace. The downloaded papers are research evidence, not
 runtime dependencies or newly published question-bank assets.
 
+## Campaign changes, 22 December 2026 (diagram usability campaign)
+
+Branch evidence, not production state. Findings STA-01 to STA-04; mock-ups in
+`diagram-usability-2026-12/mockups/type-the-maths/2*` and `first-screen-and-live-edits/`.
+
+- **Opens on a finished example.** A new Venn is "ξ = 1-12, A = multiples of 3, B = even",
+  sorted, with the intersection as a pupil space (`starterVenn` in
+  `packages/venn-core/src/typeTheMaths.ts`). A saved diagram or link opens as saved.
+  A "Start from" strip offers it again and the plain shapes.
+- **Type the maths** (first settings card, `src/venn/VennTypeCard.tsx`). The teacher types
+  "ξ = 1-20, A = multiples of 3, B = even"; chips show how it was read (and anything not
+  read). It draws the circles, labels and definitions only. Placing numbers is a separate
+  pink teacher button, "Sort the numbers into regions", one undo step; it refuses a universe
+  over 40 numbers or a region over 20. "Make every region a pupil space" hides every
+  region with something in it (the numbers stay as hidden answers). Nothing is calculated
+  or filled until the teacher presses a button.
+- **Definitions print as exam lines**: "ξ = {…}", "A = {…}" (`definitionLine`). Text that
+  already contains "=" prints as typed; braces are added unless typed.
+- **Click a label or region** on the drawing: the shared `LabelHit` targets and the options
+  box ("What pupils see" first). Double-click toggles a pupil space and closes the box (STA-19);
+  a pupil space shows a pink dotted ghost on screen only.
+- **Live text.** Region, label and definition text applies as typed; one field's typing is
+  one undo step. A refused value stays in the field with its error (it is never thrown
+  away), the drawing keeps its last good version, the box stays open, and Escape puts the
+  saved text back. Changing the content type when the old text does not fit starts the
+  region blank, with an Undo note.
+- **No "Are you sure?" for undoable steps.** Examples, Start again, the number of sets and
+  the arrangement apply at once with an Undo note that says what was cleared
+  ("… (including hidden answers)"). A file or link from outside still shows its preview first.
+- **Exports never switch off for a fixable problem.** Each copy (pupil, answers, both) keeps
+  its own last good diagram; Copy and Download use it, and the message says so. A label that
+  only overflows in the answers copy never stops the pupil copy. A brand-new diagram never
+  borrows the previous diagram's good copy.
+
 ## Interface simplification, 15 October 2026
 
 - Only Overlap, Separate and Nested are offered for two sets. A new Nested
@@ -157,7 +191,7 @@ geometric clearance. Geometry changes do not implicitly reduce text size.
 ## Editing
 
 Click a label/region/printed definition or use labelled inspector controls.
-Apply/Enter commits; Cancel/Escape restores. Shift+Enter adds a member-list
+Since 22 Dec 2026 text applies as typed (see Campaign changes); Escape restores. Shift+Enter adds a member-list
 newline. One draft can be open at a time; a pending draft blocks other edits
 and exports. It stays present through scrolling, resizing and tool navigation;
 inactive overlays are hidden/inert. Floating editors are portal children of

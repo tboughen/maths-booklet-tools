@@ -35,6 +35,7 @@ export async function printPng(e: ValueEnvelope) {
 export async function download(
   e: ValueEnvelope,
   format: "svg" | "png" | "pdf" | "json",
+  answers = false,
 ) {
   const valid = validate(e);
   const blob =
@@ -47,7 +48,7 @@ export async function download(
             type: "image/svg+xml",
           })
         : new Blob([canonical(valid)], { type: "application/json" });
-  downloadBlob(blob, downloadName("value-table-graph", format, { resource: valid }));
+  downloadBlob(blob, downloadName("value-table-graph", format, { resource: valid, answers }));
 }
 export async function copyForWord(e: ValueEnvelope) {
   const m = metrics(e),

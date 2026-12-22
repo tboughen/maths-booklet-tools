@@ -3,6 +3,7 @@ import { HistoryButtons } from "./HistoryButtons";
 import { ShortcutsCard } from "./ShortcutsCard";
 import "./shortcuts-card.css";
 import type { MenuKind } from "./EditorDownloadMenu";
+import { exampleOfStep } from "../editor-kit/labels";
 
 /** Starts the print-font fetch once, on the first sign of an export (U57). */
 let preloaded = false;
@@ -207,6 +208,7 @@ function Toolbar(props: EditorToolbarProps) {
       <div className="editor-reset-status" aria-live="polite">
         {noticeOpen && (
           <ResetNotice
+            example={exampleOfStep(props.undoLabel)}
             canUndo={props.canUndo}
             onUndo={() => {
               closeNotice();
@@ -261,8 +263,11 @@ function MenuButton({
   );
 }
 
-/** "Resource reset. Undo reset" (U25). Says, as it closes, whether focus was inside it. */
-function ResetNotice(props: { canUndo: boolean; onUndo: () => void; onDismiss: () => void; onCloseWithFocus: () => void }) {
+/**
+ * The undo toast after a step that loads a whole resource without asking first (U25, USE-55): "Started again. Undo"
+ * or "Example loaded: Missing hypotenuse. Undo". Says, as it closes, whether focus was inside it.
+ */
+function ResetNotice(props: { example?: string; canUndo: boolean; onUndo: () => void; onDismiss: () => void; onCloseWithFocus: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef(props.onCloseWithFocus);
   latest.current = props.onCloseWithFocus;
@@ -275,11 +280,17 @@ function ResetNotice(props: { canUndo: boolean; onUndo: () => void; onDismiss: (
   }, []);
   return (
     <div ref={box} className="editor-reset-notice">
-      <span>Resource reset.</span>
-      <button type="button" className="editor-reset-undo" disabled={!props.canUndo} onClick={props.onUndo}>
-        Undo reset
+      <span>{props.example ? `✓ Example loaded: ${props.example}.` : "✓ Started again."}</span>
+      <button
+        type="button"
+        className="editor-reset-undo"
+        aria-label={props.example ? "Undo loading the example" : "Undo start again"}
+        disabled={!props.canUndo}
+        onClick={props.onUndo}
+      >
+        Undo
       </button>
-      <button type="button" className="editor-reset-close" aria-label="Dismiss reset notice" onClick={props.onDismiss}>
+      <button type="button" className="editor-reset-close" aria-label="Dismiss notice" onClick={props.onDismiss}>
         <X size={15} aria-hidden="true" />
       </button>
     </div>

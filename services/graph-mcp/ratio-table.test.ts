@@ -331,7 +331,7 @@ describe("ratio tools on the shared real MCP service", () => {
     });
     expect(reply.isError).not.toBe(true);
     const data = reply.structuredContent as Output;
-    expect(data.warnings.join(" ")).toContain("Values have been kept");
+    expect(data.warnings.join(" ")).toContain("The values are kept as typed");
     expect(data.envelope.document.rows[1].cells[1]).toEqual({
       kind: "number",
       value: "7",

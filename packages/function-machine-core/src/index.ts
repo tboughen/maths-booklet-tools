@@ -130,6 +130,8 @@ export async function hash(e: Envelope) {
 export const isPlaceholder = (v: Value) => /^(input|output)$/i.test(v.text);
 /** A hidden end that still holds a placeholder word. */
 const heldPlaceholder = (m: Machine, v: Value) => (v === m.start || v === m.end) && v.show === "hidden" && isPlaceholder(v);
+/** A pupil space with a saved answer: hidden, with text that is not a placeholder word. */
+export const hasSavedAnswer = (m: Machine, v: Value) => v.show === "hidden" && !!v.text.trim() && !heldPlaceholder(m, v);
 export const hasHidden = (e: Envelope) =>
   e.document.machines.some((m) => values(m).some((v) => v.show === "hidden" && !!v.text && !heldPlaceholder(m, v)));
 

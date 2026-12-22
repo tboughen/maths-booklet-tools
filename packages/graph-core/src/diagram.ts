@@ -250,11 +250,25 @@ export function setAxisScale<T extends DiagramDocumentV1>(
   axis: "x" | "y",
   unitsPerSquare: UnitsPerSquare,
 ): T {
+  // A new scale keeps the values the axis reaches and changes the number of squares, so "1 square = 2 units"
+  // halves the graph rather than doubling its range (ALG-06). A range too long for the page at the new scale is
+  // cut back within the axis limits, keeping each side's share.
+  const current = document.axes[axis];
+  const ratio = current.unitsPerSquare / unitsPerSquare;
+  let negative = Math.ceil(current.negativeSquares * ratio - 1e-9),
+    positive = Math.ceil(current.positiveSquares * ratio - 1e-9);
+  const { minTotal, maxTotal } = AXIS_LIMITS[axis];
+  if (negative + positive > maxTotal) {
+    const share = maxTotal / (negative + positive);
+    negative = Math.floor(negative * share);
+    positive = maxTotal - negative;
+  }
+  if (negative + positive < minTotal) positive = minTotal - negative;
   return {
     ...document,
     axes: {
       ...document.axes,
-      [axis]: { ...document.axes[axis], unitsPerSquare },
+      [axis]: { ...current, unitsPerSquare, negativeSquares: negative, positiveSquares: positive },
     },
   };
 }

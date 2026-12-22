@@ -204,6 +204,13 @@ export function create(raw: unknown): c.Envelope {
   Object.assign(e.document.presentation, s.presentation);
   return v3.validate(e);
 }
+/** A range with an end fixed to a section of this bar (bar-end anchors follow the bar, so they are not fixed). */
+function fixedOn(a: v3.Annotation, barId: string) {
+  return (
+    a.scope.kind === "range" &&
+    [a.scope.from, a.scope.to].some((end) => end.barId === barId && !v1.isBarEdge(end))
+  );
+}
 export function affectedContent(
   e: v3.Envelope,
   barId: string,
@@ -222,11 +229,7 @@ export function affectedContent(
     ),
     ...(b.parts.some((p) => p.fill !== "none") ? ["Section fills"] : []),
     ...e.document.annotations
-      .filter(
-        (a) =>
-          a.scope.kind === "range" &&
-          (a.scope.from.barId === barId || a.scope.to.barId === barId),
-      )
+      .filter((a) => fixedOn(a, barId))
       .map((a) => `Fixed annotation ${a.id}`),
   ];
 }
@@ -249,7 +252,7 @@ export function apply(source: c.Envelope, operations: Operation[]): c.Envelope {
   function orphan(test: (a: v1.Anchor) => boolean, discard: boolean) {
     const affected = d.annotations.filter((a) => {
       if (a.scope.kind === "whole")
-        return test({ barId: a.scope.barId, partId: "", edge: "start" });
+        return test({ barId: a.scope.barId, edge: "bar-start" });
       return test(a.scope.from) || test(a.scope.to);
     });
     if (affected.length && !discard)
@@ -326,11 +329,7 @@ export function apply(source: c.Envelope, operations: Operation[]): c.Envelope {
             throw Error(
               `Replacement would discard ${affected.join(", ")}. Preview and explicitly discard, or cancel.`,
             );
-          d.annotations = d.annotations.filter(
-            (a) =>
-              a.scope.kind === "whole" ||
-              (a.scope.from.barId !== b.id && a.scope.to.barId !== b.id),
-          );
+          d.annotations = d.annotations.filter((a) => !fixedOn(a, b.id));
           // Allocate against old IDs before replacement, so fixed references can never reattach.
           const parts: v3.Part[] = [];
           for (let i = 0; i < op.count; i++) {
@@ -413,7 +412,7 @@ export function apply(source: c.Envelope, operations: Operation[]): c.Envelope {
         const b = bar(op.barId);
         part(b.id, op.partId);
         orphan(
-          (a) => a.barId === b.id && a.partId === op.partId,
+          (a) => a.barId === b.id && !v1.isBarEdge(a) && a.partId === op.partId,
           op.discardSpans,
         );
         b.parts = b.parts.filter((p) => p.id !== op.partId);

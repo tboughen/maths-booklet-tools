@@ -685,6 +685,56 @@ export function starter(p: Preset = "l-shape"): Envelope {
 }
 export const create = () => starter("l-shape");
 
+/**
+ * The preset this shape still has the form of (the same outline, stretched or not), or null for a shape the teacher has
+ * made their own. Lets the shape picker and the card summary name the current shape (audit GEO-09).
+ */
+export function presetOf(d: Pick<AreaDocument, "shape" | "hole">): Preset | null {
+  const box = (c: P[]) => {
+    const xs = c.map((q) => q.x),
+      ys = c.map((q) => q.y);
+    const x0 = Math.min(...xs),
+      y0 = Math.min(...ys),
+      w = Math.max(...xs) - x0 || 1,
+      h = Math.max(...ys) - y0 || 1;
+    return c.map((q) => ({ x: (q.x - x0) / w, y: (q.y - y0) / h }));
+  };
+  for (const p of PRESETS) {
+    const { shape, hole } = presetShape(p);
+    if (!!hole !== !!d.hole || shape.type !== d.shape.type) continue;
+    if (shape.type === "circle" && d.shape.type === "circle") {
+      if (shape.part === d.shape.part) return p;
+      continue;
+    }
+    if (shape.type !== "polygon" || d.shape.type !== "polygon") continue;
+    const a = shape,
+      b = d.shape;
+    if (a.corners.length !== b.corners.length || a.arcs.join() !== b.arcs.join() || a.heights.length !== b.heights.length) continue;
+    const pa = box(a.corners),
+      pb = box(b.corners);
+    if (pa.every((q, i) => Math.abs(q.x - pb[i].x) < 0.02 && Math.abs(q.y - pb[i].y) < 0.02)) return p;
+  }
+  return null;
+}
+
+/**
+ * A new preset shape with that preset's own example labels (audit GEO-09: an L shape's 7 cm and 12 cm left on a
+ * rectangle's opposite sides contradict each other). The teacher's answer in the middle of the shape stays if it has a
+ * place. Undo, in the page, brings back the old shape and labels.
+ */
+export function withPreset(e: Envelope, p: Preset): Envelope {
+  const n = structuredClone(e),
+    d = n.document;
+  const fresh = starter(p).document;
+  const keep = d.labels.filter((l) => l.id === "area" && !fresh.labels.some((f) => f.id === l.id));
+  Object.assign(d, presetShape(p));
+  d.labels = [...fresh.labels, ...keep];
+  d.names = [];
+  if (!d.hole && d.shaded === "hole") d.shaded = "none";
+  if (d.hole && d.shaded === "none") d.shaded = "shape";
+  return validate(n);
+}
+
 /* ---------- Text ---------- */
 
 const EXTRA_ADVANCE: Record<string, number> = { "(": 0.333, ")": 0.333, "+": 0.564, "=": 0.564, "°": 0.4, _: 0.5, "²": 0.33, "³": 0.33, π: 0.55, ".": 0.25, "·": 0.25 };

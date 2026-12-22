@@ -589,8 +589,9 @@ function equationLabelMarkup(equation: string, x: number, baseline: number): str
       .map((r) => (r.italic ? escapeXml(r.text) : `<tspan font-style="normal">${escapeXml(r.text)}</tspan>`))
       .join("");
   const parts = equation.split(/(\d+\/\d+)/);
+  // A white halo, so grid lines stop just short of the letters (ALG-05).
   if (parts.length === 1)
-    return `<text x="${n(x)}" y="${n(baseline)}" xml:space="preserve">${runs(equation)}</text>`;
+    return halo(`<text x="${n(x)}" y="${n(baseline)}" xml:space="preserve">${runs(equation)}</text>`);
   const small = size * 0.8;
   const axis = baseline - size * 0.31;
   const out: string[] = [];
@@ -599,7 +600,7 @@ function equationLabelMarkup(equation: string, x: number, baseline: number): str
     if (!part) continue;
     const fraction = part.match(/^(\d+)\/(\d+)$/);
     if (!fraction) {
-      out.push(`<text x="${n(left)}" y="${n(baseline)}" xml:space="preserve">${runs(part)}</text>`);
+      out.push(halo(`<text x="${n(left)}" y="${n(baseline)}" xml:space="preserve">${runs(part)}</text>`));
       left += width(part, size);
       continue;
     }
@@ -617,18 +618,51 @@ function equationLabelMarkup(equation: string, x: number, baseline: number): str
   return `<g class="equation-label">${out.join("")}</g>`;
 }
 
-function autoLabelPosition(
+/** The printed width of an equation label, from the STIX Two Text metrics it is drawn in. */
+export function equationLabelWidth(equation: string, size = EQUATION_FONT_SIZE): number {
+  return Array.from(equation).reduce((sum, c) => sum + glyphAdvance(c, /\p{L}/u.test(c)) * size, 0);
+}
+
+/**
+ * Where an equation label goes when the teacher has not dragged it (ALG-05): beside its line, wholly on one
+ * side of it with a clear gap, so the line never runs through the text. Tries points along the visible line,
+ * above the line first, and keeps the label inside the plot. Returns the left end of the baseline.
+ */
+export function autoEquationLabelPosition(
   object: StraightObject,
   layout: SvgLayout,
+  equation = equationForObject(object),
+  size = EQUATION_FONT_SIZE,
 ): Coordinate {
   const visible = visibleStraightPoints(object, layout.bounds);
   if (!visible) return { x: layout.plotLeft + 20, y: layout.plotTop + 35 };
-  const first = coordinateToSvg(visible[0], layout);
-  const second = coordinateToSvg(visible[1], layout);
-  const x = first.x + (second.x - first.x) * 0.72;
-  const y = first.y + (second.y - first.y) * 0.72 - 16;
+  const a = coordinateToSvg(visible[0], layout);
+  const b = coordinateToSvg(visible[1], layout);
+  const w = equationLabelWidth(equation, size) + size * 0.1,
+    h = size * (/\d+\/\d+/.test(equation) ? 1.5 : 1),
+    gap = size * 0.45;
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    length = Math.hypot(dx, dy) || 1;
+  // The two sides of the line: the one above first (smaller y), and for an upright line the right.
+  let normal = { x: -dy / length, y: dx / length };
+  if (normal.y > 1e-9 || (Math.abs(normal.y) <= 1e-9 && normal.x < 0)) normal = { x: -normal.x, y: -normal.y };
+  const sides = [normal, { x: -normal.x, y: -normal.y }];
+  const inside = (cx: number, cy: number) =>
+    cx - w / 2 >= layout.plotLeft + 4 && cx + w / 2 <= layout.plotRight - 4 && cy - h / 2 >= layout.plotTop + 4 && cy + h / 2 <= layout.plotBottom - 4;
+  for (const t of [0.72, 0.6, 0.82, 0.5, 0.9, 0.38, 0.28, 0.18]) {
+    for (const side of sides) {
+      // The label's half-extent towards the line, plus the gap: the box lies wholly on this side.
+      const reach = Math.abs(side.x) * (w / 2) + Math.abs(side.y) * (h / 2) + gap;
+      const cx = a.x + dx * t + side.x * reach,
+        cy = a.y + dy * t + side.y * reach;
+      if (inside(cx, cy)) return { x: cx - w / 2, y: cy + h / 2 - size * 0.22 };
+    }
+  }
+  const x = a.x + dx * 0.72,
+    y = a.y + dy * 0.72 - 16;
   return {
-    x: Math.min(layout.plotRight - 110, Math.max(layout.plotLeft + 10, x)),
+    x: Math.min(layout.plotRight - w - 4, Math.max(layout.plotLeft + 10, x)),
     y: Math.min(layout.plotBottom - 10, Math.max(layout.plotTop + 28, y)),
   };
 }
@@ -1394,7 +1428,7 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
     if (object.equationVisible && visible) {
       const position = object.equationLabelPosition
         ? coordinateToSvg(object.equationLabelPosition, layout)
-        : autoLabelPosition(object, layout);
+        : autoEquationLabelPosition(object, layout);
       labelsOut.push(equationLabelMarkup(equationForObject(object), position.x, position.y));
     }
   }

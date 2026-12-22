@@ -536,17 +536,17 @@
   },
   "angle diagrams: angles-algebra-line": {
    "json": "591a54c3fc52c161",
-   "svg": "d53627a4ebf83720",
+   "svg": "25607aa02a226142",
    "mm": "74x41.9",
    "png600": "1748x990",
-   "pixels": "c111ac7ecf43ce1e"
+   "pixels": "186a835842135ef7"
   },
   "angle diagrams: angles-algebra-line (worked)": {
    "json": "591a54c3fc52c161",
-   "svg": "d53627a4ebf83720",
+   "svg": "25607aa02a226142",
    "mm": "74x41.9",
    "png600": "1748x990",
-   "pixels": "c111ac7ecf43ce1e"
+   "pixels": "186a835842135ef7"
   },
   "angle diagrams: angles-co-interior": {
    "json": "147f998aaf17bc36",
@@ -578,17 +578,17 @@
   },
   "angle diagrams: angles-parallel": {
    "json": "79102fba45a9e137",
-   "svg": "a615968dd1fea637",
+   "svg": "7d3b6acc151b357e",
    "mm": "84x57.4",
    "png600": "1984x1356",
-   "pixels": "5e1429c93ad21c3a"
+   "pixels": "11bebacd8fa69000"
   },
   "angle diagrams: angles-parallel (worked)": {
    "json": "a5dbb583b4b1d941",
-   "svg": "27ecdc2322ceb83b",
+   "svg": "f2eaccbdca617054",
    "mm": "84x57.4",
    "png600": "1984x1356",
-   "pixels": "3493147bd571721a"
+   "pixels": "589463b6c87cc6cc"
   },
   "angle diagrams: angles-plain-hexagon": {
    "json": "348b20d722fe77f7",
@@ -634,17 +634,17 @@
   },
   "angle diagrams: angles-plain-point": {
    "json": "33b462f4d8eed2c4",
-   "svg": "9a2dbb79badd8516",
+   "svg": "dd01f53312817cf0",
    "mm": "55.2x56.5",
    "png600": "1304x1335",
-   "pixels": "c460c2eb19f5a079"
+   "pixels": "7546c6548497a470"
   },
   "angle diagrams: angles-plain-point (worked)": {
    "json": "33b462f4d8eed2c4",
-   "svg": "9a2dbb79badd8516",
+   "svg": "dd01f53312817cf0",
    "mm": "55.2x56.5",
    "png600": "1304x1335",
-   "pixels": "c460c2eb19f5a079"
+   "pixels": "7546c6548497a470"
   },
   "angle diagrams: angles-plain-polygons": {
    "json": "f4b9dda62f25a485",
@@ -676,17 +676,17 @@
   },
   "angle diagrams: angles-plain-straight-line": {
    "json": "a9789cff9f76295d",
-   "svg": "d05ff450a8b3f96f",
+   "svg": "264dba929f4d0c62",
    "mm": "74x39.9",
    "png600": "1748x943",
-   "pixels": "2801603a78c2c082"
+   "pixels": "45122679d84001eb"
   },
   "angle diagrams: angles-plain-straight-line (worked)": {
    "json": "a9789cff9f76295d",
-   "svg": "d05ff450a8b3f96f",
+   "svg": "264dba929f4d0c62",
    "mm": "74x39.9",
    "png600": "1748x943",
-   "pixels": "2801603a78c2c082"
+   "pixels": "45122679d84001eb"
   },
   "angle diagrams: angles-plain-triangle": {
    "json": "5123c478dade29c8",
@@ -718,17 +718,17 @@
   },
   "angle diagrams: angles-point": {
    "json": "f84d3f6389289bb3",
-   "svg": "ca0ccde576163e3a",
+   "svg": "13b3e6abff5a0e59",
    "mm": "61.8x66.9",
    "png600": "1460x1580",
-   "pixels": "1964f0b739f9f90c"
+   "pixels": "2cbc862b7ff86bae"
   },
   "angle diagrams: angles-point (worked)": {
    "json": "f882eaeb73b5da89",
-   "svg": "95ed34e9c7b75496",
+   "svg": "a945af0b32997a5e",
    "mm": "61.8x66.9",
    "png600": "1460x1580",
-   "pixels": "5678f89654830a49"
+   "pixels": "2a639333378e79f4"
   },
   "angle diagrams: angles-polygon-sum": {
    "json": "3d9c564941147229",
@@ -774,17 +774,17 @@
   },
   "angle diagrams: angles-straight-line": {
    "json": "2b51bdfd80a8db24",
-   "svg": "8b8c3c7186970334",
+   "svg": "a1201b28003a46aa",
    "mm": "82.2x46.4",
    "png600": "1942x1096",
-   "pixels": "6986c1dbb8f6edc4"
+   "pixels": "df089fd951124ad4"
   },
   "angle diagrams: angles-straight-line (worked)": {
    "json": "8511379e26dc1597",
-   "svg": "d189c241cad74d65",
+   "svg": "2edefcfd7d09bf00",
    "mm": "82.2x46.4",
    "png600": "1942x1096",
-   "pixels": "27322f284843fa58"
+   "pixels": "05244141501169ce"
   },
   "angle diagrams: angles-two-transversals": {
    "json": "f166b56a0bb2f03a",
@@ -802,17 +802,17 @@
   },
   "angle diagrams: angles-vertically-opposite": {
    "json": "8b06a8f31c990d71",
-   "svg": "0903ceebe401907a",
+   "svg": "d959f18e2bb38ff7",
    "mm": "69.8x76.6",
    "png600": "1649x1809",
-   "pixels": "cb0de7db313d76e8"
+   "pixels": "b97cb7d6ccac85d5"
   },
   "angle diagrams: angles-vertically-opposite (worked)": {
    "json": "50bb536cece37732",
-   "svg": "471f1cb14cf219e5",
+   "svg": "2250f0453a43b3a0",
    "mm": "69.8x76.6",
    "png600": "1649x1809",
-   "pixels": "700f281cb8248521"
+   "pixels": "b5e2afb54f6656d2"
   },
   "angle diagrams: angles-z-shape": {
    "json": "7882ba2c37b7387d",
@@ -1235,14 +1235,14 @@
    "pixels": "86d9e693c54397c1"
   },
   "bar model: bar-BM03": {
-   "json": "d20c637b7b8e1687",
+   "json": "33151bcb39d344e5",
    "svg": "10a85c3b38973104",
    "mm": "89.4x58.98",
    "png600": "2112x1393",
    "pixels": "24266b162d5abae9"
   },
   "bar model: bar-BM03 (worked)": {
-   "json": "810216393bf42eb7",
+   "json": "3b036547f4019821",
    "svg": "fb40d0de242bd3fd",
    "mm": "89.4x69.14",
    "png600": "2112x1633",
@@ -1277,14 +1277,14 @@
    "pixels": "736c64242c1b3fff"
   },
   "bar model: bar-BM06": {
-   "json": "7db7a032a591b78b",
+   "json": "d445d8b4a3c24c9d",
    "svg": "342d6cc61f945555",
    "mm": "89.4x43.78",
    "png600": "2112x1034",
    "pixels": "639e129560f927ec"
   },
   "bar model: bar-BM06 (worked)": {
-   "json": "7db7a032a591b78b",
+   "json": "d445d8b4a3c24c9d",
    "svg": "342d6cc61f945555",
    "mm": "89.4x43.78",
    "png600": "2112x1034",
@@ -3769,228 +3769,228 @@
    "pixels": "d12917e41686ffad"
   },
   "plans and elevations: elevations-cylinder-views": {
-   "json": "f840eee833f97761",
-   "svg": "f90d41bc99427997",
-   "mm": "236x109.3",
-   "png600": "5575x2582",
-   "pixels": "31930d394ddf4716"
+   "json": "5527bac4817c326a",
+   "svg": "1e2219eff4afd4a3",
+   "mm": "133x196.2",
+   "png600": "3142x4635",
+   "pixels": "4c573390b715bb7d"
   },
   "plans and elevations: elevations-cylinder-views (worked)": {
-   "json": "6567b3df38cec4c1",
-   "svg": "1e3e4072846c83fc",
-   "mm": "236x109.3",
-   "png600": "5575x2582",
-   "pixels": "4d4343a9d3dabc30"
+   "json": "62e958f9ddf41c78",
+   "svg": "d81dfda040dfc385",
+   "mm": "133x196.2",
+   "png600": "3142x4635",
+   "pixels": "753d254ae349f050"
   },
   "plans and elevations: elevations-draw-solid": {
-   "json": "18466b2dbad26c01",
-   "svg": "f6f88264beff9e7d",
-   "mm": "193x152.9",
-   "png600": "4559x3612",
-   "pixels": "65798a9a5907e745"
+   "json": "0e9b371c5eb620d2",
+   "svg": "5c73440ccc1f945f",
+   "mm": "167.7x152.9",
+   "png600": "3961x3612",
+   "pixels": "f5cf7880c6745116"
   },
   "plans and elevations: elevations-draw-solid (worked)": {
-   "json": "a7439d5e994cbad5",
-   "svg": "5955c80ef7a3202b",
-   "mm": "193x152.9",
-   "png600": "4559x3612",
-   "pixels": "4bbba657c148a3f5"
+   "json": "64404194b10f3cf3",
+   "svg": "2d6aac22ead97ace",
+   "mm": "167.7x152.9",
+   "png600": "3961x3612",
+   "pixels": "412d838c9b8e8eec"
   },
   "plans and elevations: elevations-draw-views": {
-   "json": "9c27a7412b7eaeae",
-   "svg": "b24220dfdbf1e565",
-   "mm": "260.4x76",
-   "png600": "6151x1795",
-   "pixels": "22774b4d2b5b1c4f"
+   "json": "a833d63a7a94a45a",
+   "svg": "b9fd6bc11cfc2a38",
+   "mm": "150.4x142.9",
+   "png600": "3553x3376",
+   "pixels": "91666fe70c7a9037"
   },
   "plans and elevations: elevations-draw-views (worked)": {
-   "json": "70a86a47aaf0751c",
-   "svg": "11ce0352fb757a7a",
-   "mm": "260.4x76",
-   "png600": "6151x1795",
-   "pixels": "fc8125b43462a27a"
+   "json": "3042f6a3db3d351e",
+   "svg": "ac2f74785b07e402",
+   "mm": "150.4x142.9",
+   "png600": "3553x3376",
+   "pixels": "3e294d39dce2bb7b"
   },
   "plans and elevations: elevations-plain-blank-views": {
-   "json": "d134c9c77ffabbb4",
-   "svg": "b24220dfdbf1e565",
-   "mm": "260.4x76",
-   "png600": "6151x1795",
-   "pixels": "22774b4d2b5b1c4f"
+   "json": "8986a3bc4cd1a5f2",
+   "svg": "b9fd6bc11cfc2a38",
+   "mm": "150.4x142.9",
+   "png600": "3553x3376",
+   "pixels": "91666fe70c7a9037"
   },
   "plans and elevations: elevations-plain-blank-views (worked)": {
-   "json": "d134c9c77ffabbb4",
-   "svg": "b24220dfdbf1e565",
-   "mm": "260.4x76",
-   "png600": "6151x1795",
-   "pixels": "22774b4d2b5b1c4f"
+   "json": "8986a3bc4cd1a5f2",
+   "svg": "b9fd6bc11cfc2a38",
+   "mm": "150.4x142.9",
+   "png600": "3553x3376",
+   "pixels": "91666fe70c7a9037"
   },
   "plans and elevations: elevations-plain-cone": {
-   "json": "4fe306a9651b2a28",
-   "svg": "7eac0c6dcc3eafe1",
-   "mm": "236x162.1",
-   "png600": "5575x3829",
-   "pixels": "5f831f35b12bec48"
+   "json": "8e63f56f2cacc96e",
+   "svg": "2555195287f784b2",
+   "mm": "166x162.1",
+   "png600": "3921x3829",
+   "pixels": "dea89003b3ac43cc"
   },
   "plans and elevations: elevations-plain-cone (worked)": {
-   "json": "4fe306a9651b2a28",
-   "svg": "7eac0c6dcc3eafe1",
-   "mm": "236x162.1",
-   "png600": "5575x3829",
-   "pixels": "5f831f35b12bec48"
+   "json": "8e63f56f2cacc96e",
+   "svg": "2555195287f784b2",
+   "mm": "166x162.1",
+   "png600": "3921x3829",
+   "pixels": "dea89003b3ac43cc"
   },
   "plans and elevations: elevations-plain-cylinder": {
-   "json": "1de12cf3dcf8785f",
-   "svg": "f3c86ce63e8ef596",
-   "mm": "236x196.2",
-   "png600": "5575x4635",
-   "pixels": "0a4e5f9486433b18"
+   "json": "afb05b2639c692d7",
+   "svg": "b1f091435b4352c7",
+   "mm": "166x196.2",
+   "png600": "3921x4635",
+   "pixels": "e9c9edc56eccefcd"
   },
   "plans and elevations: elevations-plain-cylinder (worked)": {
-   "json": "1de12cf3dcf8785f",
-   "svg": "f3c86ce63e8ef596",
-   "mm": "236x196.2",
-   "png600": "5575x4635",
-   "pixels": "0a4e5f9486433b18"
+   "json": "afb05b2639c692d7",
+   "svg": "b1f091435b4352c7",
+   "mm": "166x196.2",
+   "png600": "3921x4635",
+   "pixels": "e9c9edc56eccefcd"
   },
   "plans and elevations: elevations-plain-l-shape": {
-   "json": "f8b125fb17c093ee",
-   "svg": "e0edd3a13d8be79c",
-   "mm": "260.4x66",
-   "png600": "6151x1559",
-   "pixels": "652a790310cea6c6"
+   "json": "6fbb20b5b9e9c340",
+   "svg": "f30019fb3c5ba98d",
+   "mm": "150.4x122.9",
+   "png600": "3553x2903",
+   "pixels": "9076fa97d6d47282"
   },
   "plans and elevations: elevations-plain-l-shape (worked)": {
-   "json": "f8b125fb17c093ee",
-   "svg": "e0edd3a13d8be79c",
-   "mm": "260.4x66",
-   "png600": "6151x1559",
-   "pixels": "652a790310cea6c6"
+   "json": "6fbb20b5b9e9c340",
+   "svg": "f30019fb3c5ba98d",
+   "mm": "150.4x122.9",
+   "png600": "3553x2903",
+   "pixels": "9076fa97d6d47282"
   },
   "plans and elevations: elevations-plain-row": {
-   "json": "3726ee97f850445f",
-   "svg": "08bbe1de36de5a8f",
-   "mm": "230.4x112.9",
-   "png600": "5443x2667",
-   "pixels": "86e28fb437fb1769"
+   "json": "9d52f256a1f1ce0c",
+   "svg": "de683e0d955a3925",
+   "mm": "160.4x112.9",
+   "png600": "3789x2667",
+   "pixels": "c6197051eec74610"
   },
   "plans and elevations: elevations-plain-row (worked)": {
-   "json": "3726ee97f850445f",
-   "svg": "08bbe1de36de5a8f",
-   "mm": "230.4x112.9",
-   "png600": "5443x2667",
-   "pixels": "86e28fb437fb1769"
+   "json": "9d52f256a1f1ce0c",
+   "svg": "de683e0d955a3925",
+   "mm": "160.4x112.9",
+   "png600": "3789x2667",
+   "pixels": "c6197051eec74610"
   },
   "plans and elevations: elevations-plain-square-pyramid": {
-   "json": "9a7cf777800f2f6b",
-   "svg": "31eddc0785a742d8",
-   "mm": "256.3x147.9",
-   "png600": "6054x3494",
-   "pixels": "d16720177d5c7fc3"
+   "json": "38eed549bfe0609a",
+   "svg": "8989541f31b871fd",
+   "mm": "133x224.8",
+   "png600": "3142x5310",
+   "pixels": "9dc22153e6cb8b88"
   },
   "plans and elevations: elevations-plain-square-pyramid (worked)": {
-   "json": "9a7cf777800f2f6b",
-   "svg": "31eddc0785a742d8",
-   "mm": "256.3x147.9",
-   "png600": "6054x3494",
-   "pixels": "d16720177d5c7fc3"
+   "json": "38eed549bfe0609a",
+   "svg": "8989541f31b871fd",
+   "mm": "133x224.8",
+   "png600": "3142x5310",
+   "pixels": "9dc22153e6cb8b88"
   },
   "plans and elevations: elevations-plain-steps": {
-   "json": "041113295d671267",
-   "svg": "62aab2e66635a8bc",
-   "mm": "260.4x86",
-   "png600": "6151x2031",
-   "pixels": "27ff668b799cbfe3"
+   "json": "79f90309ad4238fd",
+   "svg": "bf3fd05b129bcf8f",
+   "mm": "150.4x152.9",
+   "png600": "3553x3612",
+   "pixels": "913c8a0d199419f2"
   },
   "plans and elevations: elevations-plain-steps (worked)": {
-   "json": "041113295d671267",
-   "svg": "62aab2e66635a8bc",
-   "mm": "260.4x86",
-   "png600": "6151x2031",
-   "pixels": "27ff668b799cbfe3"
+   "json": "79f90309ad4238fd",
+   "svg": "bf3fd05b129bcf8f",
+   "mm": "150.4x152.9",
+   "png600": "3553x3612",
+   "pixels": "913c8a0d199419f2"
   },
   "plans and elevations: elevations-plain-triangular-prism": {
-   "json": "4aeab66250a36736",
-   "svg": "925b695b2bf51fc3",
-   "mm": "195x162.9",
-   "png600": "4606x3848",
-   "pixels": "6b05d162fd4fe24b"
+   "json": "cadcc7130ff6d9fc",
+   "svg": "a718740727a5b410",
+   "mm": "133x249.8",
+   "png600": "3142x5901",
+   "pixels": "76b60a810979bfd0"
   },
   "plans and elevations: elevations-plain-triangular-prism (worked)": {
-   "json": "4aeab66250a36736",
-   "svg": "925b695b2bf51fc3",
-   "mm": "195x162.9",
-   "png600": "4606x3848",
-   "pixels": "6b05d162fd4fe24b"
+   "json": "cadcc7130ff6d9fc",
+   "svg": "a718740727a5b410",
+   "mm": "133x249.8",
+   "png600": "3142x5901",
+   "pixels": "76b60a810979bfd0"
   },
   "plans and elevations: elevations-prism-elevations": {
-   "json": "6be2fe7ec32ae88e",
-   "svg": "6f2659c4d0607ed1",
-   "mm": "223.7x177.9",
-   "png600": "5284x4202",
-   "pixels": "85de6748736a65bd"
+   "json": "d9ce47757d948a09",
+   "svg": "16b4ceb87be758fd",
+   "mm": "153x177.9",
+   "png600": "3614x4202",
+   "pixels": "d2e8c70742d81d16"
   },
   "plans and elevations: elevations-prism-elevations (worked)": {
-   "json": "8200c33e2466f8cd",
-   "svg": "b7f89967f80c995f",
-   "mm": "223.7x177.9",
-   "png600": "5284x4202",
-   "pixels": "2cff95a6aec31d70"
+   "json": "fe21fdabb34d9fc5",
+   "svg": "84205879c1908551",
+   "mm": "153x177.9",
+   "png600": "3614x4202",
+   "pixels": "a40b38c22f669025"
   },
   "plans and elevations: elevations-prism-side-elevation": {
-   "json": "50b8784547524d34",
-   "svg": "f45ccceb3b39d0e7",
-   "mm": "213x69.9",
-   "png600": "5031x1651",
-   "pixels": "3062f943a40012b1"
+   "json": "f7ff27b4649b271c",
+   "svg": "20eb6f808a7259e9",
+   "mm": "153x146.8",
+   "png600": "3614x3468",
+   "pixels": "b628e54dde873f9a"
   },
   "plans and elevations: elevations-prism-side-elevation (worked)": {
-   "json": "eb60b20f914ae5f5",
-   "svg": "5e798267a69e4c4f",
-   "mm": "213x69.9",
-   "png600": "5031x1651",
-   "pixels": "e04c0b9cbe939eab"
+   "json": "cfb947b5916a0ba6",
+   "svg": "2227293544551a02",
+   "mm": "153x146.8",
+   "png600": "3614x3468",
+   "pixels": "06fe9c911fbc5997"
   },
   "plans and elevations: elevations-pyramid-roof-plan": {
-   "json": "7136e1a48e020a65",
-   "svg": "747b60e42cc505d0",
-   "mm": "256.3x121",
-   "png600": "6054x2858",
-   "pixels": "fc33c9158244c63c"
+   "json": "39c3bcd4bb01178c",
+   "svg": "a83efb58e677a1a3",
+   "mm": "133x227.9",
+   "png600": "3142x5383",
+   "pixels": "7d13bf886165b0cc"
   },
   "plans and elevations: elevations-pyramid-roof-plan (worked)": {
-   "json": "478c612bbd54319b",
-   "svg": "8ade793e1f3c9e9d",
-   "mm": "256.3x121",
-   "png600": "6054x2858",
-   "pixels": "dcd9e5466806259f"
+   "json": "7b9b72e4ead0747c",
+   "svg": "3fc490d8efe0f929",
+   "mm": "133x227.9",
+   "png600": "3142x5383",
+   "pixels": "5dcd30f4a4ab01bd"
   },
   "plans and elevations: elevations-scale-2cm": {
-   "json": "c943c26b8dfb6660",
-   "svg": "fb6c0bea7fdd7ca9",
-   "mm": "261.7x89.9",
-   "png600": "6182x2124",
-   "pixels": "1fc1a8318397ef9a"
+   "json": "8111c5f8394f59eb",
+   "svg": "d9b08b6f41655f49",
+   "mm": "171.7x186.8",
+   "png600": "4056x4413",
+   "pixels": "2c75b265f2fdcd7e"
   },
   "plans and elevations: elevations-scale-2cm (worked)": {
-   "json": "452a38d6006ad791",
-   "svg": "3ffb63b0818cdecb",
-   "mm": "261.7x89.9",
-   "png600": "6182x2124",
-   "pixels": "a36669d6024c4b85"
+   "json": "260daecf68e840f1",
+   "svg": "ab8afa8bb7102d0a",
+   "mm": "171.7x186.8",
+   "png600": "4056x4413",
+   "pixels": "1394a085754892b2"
   },
   "plans and elevations: elevations-steps": {
-   "json": "01bf9290fce8bf4d",
-   "svg": "58e631b9295f3f3f",
-   "mm": "260.4x86",
-   "png600": "6151x2031",
-   "pixels": "6a20ed9045149cce"
+   "json": "96034a14a34ecf0c",
+   "svg": "7638398d3de9fcf1",
+   "mm": "150.4x152.9",
+   "png600": "3553x3612",
+   "pixels": "6532edb33c12572a"
   },
   "plans and elevations: elevations-steps (worked)": {
-   "json": "5429c1435ed3db7c",
-   "svg": "73d735dc5dc4266f",
-   "mm": "260.4x86",
-   "png600": "6151x2031",
-   "pixels": "a932cd5e3754fc5d"
+   "json": "549328b10e0f453e",
+   "svg": "84051bf71099639a",
+   "mm": "150.4x152.9",
+   "png600": "3553x3612",
+   "pixels": "c76f240693f15de2"
   },
   "plotting quadratics: quadratic-1MA1_JUN_2018_2H_Q5": {
    "json": "563a238dc445b726",
@@ -4089,6 +4089,20 @@
    "mm": "141x196",
    "png600": "3331x4630",
    "pixels": "16cfb83595180c7c"
+  },
+  "plotting quadratics: quadratic-plain-straight-line-table": {
+   "json": "ff41650724021bda",
+   "svg": "50a4b8f92186d592",
+   "mm": "141x194",
+   "png600": "3331x4583",
+   "pixels": "cbee90fb4d5f7608"
+  },
+  "plotting quadratics: quadratic-plain-straight-line-table (worked)": {
+   "json": "ff41650724021bda",
+   "svg": "50a4b8f92186d592",
+   "mm": "141x194",
+   "png600": "3331x4583",
+   "pixels": "cbee90fb4d5f7608"
   },
   "plotting quadratics: quadratic-plain-table": {
    "json": "2f0837207cb95403",

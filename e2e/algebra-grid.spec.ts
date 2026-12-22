@@ -512,7 +512,7 @@ test("edits blank/zero/hidden states, exports pupil visibility and preserves exa
     hidden: true,
   });
   await expect(resource(page).locator("svg text")).toHaveCount(5);
-  await page.getByLabel("Teacher preview: show answers").check();
+  await page.getByLabel("Teacher copy: show answers").check();
   await expect(resource(page).locator("svg text")).toHaveCount(6);
   const svg = (
     await download(page, "Download SVG", info.outputPath("hidden-pupil.svg"))
@@ -910,12 +910,12 @@ test("past-paper presets use the inspected source and actual question-bank link"
     "November 2018 2F Q26",
   );
   await source.close();
+  // Examples load at once; the notice offers Undo (USE-55).
   await chooseExample(page, "Q26(a): expand");
-  await page.getByRole("button", { name: "Apply replacement" }).click();
+  await expect.poll(async () => (await saved(page)).document.expression).toBe("(5x+2)(2x-3)");
   expect((await saved(page)).document.expression).toBe("(5x+2)(2x-3)");
   await chooseExample(page, "Q26(b): factorise");
-  await page.getByRole("button", { name: "Apply replacement" }).click();
-  expect((await saved(page)).document.expression).toBe("x^2+4x+3");
+  await expect.poll(async () => (await saved(page)).document.expression).toBe("x^2+4x+3");
 });
 test("automatic compact headings preserve product dimensions in the real SVG/PNG and editor", async ({
   page,
@@ -971,7 +971,7 @@ test("hidden/blank headings keep writing space and compact again only after an e
   await expect(resource(page).locator("svg")).toHaveAttribute("height", "45mm");
   await expect(resource(page).locator("svg")).toHaveAttribute("width", "39mm");
   await page
-    .getByLabel("Teacher preview: show answers", { exact: true })
+    .getByLabel("Teacher copy: show answers", { exact: true })
     .check();
   await expect(resource(page).locator("svg")).toHaveAttribute("height", "45mm");
   await edit(page, 2, 0, "");

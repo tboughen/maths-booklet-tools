@@ -625,7 +625,10 @@ export function decodeLinkHash(hashText: string): Envelope {
   }
 }
 
-/** The starting map: the island example's outline with two villages, ready to edit. */
+/**
+ * The starting map: the island example's outline with two villages, ready to edit. The north lines are 3 cm, the Exam
+ * level minimum for measuring a bearing (NORTH_LINE_MIN_MM), so a bearing added from either village can be measured.
+ */
 export function create(): Envelope {
   const e = blank(14, 10);
   const d = e.document;
@@ -633,7 +636,7 @@ export function create(): Envelope {
     feature("island", "island", [[1.5, 5], [3, 8.5], [6.5, 9.2], [10, 8.6], [12.4, 6.2], [12, 2.6], [8.5, 1.2], [4, 1.4]], { seed: 731 }),
   );
   d.drawing.points.push(cn.newPoint("A", 4.5, 6.5), cn.newPoint("B", 9, 3.5));
-  d.drawing.objects.push({ id: "nA", type: "north", at: "A", length: 2, role: "given" }, { id: "nB", type: "north", at: "B", length: 2, role: "given" });
+  d.drawing.objects.push({ id: "nA", type: "north", at: "A", length: 3, role: "given" }, { id: "nB", type: "north", at: "B", length: 3, role: "given" });
   d.scale = scale("1 km");
   d.crosses = "bold";
   return validate(e);

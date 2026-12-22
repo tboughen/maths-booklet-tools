@@ -27,7 +27,8 @@ describe("travel graphs", () => {
     expect(isDiagramDocument(graph)).toBe(true);
     expect(graph.grid).toBe("2mm");
     expect(graph.originLabel).toBe("O");
-    expect(graph.axes.x).toMatchObject({ negativeSquares: 0, positiveSquares: 9, unitsPerSquare: 10, title: "Time (minutes)" });
+    // The time axis ends on a numbered line one step past a journey that reaches its end (ALG-18).
+    expect(graph.axes.x).toMatchObject({ negativeSquares: 0, positiveSquares: 10, unitsPerSquare: 10, title: "Time (minutes)" });
     expect(graph.axes.y).toMatchObject({ negativeSquares: 0, positiveSquares: 6, unitsPerSquare: 2, title: "Distance from home (km)" });
   });
 
@@ -61,7 +62,7 @@ describe("travel graphs", () => {
 
   it("starts a clock axis on the half hour before the start, so numbers fall on half hours", () => {
     const graph = buildTravelGraph({ ...walk, time: "clock", startTime: 9 * 60 + 10 });
-    expect(graph.axes.x).toMatchObject({ origin: 540, unitsPerSquare: 10, positiveSquares: 10, labelEvery: 3 });
+    expect(graph.axes.x).toMatchObject({ origin: 540, unitsPerSquare: 10, positiveSquares: 12, labelEvery: 3 });
     expect(graph.objects[0]).toMatchObject({ start: { x: 550, y: 0 } });
     const late = renderDiagramSvg(buildTravelGraph({ ...walk, time: "clock", startTime: 23 * 60, stages: [{ duration: 55, value: 3 }] }), "pupil");
     expect(late).not.toContain(`>${formatTime(0)}<`);
@@ -84,7 +85,7 @@ describe("travel graphs", () => {
       ],
     });
     expect(graph.axes.y.title).toBe("Velocity (m/s)");
-    expect(graph.axes.x).toMatchObject({ unitsPerSquare: 5, positiveSquares: 9, title: "Time (seconds)" });
+    expect(graph.axes.x).toMatchObject({ unitsPerSquare: 5, positiveSquares: 10, title: "Time (seconds)" });
     const [first, second] = graph.objects;
     expect(first).toMatchObject({ kind: "polygon", shaded: true, vertices: [{ x: 0, y: 0 }, { x: 10, y: 20 }, { x: 10, y: 0 }] });
     expect(second).toMatchObject({ kind: "polygon", vertices: [{ x: 10, y: 0 }, { x: 10, y: 20 }, { x: 40, y: 20 }, { x: 40, y: 0 }] });

@@ -43,3 +43,15 @@ export const historyActionText = (action: "Undo" | "Redo", label?: string) => (l
  * `pushHistory(..., { reset: true | false })`. Recovery from damaged saved data ("start afresh") is not a Reset.
  */
 export const isResetStep = (label?: string) => !!label && /^(reset|start a new)\b/.test(label);
+
+/** The step name for loading an example: one verb everywhere, "Use this example" (Tim, 14 Nov 2026). */
+export const EXAMPLE_STEP_PREFIX = "use example ";
+export const exampleStep = (title: string) => `${EXAMPLE_STEP_PREFIX}${title.replace(/^open\s+/i, "").replace(/[?.!]+$/, "").trim()}`;
+/** The example's name in an example step, or undefined for any other step. */
+export const exampleOfStep = (label?: string) => (label?.startsWith(EXAMPLE_STEP_PREFIX) ? label.slice(EXAMPLE_STEP_PREFIX.length) : undefined);
+
+/**
+ * Steps that load a whole new resource without asking first: Start again and an example. Undo replaces "Are you
+ * sure?" for them (diagram usability campaign, USE-55), so the toolbar shows a notice with Undo straight after.
+ */
+export const isNoticeStep = (label?: string) => isResetStep(label) || exampleOfStep(label) !== undefined;

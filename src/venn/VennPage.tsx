@@ -21,9 +21,8 @@ import { diagramFileMenu } from "../site/fileMenu";
 import { ResourceSize } from "../site/ResourceSize";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  create,
   validate,
   canonical,
   parseFile,
@@ -43,12 +42,14 @@ import {
   layout,
   membership,
   renderSvg,
+  textWidth,
+  definitionLine,
   kinds,
   type Envelope,
   type Region,
 } from "../../packages/venn-core/src";
 import { EditorToolbar } from "../site/EditorToolbar";
-import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, isNoticeStep } from "../editor-kit";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
@@ -57,23 +58,36 @@ import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, MIN_TEXT_PT, type LineWeight } from ".
 import { printPng, downloadImage, copyWord, downloadEditable, downloadBoth } from "./export";
 import { VennFloatingEditor } from "./VennFloatingEditor";
 import { VennPictures } from "./VennPictures";
-import { LiveText } from "../site/LiveText";
 import { OptionsBox } from "../site/OptionsBox";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
-import { PupilSpaceHint } from "../site/LabelTargets";
-import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
+import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
+import { useQuickTip, useTargetReach } from "../site/labelTargetHooks";
+import { STARTER_STATEMENT, drawStatement, sortIntoRegions, starterVenn } from "../../packages/venn-core/src/typeTheMaths";
+import { StartFrom, UndoNote } from "../charts/QuickStart";
+import { answersCopyNote } from "../site/pupilSpaces";
+import { useLiveTyping, useUndoNote } from "../charts/quickStartHooks";
+import { LiveField } from "../charts/LiveField";
+import { VennTypeCard } from "./VennTypeCard";
+import { plainShapes } from "../../packages/venn-core/src/examples";
+import "../probability-tree/probability-tree.css";
+import { commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { Eye, Paintbrush, Ruler, Shapes, Type, Wrench } from "lucide-react";
 import "./venn.css";
+import "./venn-quick.css";
 import "../site/settings-kit.css";
 import { downloadName } from "../export/filenames";
 
 
-/** A new Venn diagram at the teacher's house style text size (U111); its own setting overrides it. */
+/**
+ * A new Venn diagram opens on a finished exam-style example (STA-02): ξ = {1, ..., 12}, A = multiples of 3,
+ * B = even numbers, the numbers placed and the intersection a pupil space; at the teacher's house style text size
+ * (U111). "Start from" offers the plain shapes.
+ */
 function freshVenn() {
-  const e = create();
+  const e = starterVenn();
   houseStyled(e.document, { max: 14 });
   return e;
 }
@@ -169,6 +183,13 @@ export default function VennPage({ active = true }: { active?: boolean }) {
       explanation: string;
     } | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const typing = useLiveTyping(documentHistory),
+    undoNote = useUndoNote(documentHistory.history),
+    quick = useQuickTip(),
+    tip = quick.tip;
+  // The Type the maths text is the editor's, not the file's: a new diagram shows the statement it was drawn from.
+  const [statement, setStatement] = useState(() => (canonical(startup.e) === canonical(freshVenn()) ? STARTER_STATEMENT : ""));
+  const [startId, setStartId] = useState<string | null>(() => (canonical(startup.e) === canonical(freshVenn()) ? "starter" : null));
   const e = history.present,
     d = e.document,
     displayed = forView(e, view),
@@ -176,13 +197,59 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     answerSvg = renderSvg(forView(e, "answer")),
     g = layout(displayed),
     blocked = busy || recovery !== null || draft !== null || pending !== null;
+  // The Start from strip marks a start only while the diagram is still that start (an edit or Undo moves the mark).
+  const startedAs = useRef<string | null>(null);
+  if (startId && startedAs.current === null) startedAs.current = canonical(e);
+  const startNow = startId && startedAs.current === canonical(e) ? startId : null;
   const fitted = useResourceFit(
     (g.width * 96) / 25.4,
     (g.height * 96) / 25.4,
     zoom,
   );
+  // The click targets on the drawing (STA-04): every region and label, in mm. A region's target sits on its anchor;
+  // a pupil-space region shows there as the shared pink ghost box, in the editor only.
+  const unit = d.widthCm / 12,
+    regionTargets = activeMasks(e).map((mask) => {
+      const a = g.anchors[mask],
+        w = 18 * unit,
+        h = 9 * unit;
+      return { key: `region-${mask}`, mask, x: a.x - w / 2, y: a.y - h / 2, width: w, height: h };
+    }),
+    labelTargets = g.labelPoints.map((p, i) => {
+      const f = g.font * 1.1,
+        w = Math.max(7, textWidth(d.labels[i].text, f) + 2);
+      return { key: `label-${i}`, index: i, x: p.x - w / 2, y: p.y - f * 0.7, width: w, height: f * 1.3 };
+    }),
+    reach = useTargetReach([...regionTargets, ...labelTargets], (96 / 25.4) * fitted.scale, coarse),
+    pct = (mm: number, of: number) => `${(mm / of) * 100}%`;
+  // The shared targets carry no id of their own: each is named here so the options box can find its anchor.
+  const resourceRef = useRef<HTMLDivElement>(null);
+  const targetKeys = [...regionTargets, ...labelTargets].map((t) => t.key).join(" ");
+  useLayoutEffect(() => {
+    const keys = targetKeys.split(" ");
+    resourceRef.current?.querySelectorAll<HTMLElement>(".vn-target").forEach((el, i) => {
+      if (keys[i]) el.dataset.vnAnchor = keys[i];
+      if (keys[i]?.startsWith("region-")) el.dataset.regionHit = keys[i].slice(7);
+      else delete el.dataset.regionHit;
+    });
+  });
   const issue = [...g.issues, workedIssue(answerSvg, e)].filter(Boolean).join(" "),
     note = warnings(e);
+  // Change 2: a diagram that does not fit keeps its message, and Copy and Download use the last diagram that did.
+  // Each copy keeps its own last good diagram: a label that only overflows in the answers copy never stops the pupil copy.
+  const other = view === "answer" ? "pupil" : "answer",
+    otherIssue = [...layout(forView(e, other)).issues, workedIssue(answerSvg, e)].filter(Boolean).join(" ");
+  const lastGood = useRef<{ pupil: Envelope | null; answer: Envelope | null; both: Envelope | null }>({ pupil: null, answer: null, both: null });
+  if (!issue) lastGood.current[view] = e;
+  if (!otherIssue) lastGood.current[other] = e;
+  if (!issue && !otherIssue) lastGood.current.both = e;
+  const out = lastGood.current[view],
+    bothOut = lastGood.current.both,
+    outShown = out ? forView(out, view) : displayed,
+    exportOff = blocked || !out,
+    // Each copy from its own last good diagram (change 2), for the Download menu's Pupil and Answers copies.
+    pupilOut = lastGood.current.pupil ? forView(lastGood.current.pupil, "pupil") : null,
+    answerOut = lastGood.current.answer ? forView(lastGood.current.answer, "answer") : null;
   const nested = d.sets === 2 && arrangement(e).includes("inside");
   function labelName(index: number) {
     if (index === 0) return "universe";
@@ -203,11 +270,47 @@ export default function VennPage({ active = true }: { active?: boolean }) {
       activeMasks(e).filter((m) => pupilSees(d.regions[m].visibility) === "hidden").length +
       d.labels.slice(0, d.sets + 1).filter((l) => pupilSees(l.visibility) === "hidden").length,
     seenSummary = spaceCount === 0 ? "No pupil spaces" : `${spaceCount} pupil ${spaceCount === 1 ? "space" : "spaces"}`;
+  // Pupil spaces with a saved answer (text kept under a hidden region or label), for the answers copy's note.
+  const tally = {
+    spaces: spaceCount,
+    answered:
+      activeMasks(e).filter((m) => pupilSees(d.regions[m].visibility) === "hidden" && d.regions[m].text.trim() !== "").length +
+      d.labels.slice(0, d.sets + 1).filter((l) => pupilSees(l.visibility) === "hidden" && l.text.trim() !== "").length,
+  };
   function commit(next: Envelope, label?: string) {
     if (recovery !== null) return;
     const valid = validate(next);
+    typing.end();
     documentHistory.commit(valid, label);
     setMessage("");
+  }
+  /** A change typed in a field: the field's whole typing is one undo step. Returns an error in teacher words, or null. */
+  function liveEdit(key: string, update: (n: Envelope["document"]) => void, label: string): string | null {
+    if (blocked) return "Finish the open step first.";
+    try {
+      const n = structuredClone(e);
+      update(n.document);
+      typing.live(key, validate(n), label);
+      setMessage("");
+      refused.current = false;
+      return null;
+    } catch (err) {
+      // A refused value keeps its options box open until it is fixed or Escape puts the saved text back.
+      if (box) refused.current = true;
+      return err instanceof Error ? err.message : String(err);
+    }
+  }
+  /** An undoable step that used to ask "Are you sure?": it happens at once, with Undo beside it (change 1). */
+  function applyNow(next: Envelope, label: string, said: string) {
+    if (blocked) return;
+    closeBox();
+    // A different diagram never borrows the last one's good copy.
+    lastGood.current = { pupil: null, answer: null, both: null };
+    commit(next, label);
+    setSelected(null);
+    setView("pupil");
+    // An example or Start again gets the toolbar's own notice with Undo (one notice, not two).
+    if (!isNoticeStep(label)) undoNote.say(said);
   }
   function patch(update: (n: Envelope["document"]) => void, label?: string) {
     if (blocked) return;
@@ -225,6 +328,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     documentHistory.redo();
     setSelected(null);
   }
+  /** A file or link from outside still shows its preview first: it is not the teacher's own step. */
   function replacement(
     next: Envelope,
     title: string,
@@ -238,23 +342,9 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     if (blocked || sets === d.sets) return;
     const n = changeSets(e, sets);
     if ((sets === 1 || d.sets === 1) && (d.regions.some(hasRegionData) || lostPictures(e, n) > 0))
-      replacement(
-        n,
-        "Start a blank layout?",
-        "Changing to or from one set changes the meaning of the regions. This clears all region contents, hidden answers, answer lines, shading and sorting pictures; labels, definitions and print settings are retained. No values are combined. You can undo it.",
-      );
-    else if (lostPictures(e, n) > 0)
-      replacement(
-        n,
-        "Remove the pictures in the third set?",
-        "This removes the third set's regions and the sorting pictures that belong in them. Other pictures are retained. You can undo it.",
-      );
-    else if (d.sets === 3 && sets === 2 && hasThirdData(e))
-      replacement(
-        n,
-        "Remove the third set?",
-        "This removes all four regions inside the third set, including hidden answers and shading. Values outside the third set are retained. You can undo it.",
-      );
+      applyNow(n, `${sets} ${sets === 1 ? "set" : "sets"}`, `${sets} ${sets === 1 ? "set" : "sets"} · region contents cleared (one set and two sets number regions differently)`);
+    else if (lostPictures(e, n) > 0) applyNow(n, "2 sets", "2 sets · the third set's regions and pictures removed");
+    else if (d.sets === 3 && sets === 2 && hasThirdData(e)) applyNow(n, "2 sets", "2 sets · the regions inside C removed");
     else {
       commit(n);
       setSelected(null);
@@ -267,10 +357,10 @@ export default function VennPage({ active = true }: { active?: boolean }) {
       (i) => !activeMasks(n).includes(i) && hasRegionData(d.regions[i]),
     );
     if (removed.length || lostPictures(e, n) > 0)
-      replacement(
+      applyNow(
         n,
-        "Discard incompatible regions?",
-        `The ${arrangementNames[value]} layout removes: ${[...new Set([...removed, ...(d.pictures ?? []).filter((p) => !activeMasks(n).includes(p.mask)).map((p) => p.mask)])].map((i) => regionName(i, e)).join("; ")}. Their contents, hidden answers, answer lines, shading and sorting pictures will be cleared. Other regions are retained. No values are moved or combined. You can undo it.`,
+        `${arrangementNames[value].toLowerCase()} layout`,
+        `${arrangementNames[value]} · cleared ${[...new Set([...removed, ...(d.pictures ?? []).filter((p) => !activeMasks(n).includes(p.mask)).map((p) => p.mask)])].map((i) => regionName(i, e)).join("; ")}${removed.some((i) => d.regions[i].visibility === "hidden") ? " (including hidden answers)" : ""}`,
       );
     else {
       commit(n);
@@ -338,16 +428,6 @@ export default function VennPage({ active = true }: { active?: boolean }) {
       return false;
     }
   }
-  /** A typed value from the box: refused, it keeps the box open (see `refused`). */
-  function typed(commitIt: () => boolean) {
-    const ok = commitIt();
-    refused.current = !ok;
-    return ok;
-  }
-  function reverted() {
-    refused.current = false;
-    setBoxError("");
-  }
   const regionWords = (mask: number) => regionName(mask, e);
   function setRegionVisibility(mask: number, v: Visibility) {
     boxEdit((n) => {
@@ -363,10 +443,6 @@ export default function VennPage({ active = true }: { active?: boolean }) {
   function toggleRegion(mask: number) {
     if (blocked || mode === "shade") return;
     setRegionVisibility(mask, togglePupilSpace(pupilSees(d.regions[mask].visibility)));
-  }
-  function toggleLabel(index: number) {
-    if (blocked) return;
-    setLabelVisibility(index, togglePupilSpace(pupilSees(d.labels[index].visibility)));
   }
   function chooseRegion(mask: number, anchor: string) {
     if (blocked) return;
@@ -434,7 +510,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     allowOverflow = false,
     success = "Image copied. Paste with Ctrl+V.",
   ) {
-    if (blocked || (!allowOverflow && issue)) return;
+    if (blocked || (!allowOverflow && !out)) return;
     setBusy(true);
     setMessage("");
     try {
@@ -528,14 +604,19 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   examples={vennGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) =>
-                    replacement(resource, `Open ${title}?`)
-                  }
+                  onUse={(resource, title) => {
+                    applyNow(resource, exampleStep(title), `${title} loaded`);
+                    setStatement("");
+                    setStartId(null);
+                    startedAs.current = null;
+                  }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
               answers={
                 <AnswerCopyToggle
+                  // Download offers the Pupil and Answers copies whatever the screen shows; Copy copies the screen.
+                  note="Copy shows the answers too. Download offers either copy."
                   checked={view === "answer"}
                   disabled={blocked}
                   onChange={(checked) => setView(checked ? "answer" : "pupil")}
@@ -549,14 +630,19 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replacement(freshVenn(), "Reset the Venn diagram?")}
+              onReset={() => {
+                applyNow(freshVenn(), "reset diagram", "Started again from the example");
+                setStatement(STARTER_STATEMENT);
+                setStartId("starter");
+                startedAs.current = null;
+              }}
               resetDisabled={blocked}
-              exportDisabled={blocked || !!issue}
+              exportDisabled={exportOff}
               menuDisabled={blocked}
               busy={busy}
               onCopy={() =>
                 void run(
-                  () => copyWord(displayed, answers),
+                  () => copyWord(outShown, answers),
                   false,
                   "Copied for Word at " +
                     formatResourceSize(g.width / 10, g.height / 10) +
@@ -564,7 +650,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 )
               }
               onCopyClipboard={() =>
-                void run(() => copyPngToClipboard(() => printPng(displayed, answers)))
+                void run(() => copyPngToClipboard(() => printPng(outShown, answers)))
               }
               menuId="venn-downloads"
               menuOpen={menu}
@@ -581,21 +667,16 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               actions={diagramFileMenu({
                 about: titleNote.item,
                 worked: worked.item,
-                both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                svg: {
-                  action: () => downloadImage(displayed, "svg", answers),
-                  disabled: blocked || !!issue,
-                  success: "SVG download started.",
-                },
-                png: {
-                  action: () => downloadImage(displayed, "png", answers),
-                  disabled: blocked || !!issue,
-                  success: "PNG download started.",
-                },
-                pdf: {
-                  action: () => downloadImage(displayed, "pdf", answers),
-                  disabled: blocked || !!issue,
-                  success: "PDF download started.",
+                both: { action: () => downloadBoth(bothOut ?? e), disabled: blocked || !bothOut, success: "Pupil and answers ZIP download started." },
+                // The plain items are the pupil copy and the answers group the answers copy, whatever the screen shows.
+                svg: { action: () => downloadImage(pupilOut!, "svg"), disabled: blocked || !pupilOut, success: "SVG download started." },
+                png: { action: () => downloadImage(pupilOut!, "png"), disabled: blocked || !pupilOut, success: "PNG download started." },
+                pdf: { action: () => downloadImage(pupilOut!, "pdf"), disabled: blocked || !pupilOut, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(answerOut!, "svg", true), disabled: blocked || !answerOut, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(answerOut!, "png", true), disabled: blocked || !answerOut, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(answerOut!, "pdf", true), disabled: blocked || !answerOut, success: "Answers PDF download started." },
                 },
                 save: {
                   action: () => downloadEditable(e),
@@ -630,6 +711,25 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFrom
+              current={startNow}
+              disabled={blocked}
+              items={[
+                { id: "starter", title: "Numbers sorted", make: freshVenn, statement: STARTER_STATEMENT },
+                ...plainShapes.map((x) => ({ id: x.id, title: x.title, make: x.make, statement: "" })),
+              ].map((x) => ({
+                id: x.id,
+                title: x.title,
+                svg: () => renderSvg(x.make()),
+                use: () => {
+                  applyNow(x.make(), exampleStep(x.title), `${x.title} loaded`);
+                  setStatement(x.statement);
+                  setStartId(x.id);
+                  startedAs.current = null;
+                },
+              }))}
+            />
+            {undoNote.note && <UndoNote text={undoNote.note} onUndo={undo} onClose={undoNote.close} />}
             <div
               className="vn-scroll editor-stage"
               ref={fitted.ref}
@@ -641,6 +741,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               }}
             >
               <div
+                ref={resourceRef}
                 className="vn-resource"
                 data-testid="venn-resource"
                 style={{
@@ -678,56 +779,67 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   className="vn-art"
                   dangerouslySetInnerHTML={{ __html: previewArt(renderSvg(displayed), e, answers) }}
                 />
-                {activeMasks(e).map((mask) => {
-                  const p = g.anchors[mask];
+                {regionTargets.map((t, i) => {
+                  const r = d.regions[t.mask],
+                    state = pupilSees(r.visibility);
                   return (
-                    <button
-                      key={`r${mask}`}
-                      className={`vn-hit ${selected === mask ? "vn-selected" : ""}`}
-                      data-vn-anchor={`region-${mask}`}
-                      data-options-anchor=""
-                      data-region-hit={mask}
-                      aria-label={`${mode === "shade" ? "Shade" : "Edit"} region: ${regionName(mask, e)}`}
-                      title={mode === "shade" ? regionName(mask, e) : `${regionName(mask, e)} · ${pupilSees(d.regions[mask].visibility) === "hidden" ? TARGET_TIP_SPACE : TARGET_TIP}`}
+                    <LabelHit
+                      key={t.key}
+                      what={`region: ${regionName(t.mask, e)}`}
+                      state={state}
+                      text={r.text}
+                      selected={selected === t.mask || box?.anchor === t.key}
+                      boxOpen={box !== null}
+                      pupilView={view === "pupil"}
+                      tipId="vn-quick-tip"
+                      tipShown={tip?.key === t.key}
+                      tipHandlers={quick.bind(t.key, state)}
                       disabled={busy || recovery !== null}
-                      style={{
-                        left: `${(p.x / g.width) * 100}%`,
-                        top: `${(p.y / g.height) * 100}%`,
-                      }}
-                      onClick={(ev) => {
-                        ev.stopPropagation();
-                        chooseRegion(mask, `region-${mask}`);
-                      }}
-                      onDoubleClick={(ev) => {
-                        ev.stopPropagation();
-                        toggleRegion(mask);
+                      coarse={coarse}
+                      reach={reach[i]}
+                      ghostFontPx={((g.font * 96) / 25.4) * fitted.scale}
+                      className="vn-target"
+                      style={{ left: pct(t.x, g.width), top: pct(t.y, g.height), width: pct(t.width, g.width), height: pct(t.height, g.height) }}
+                      onOpen={() => chooseRegion(t.mask, t.key)}
+                      onVisibility={(v) => {
+                        if (mode === "shade") return;
+                        setRegionVisibility(t.mask, v);
+                        // STA-19: a double-click closes the box, so the next region can be double-clicked at once.
+                        if (!refused.current) closeBox();
                       }}
                     />
                   );
                 })}
-                {g.labelPoints.map((p, i) => (
-                  <button
-                    key={`l${i}`}
-                    className="vn-hit vn-label-hit"
-                    data-vn-anchor={`label-${i}`}
-                    data-options-anchor=""
-                    aria-label={`Edit ${labelName(i)} label`}
-                    title={pupilSees(d.labels[i].visibility) === "hidden" ? TARGET_TIP_SPACE : TARGET_TIP}
-                    disabled={busy || recovery !== null}
-                    style={{
-                      left: `${(p.x / g.width) * 100}%`,
-                      top: `${(p.y / g.height) * 100}%`,
-                    }}
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      openBox("label", i, `label-${i}`);
-                    }}
-                    onDoubleClick={(ev) => {
-                      ev.stopPropagation();
-                      toggleLabel(i);
-                    }}
-                  />
-                ))}
+                {labelTargets.map((t, i) => {
+                  const l = d.labels[t.index],
+                    state = pupilSees(l.visibility);
+                  return (
+                    <LabelHit
+                      key={t.key}
+                      what={`${labelName(t.index)} label`}
+                      state={state}
+                      text={l.text}
+                      selected={box?.anchor === t.key}
+                      boxOpen={box !== null}
+                      pupilView={view === "pupil"}
+                      tipId="vn-quick-tip"
+                      tipShown={tip?.key === t.key}
+                      tipHandlers={quick.bind(t.key, state)}
+                      disabled={busy || recovery !== null}
+                      coarse={coarse}
+                      reach={reach[regionTargets.length + i]}
+                      ghostFontPx={((g.font * 1.1 * 96) / 25.4) * fitted.scale}
+                      className="vn-target"
+                      style={{ left: pct(t.x, g.width), top: pct(t.y, g.height), width: pct(t.width, g.width), height: pct(t.height, g.height) }}
+                      onOpen={() => openBox("label", t.index, t.key)}
+                      onVisibility={(v) => {
+                        setLabelVisibility(t.index, v);
+                        if (!refused.current) closeBox();
+                      }}
+                    />
+                  );
+                })}
+                <QuickTip id="vn-quick-tip" tip={tip && !(box && box.anchor === tip.key) ? tip : null} />
                 {d.showDefinitions &&
                   d.definitions
                     .slice(0, d.sets + 1)
@@ -779,6 +891,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 {issue && (
                   <p className="vn-error" role="alert">
                     {issue}
+                    {out && " Copy and Download use the last diagram that fitted until this is fixed."}
                   </p>
                 )}
                 {note.map((w) => (
@@ -789,7 +902,43 @@ export default function VennPage({ active = true }: { active?: boolean }) {
           </Panel>
           <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Venn diagram settings">
             <ReturnToDiagram />
-            {/* One folding column: What pupils see, the tools, then the settings. Shade mode swaps the contents for the shading. */}
+            {/* One folding column: Type the maths, What pupils see, the tools, then the settings. Shade mode swaps the contents for the shading. */}
+            {mode === "edit" && (
+              <VennTypeCard
+                e={e}
+                text={statement}
+                disabled={blocked}
+                onText={(text, reading) => {
+                  setStatement(text);
+                  setStartId(null);
+                  startedAs.current = null;
+                  if (!reading.universe && !reading.sets.length) return null;
+                  try {
+                    typing.live("type-the-maths", drawStatement(e, reading), "type the maths");
+                    return null;
+                  } catch (err) {
+                    return err instanceof Error ? err.message : String(err);
+                  }
+                }}
+                onDone={typing.end}
+                onSort={(reading) => {
+                  try {
+                    const n = sortIntoRegions(e, reading);
+                    const placed = activeMasks(n).filter((m) => n.document.regions[m].text.trim()).length;
+                    commit(n, "sort the numbers into regions");
+                    undoNote.say(`${reading.universe?.numbers?.length ?? 0} numbers sorted into ${placed} regions`);
+                  } catch (err) {
+                    setMessage(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+                onAllSpaces={() => {
+                  boxEdit((n) => {
+                    for (const m of activeMasks(e)) if (n.regions[m].text.trim() && n.regions[m].visibility === "show") n.regions[m].visibility = "hidden";
+                  }, "make every region a pupil space");
+                  undoNote.say("Every region is a pupil space · the numbers are kept as hidden answers");
+                }}
+              />
+            )}
             <FoldCard tool="venn" title="What pupils see" icon={Eye} defaultOpen summary={seenSummary} help="Each region and label prints its content, a pupil space or nothing. Click one on the diagram for its own choice.">
               {shownRegions.length > 0 && (
                 <VisibilitySwitch
@@ -1260,6 +1409,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
             onConfirm={() => {
               if (busy || recovery !== null || draft !== null) return;
               consumeVennLink();
+              lastGood.current = { pupil: null, answer: null, both: null };
               commit(pending.e, stepName(pending.title));
               setPending(null);
               setSelected(null);
@@ -1301,19 +1451,21 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   <>
                     <label>
                       Region content
-                      <LiveText
+                      {/* Live as typed (STA-01): the first character makes an empty region a member list. */}
+                      <LiveField
                         key={box.anchor}
                         label="Region content"
                         value={r.text}
                         multiline={r.kind === "members" || r.kind === "empty"}
-                        invalid={!!boxError}
-                        onRevert={reverted}
-                        onCommit={(text) =>
-                          typed(() => boxEdit((n) => {
+                        maxLength={660}
+                        placeholder="6, 12, 18"
+                        onType={(text) =>
+                          liveEdit(box.anchor, (n) => {
                             n.regions[box.index].text = text;
                             if (n.regions[box.index].kind === "empty" && text.trim()) n.regions[box.index].kind = "members";
-                          }, `edit ${regionWords(box.index)}`))
+                          }, `edit ${regionWords(box.index)}`)
                         }
+                        onDone={typing.end}
                       />
                     </label>
                     <label>
@@ -1322,17 +1474,24 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                         aria-label="Content type"
                         value={r.kind}
                         disabled={blocked}
-                        onChange={(ev) =>
-                          boxEdit((n) => {
-                            n.regions[box.index].kind = ev.target.value as Region["kind"];
-                          }, "content type")
-                        }
+                        onChange={(ev) => {
+                          const kind = ev.target.value as Region["kind"];
+                          if (boxEdit((n) => {
+                            n.regions[box.index].kind = kind;
+                          }, "content type")) return;
+                          // The old text does not suit the new type: the type still changes, the text starts blank, and Undo brings it back.
+                          if (boxEdit((n) => {
+                            n.regions[box.index].kind = kind;
+                            n.regions[box.index].text = "";
+                          }, "content type"))
+                            undoNote.say("Content type changed · the old text did not fit, so the region starts blank");
+                        }}
                       >
                         {kinds.map((k) => (
                           <option key={k} value={k}>
                             {
                               {
-                                empty: "Empty space",
+                                empty: "Nothing written",
                                 members: "Member list",
                                 frequency: "Frequency",
                                 number: "Number or fraction",
@@ -1361,7 +1520,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                       </label>
                     )}
                     <p className="vn-note">
-                      For members, use commas or new lines (Shift+Enter). An empty member list prints no zero. Empty space keeps any text for later.
+                      Separate members with commas. Each change shows as you type and is one undo step. An empty region prints nothing (not 0).
                     </p>
                   </>
                 );
@@ -1372,18 +1531,37 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   <>
                     <label>
                       Label text
-                      <LiveText
+                      <LiveField
                         key={box.anchor}
                         label="Label text"
                         value={l.text}
-                        invalid={!!boxError}
-                        onRevert={reverted}
-                        onCommit={(text) =>
-                          typed(() => boxEdit((n) => {
+                        maxLength={24}
+                        onType={(text) =>
+                          liveEdit(box.anchor, (n) => {
                             n.labels[box.index].text = text;
-                          }, `edit ${labelName(box.index)} label`))
+                          }, `edit ${labelName(box.index)} label`)
                         }
+                        onDone={typing.end}
                       />
+                    </label>
+                    {/* STA-05: the definition belongs to the set, so it is here too. */}
+                    <label>
+                      Definition (printed above)
+                      <LiveField
+                        key={`${box.anchor}-definition`}
+                        label="Definition"
+                        value={d.definitions[box.index]}
+                        maxLength={120}
+                        placeholder={box.index === 0 ? "1, 2, 3, ..., 20" : "multiples of 3"}
+                        onType={(text) =>
+                          liveEdit(`${box.anchor}-definition`, (n) => {
+                            n.definitions[box.index] = text;
+                            if (text.trim()) n.showDefinitions = true;
+                          }, `edit ${labelName(box.index)} definition`)
+                        }
+                        onDone={typing.end}
+                      />
+                      <span className="qs-field-note">Prints as {definitionLine(e, box.index) || `${box.index === 0 ? "ξ" : "ABC"[box.index - 1]} = {…}`}</span>
                     </label>
                     <VisibilitySwitch name="What pupils see" caption="What pupils see" value={seen} disabled={blocked} onChange={(v) => setLabelVisibility(box.index, v)} />
                     {seen === "hidden" && (
@@ -1407,18 +1585,20 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               {box.type === "definition" && (
                 <label>
                   Definition text
-                  <LiveText
-                        key={box.anchor}
+                  <LiveField
+                    key={box.anchor}
                     label="Definition text"
                     value={d.definitions[box.index]}
-                    invalid={!!boxError}
-                        onRevert={reverted}
-                    onCommit={(text) =>
-                      typed(() => boxEdit((n) => {
+                    maxLength={120}
+                    onType={(text) =>
+                      liveEdit(box.anchor, (n) => {
                         n.definitions[box.index] = text;
-                      }, `edit ${labelName(box.index)} definition`))
+                        if (text.trim()) n.showDefinitions = true;
+                      }, `edit ${labelName(box.index)} definition`)
                     }
+                    onDone={typing.end}
                   />
+                  <span className="qs-field-note">Prints as {definitionLine(e, box.index) || "nothing yet"}. Braces and the set name are added for you.</span>
                 </label>
               )}
               {boxError && (

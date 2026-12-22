@@ -438,6 +438,19 @@ export function expressionMasks(
     predicate,
   );
 }
+/**
+ * A printed definition line as on an exam paper: "ξ = {1, 2, 3, ..., 20}", "A = {multiples of 3}" (STA-03, 22 Dec 2026).
+ * The set's name is its printed label (its letter when the label is blank, a pupil space or left out). A definition
+ * that already has its own "=" (such as "A = {2, 4}" or "n(ξ) = 50") prints as typed, so nothing is doubled; braces
+ * are added unless the teacher typed them.
+ */
+export function definitionLine(e: Envelope, index: number): string {
+  const text = e.document.definitions[index]?.trim() ?? "";
+  if (!text || text.includes("=")) return text;
+  const label = e.document.labels[index];
+  const name = label?.visibility === "show" && label.text.trim() ? label.text.trim() : ["ξ", "A", "B", "C"][index];
+  return `${name} = ${text.startsWith("{") ? text : `{${text}}`}`;
+}
 export function warnings(e: Envelope) {
   const result: string[] = [],
     seen = new Set<string>();
@@ -467,7 +480,7 @@ export function geometry(e: Envelope) {
   const d = e.document,
     scale = d.widthCm / 12;
   const definitions = d.showDefinitions
-    ? d.definitions.slice(0, d.sets + 1).filter(Boolean)
+    ? d.definitions.slice(0, d.sets + 1).flatMap((text, i) => (text.trim() ? [definitionLine(e, i)] : []))
     : [];
   const font = (d.fontPt * 25.4) / 72;
   const head = definitions.length ? definitions.length * (font + 2) + 4 : 0;

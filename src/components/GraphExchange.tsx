@@ -33,7 +33,12 @@ export function GraphExchange({
   onBusyChange,
   about,
   worked,
+  answers,
+  both,
 }: {
+  /** The answers copy (lines and points pupils draw, in red) and the ZIP of both copies. */
+  answers?: { svg: FileMenuItem; png: FileMenuItem; pdf?: FileMenuItem; note?: string };
+  both?: FileMenuItem;
   document: GraphDocument;
   onImport: (d: GraphDocument) => void;
   /** "Title and note…" (U34), from `useTitleNote`. */
@@ -134,7 +139,7 @@ export function GraphExchange({
       const incoming = parseGraphFile(await selected.text());
       if (!available.current)
         throw Error(
-          "Apply or cancel unfinished input before opening another graph.",
+          "Wait for the copy to finish, or deal with the protected data, before opening another graph.",
         );
       onClose();
       setPending(incoming);
@@ -182,11 +187,13 @@ export function GraphExchange({
           svg: imageAction("Download SVG"),
           png: imageAction("Download PNG (600 ppi)"),
           pdf: imageAction("Download PDF (actual size)"),
+          answers,
+          both,
           save: {
             disabled: !enabled,
             action: () => {
               if (!available.current)
-                throw Error("Apply or cancel unfinished input first.");
+                throw Error("Wait for the copy to finish, or deal with the protected data, first.");
               const envelope = graphEnvelope(document);
               downloadBlob(
                 new Blob([JSON.stringify(envelope, null, 2)], {
@@ -207,7 +214,7 @@ export function GraphExchange({
             disabled: !enabled,
             action: () => {
               if (!available.current)
-                throw Error("Apply or cancel unfinished input first.");
+                throw Error("Wait for the copy to finish, or deal with the protected data, first.");
               return navigator.clipboard.writeText(
                 pathLink(editorLink(graphEnvelope(document), location.href)),
               );

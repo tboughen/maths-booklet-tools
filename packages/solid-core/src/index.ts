@@ -1794,12 +1794,14 @@ export function pointList(d: SolidsDocument): { id: string; name: string }[] {
 export function hitAnchors(
   e: Envelope,
   g: Layout = layout(e),
-): { id: string; kind: "dim" | "angle" | "point"; name: string; at: P }[] {
+): { id: string; kind: "dim" | "angle" | "point"; name: string; at: P; size?: { w: number; h: number } }[] {
   const out: {
     id: string;
     kind: "dim" | "angle" | "point";
     name: string;
     at: P;
+    /** The printed label's box (mm), so the editor's target covers the whole label (audit GEO-13). */
+    size?: { w: number; h: number };
   }[] = [];
   const named = new Map(e.document.names.map((x) => [x.id, x.text]));
   const nm = (pid: string) => named.get(pid) ?? pid;
@@ -1814,6 +1816,7 @@ export function hitAnchors(
           ? l.centre
           : add(l.vertex, mul(dir(l.start + l.sweep / 2), l.radius + 2)),
       ),
+      size: l.box.w ? { w: l.box.w, h: l.box.h } : undefined,
     });
   }
   for (const l of g.dims) {
@@ -1823,6 +1826,7 @@ export function hitAnchors(
       kind: "dim",
       name: `length ${nm(m.a)}${nm(m.b)}`,
       at: g.map(l.centre),
+      size: l.box.w ? { w: l.box.w, h: l.box.h } : undefined,
     });
   }
   for (const [pid, p] of g.geometry.screen)

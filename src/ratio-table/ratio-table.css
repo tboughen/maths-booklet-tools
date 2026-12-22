@@ -199,6 +199,22 @@ div.ratio-label {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
+.ratio-heading-more {
+  display: grid;
+  gap: 8px;
+}
+.ratio-heading-more:not([open]) > summary {
+  margin: 0;
+}
+.ratio-heading-more > summary {
+  cursor: pointer;
+  min-height: 32px;
+  line-height: 32px;
+  color: var(--md-ink-2);
+  font-size: var(--md-text-xs);
+  font-weight: 500;
+}
+
 .ratio-message,
 .ratio-recovery {
   border: 1px solid #cbd7e5;
@@ -405,6 +421,13 @@ div.ratio-label {
 }
 .ratio-arrow-target:hover {
   background: #0f62fe12;
+}
+/* A curved arrow reached with Tab shows where focus is (the ratio table now opens on an example with arrows). */
+.ratio-arrow-target:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  /* A soft halo as well, so focus still shows on an arrow that is already selected (its arrow and label share it). */
+  box-shadow: 0 0 0 6px #0f62fe33;
 }
 .ratio-row-target {
   border: 1px dashed var(--blue);

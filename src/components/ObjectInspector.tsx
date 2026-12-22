@@ -47,7 +47,7 @@ function GradientTriangleFields({
     const fit = fittingTriangle(object, bounds);
     return (
       <button
-        disabled={disabled || drafts.pending || !fit}
+        disabled={disabled || !fit}
         className="secondary-panel-button"
         title={fit ? undefined : "No gradient triangle fits on the grid for this line."}
         onClick={() => fit && onUpdate({ ...object, gradientTriangle: fit })}
@@ -88,7 +88,7 @@ function GradientTriangleFields({
         Labels{" "}
         <select
           aria-label="Gradient triangle labels"
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           value={t.labels ?? "none"}
           onChange={(event) => {
             const next: GradientTriangle = { x: t.x, run: t.run };
@@ -103,7 +103,7 @@ function GradientTriangleFields({
       </label>
       {problem && <p className="field-warning" role="status">{problem}</p>}
       <button
-        disabled={disabled || drafts.pending}
+        disabled={disabled}
         className="text-action"
         onClick={() => {
           const next = { ...object };
@@ -206,7 +206,7 @@ function NameAndAnswer({
       />
       {object.name && object.namePosition && (
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className="text-action"
           onClick={() => {
             const next = { ...object };
@@ -223,7 +223,7 @@ function NameAndAnswer({
           Coordinates
           <select
             aria-label="Coordinates printed after the point"
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
             value={object.coordinates ?? "none"}
             onChange={(event) => {
               const next = { ...object };
@@ -245,7 +245,7 @@ function NameAndAnswer({
         </label>
       )}
       <button
-        disabled={disabled || drafts.pending}
+        disabled={disabled}
         className={`visibility-button${object.answerOnly ? " active" : ""}`}
         aria-pressed={!!object.answerOnly}
         onClick={() => {
@@ -280,7 +280,7 @@ function RegionFields({
   drafts: GraphDrafts;
   disabled?: boolean;
 }) {
-  const busy = disabled || drafts.pending;
+  const busy = disabled;
   return (
     <section className="panel-card selection-panel">
       <div className="panel-heading">
@@ -369,6 +369,7 @@ interface ObjectInspectorProps {
 
 function CoordinateFields({
   prefix,
+  heading,
   value,
   onChange,
   drafts,
@@ -376,6 +377,8 @@ function CoordinateFields({
   disabled,
 }: {
   prefix?: string;
+  /** The words shown above the pair, when not the prefix ("Through" for a line that runs on). */
+  heading?: string;
   value: Coordinate;
   onChange: (value: Coordinate) => void;
   drafts: GraphDrafts;
@@ -386,7 +389,7 @@ function CoordinateFields({
     <div
       className={`coordinate-fields${prefix ? "" : " coordinate-fields--point"}`}
     >
-      {prefix && <strong>{prefix}</strong>}
+      {prefix && <strong>{heading ?? prefix}</strong>}
       {(["x", "y"] as const).map((axis) => (
         <GraphDraftField
           key={axis}
@@ -438,7 +441,7 @@ export function ObjectInspector({
           disabled={disabled}
         />
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className="danger-button"
           onClick={onDelete}
         >
@@ -474,7 +477,7 @@ export function ObjectInspector({
         <label className="checkbox-row">
           <input
             type="checkbox"
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
             checked={!!object.shaded}
             onChange={(event) => {
               const next = { ...object };
@@ -499,11 +502,11 @@ export function ObjectInspector({
             objects={objects}
             onAdd={onAdd}
             makeId={makeId}
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
           />
         )}
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className="danger-button"
           onClick={onDelete}
         >
@@ -551,7 +554,7 @@ export function ObjectInspector({
         <label className="checkbox-row">
           <input
             type="checkbox"
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
             checked={object.strokeStyle === "dashed"}
             onChange={(event) => {
               const next = { ...object };
@@ -573,10 +576,10 @@ export function ObjectInspector({
             base={axes?.y.origin ?? 0}
             onAdd={onAdd}
             makeId={makeId}
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
           />
         )}
-        <button disabled={disabled || drafts.pending} className="danger-button" onClick={onDelete}>
+        <button disabled={disabled} className="danger-button" onClick={onDelete}>
           <Trash2 size={16} />
           Delete curve
         </button>
@@ -604,17 +607,17 @@ export function ObjectInspector({
           onApplyText={(text) => onUpdate({ ...object, points: parseCurvePoints(text) })}
         />
         <div className="segmented" role="group" aria-label="Join the points">
-          <button disabled={disabled || drafts.pending} className={!object.smooth ? "active" : ""} aria-pressed={!object.smooth} onClick={() => { const next = { ...object }; delete next.smooth; onUpdate(next); }}>
+          <button disabled={disabled} className={!object.smooth ? "active" : ""} aria-pressed={!object.smooth} onClick={() => { const next = { ...object }; delete next.smooth; onUpdate(next); }}>
             Straight pieces
           </button>
-          <button disabled={disabled || drafts.pending} className={object.smooth ? "active" : ""} aria-pressed={!!object.smooth} onClick={() => onUpdate({ ...object, smooth: true })}>
+          <button disabled={disabled} className={object.smooth ? "active" : ""} aria-pressed={!!object.smooth} onClick={() => onUpdate({ ...object, smooth: true })}>
             Smooth curve
           </button>
         </div>
         <label className="checkbox-row">
           <input
             type="checkbox"
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
             checked={object.strokeStyle === "dashed"}
             onChange={(event) => {
               const next = { ...object };
@@ -635,10 +638,10 @@ export function ObjectInspector({
             base={axes?.y.origin ?? 0}
             onAdd={onAdd}
             makeId={makeId}
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
           />
         )}
-        <button disabled={disabled || drafts.pending} className="danger-button" onClick={onDelete}>
+        <button disabled={disabled} className="danger-button" onClick={onDelete}>
           <Trash2 size={16} />
           Delete graph
         </button>
@@ -669,7 +672,7 @@ export function ObjectInspector({
         <label className="checkbox-row">
           <input
             type="checkbox"
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
             checked={object.strokeStyle === "dashed"}
             onChange={(event) => {
               const next = { ...object };
@@ -681,7 +684,7 @@ export function ObjectInspector({
           Dashed
         </label>
         <NameAndAnswer object={object} onUpdate={onUpdate} drafts={drafts} disabled={disabled} />
-        <button disabled={disabled || drafts.pending} className="danger-button" onClick={onDelete}>
+        <button disabled={disabled} className="danger-button" onClick={onDelete}>
           <Trash2 size={16} />
           Delete circle
         </button>
@@ -701,14 +704,14 @@ export function ObjectInspector({
           <span>Read off</span>
           <div className="segmented" role="group" aria-label="Read off">
             {([["y", "y value"], ["x", "x value"], ["both", "Both"]] as const).map(([value, label]) => (
-              <button key={value} disabled={disabled || drafts.pending} className={object.read === value ? "active" : ""} aria-pressed={object.read === value} onClick={() => onUpdate({ ...object, read: value })}>
+              <button key={value} disabled={disabled} className={object.read === value ? "active" : ""} aria-pressed={object.read === value} onClick={() => onUpdate({ ...object, read: value })}>
                 {label}
               </button>
             ))}
           </div>
         </div>
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className={`visibility-button${object.answerOnly ? " active" : ""}`}
           aria-pressed={!!object.answerOnly}
           onClick={() => {
@@ -721,7 +724,7 @@ export function ObjectInspector({
           {object.answerOnly ? <EyeOff size={16} /> : <Eye size={16} />}
           <span>{object.answerOnly ? "Answer only: hidden on the pupil copy" : "On the pupil copy"}</span>
         </button>
-        <button disabled={disabled || drafts.pending} className="danger-button" onClick={onDelete}>
+        <button disabled={disabled} className="danger-button" onClick={onDelete}>
           <Trash2 size={16} />
           Delete reading lines
         </button>
@@ -753,7 +756,7 @@ export function ObjectInspector({
       <p className="selected-equation">{equationForObject(object)}</p>
       <div className="segmented" role="group" aria-label="Object extent">
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className={object.display === "segment" ? "active" : ""}
           aria-pressed={object.display === "segment"}
           onClick={() => onUpdate({ ...object, display: "segment" })}
@@ -761,7 +764,7 @@ export function ObjectInspector({
           Segment
         </button>
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className={object.display === "line" ? "active" : ""}
           aria-pressed={object.display === "line"}
           onClick={() => {
@@ -777,7 +780,7 @@ export function ObjectInspector({
         <span>Line style</span>
         <div className="segmented" role="group" aria-label="Line style">
           <button
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
             className={object.strokeStyle !== "dashed" ? "active" : ""}
             aria-pressed={object.strokeStyle !== "dashed"}
             onClick={() => onUpdate({ ...object, strokeStyle: "solid" })}
@@ -785,7 +788,7 @@ export function ObjectInspector({
             Solid
           </button>
           <button
-            disabled={disabled || drafts.pending}
+            disabled={disabled}
             className={object.strokeStyle === "dashed" ? "active" : ""}
             aria-pressed={object.strokeStyle === "dashed"}
             onClick={() => onUpdate({ ...object, strokeStyle: "dashed" })}
@@ -801,7 +804,7 @@ export function ObjectInspector({
             {([["none", "None"], ["middle", "Middle"], ["end", "End"]] as const).map(([value, label]) => (
               <button
                 key={value}
-                disabled={disabled || drafts.pending}
+                disabled={disabled}
                 className={(object.arrow ?? "none") === value ? "active" : ""}
                 aria-pressed={(object.arrow ?? "none") === value}
                 onClick={() => {
@@ -823,6 +826,7 @@ export function ObjectInspector({
           objectId={object.id}
           disabled={disabled}
           prefix="Start"
+          heading={object.display === "line" ? "Through" : undefined}
           value={object.start}
           onChange={(value) => updateEndpoint("start", value)}
         />
@@ -831,12 +835,13 @@ export function ObjectInspector({
           objectId={object.id}
           disabled={disabled}
           prefix="End"
+          heading={object.display === "line" ? "and through" : undefined}
           value={object.end}
           onChange={(value) => updateEndpoint("end", value)}
         />
       </div>
       <button
-        disabled={disabled || drafts.pending}
+        disabled={disabled}
         className={`visibility-button${object.equationVisible ? " active" : ""}`}
         onClick={() =>
           onUpdate({ ...object, equationVisible: !object.equationVisible })
@@ -849,7 +854,7 @@ export function ObjectInspector({
       </button>
       {object.equationVisible && object.equationLabelPosition && (
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className="text-action"
           onClick={() =>
             onUpdate({ ...object, equationLabelPosition: undefined })
@@ -874,7 +879,7 @@ export function ObjectInspector({
       />
       {object.display === "line" && (
         <button
-          disabled={disabled || drafts.pending}
+          disabled={disabled}
           className="secondary-panel-button"
           onClick={() => onEditEquation(object)}
         >
@@ -883,7 +888,7 @@ export function ObjectInspector({
         </button>
       )}
       <button
-        disabled={disabled || drafts.pending}
+        disabled={disabled}
         className="danger-button"
         onClick={onDelete}
       >

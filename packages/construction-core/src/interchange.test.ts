@@ -57,6 +57,16 @@ describe("construction connector adapter", () => {
     expect(e.document.objects.find((o) => o.type === "segment")).toMatchObject({ label: { text: "18 km" } });
   });
 
+  it("a bearing reuses a north line already drawn at its start unless asked for its own", () => {
+    const pts = [{ id: "A", x: 3, y: 3 }, { id: "B", x: 7, y: 5 }];
+    const reuse = io.create({ spec: { points: pts, objects: [{ type: "north", at: "A" }, { type: "bearing", from: "A", to: "B" }] } });
+    expect(reuse.document.objects.find((o) => o.type === "bearing")).toMatchObject({ northLine: false });
+    const own = io.create({ spec: { points: pts, objects: [{ type: "bearing", from: "A", to: "B" }] } });
+    expect(own.document.objects.find((o) => o.type === "bearing")).toMatchObject({ northLine: true });
+    const asked = io.create({ spec: { points: pts, objects: [{ type: "north", at: "A" }, { type: "bearing", from: "A", to: "B", northLine: true }] } });
+    expect(asked.document.objects.find((o) => o.type === "bearing")).toMatchObject({ northLine: true });
+  });
+
   it("makes examples, worked copies and refuses mixed requests", () => {
     for (const example of io.exampleIds) expect(c.exportIssue(io.create({ spec: { example } }))).toBeNull();
     const worked = io.create({ spec: { example: "angle-bisector", worked: true } });
