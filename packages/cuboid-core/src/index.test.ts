@@ -217,7 +217,7 @@ describe("edge lengths typed with the cuboid's unit (audit GEO-15)", () => {
     expect(setDimension(s, "width", "7 cm").dimensions.width).toBe("7");
     expect(setDimension(s, "width", "7.5cm").dimensions.width).toBe("7.5");
     expect(setDimension(s, "width", "7").dimensions.width).toBe("7");
-    expect(() => setDimension(s, "width", "7 mm")).toThrow("This cuboid is measured in cm. Type 7 or 7 cm, or change Units.");
+    expect(() => setDimension(s, "width", "7 mm")).toThrow("This cuboid is measured in cm. Type 7 or 7 cm, or change the cuboid's units.");
     expect(() => setDimension(s, "width", "7 kg")).toThrow();
     const m = setUnit(s, "m");
     expect(setDimension(m, "height", "3 m").dimensions.height).toBe("3");

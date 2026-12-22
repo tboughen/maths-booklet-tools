@@ -213,7 +213,7 @@ export function inUnit(s: Pick<Shape, "unit">, input: string): string {
   const t = stripUnit(input, s.unit);
   const other = t === input ? input.trim().match(/^(.*\d)\s*(mm|cm|m)$/) : null;
   if (other)
-    throw Error(`This cuboid is measured in ${s.unit}. Type ${other[1].trim()} or ${other[1].trim()} ${s.unit}, or change Units.`);
+    throw Error(`This cuboid is measured in ${s.unit}. Type ${other[1].trim()} or ${other[1].trim()} ${s.unit}, or change the cuboid's units.`);
   return t;
 }
 export function setDimension(s: Shape, a: Axis, v: string): Shape {
