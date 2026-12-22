@@ -70,15 +70,13 @@ export function StartFromStrip<T>({
               disabled={disabled}
               onClick={() => onUse(example.make(false), example.title, example.id)}
             >
+              {current === example.id && (
+                <em className="start-from-now">
+                  <Check size={11} aria-hidden="true" /> Now
+                </em>
+              )}
               <img src={previewUrl(example.id)} alt="" width={64} height={36} loading="lazy" />
-              <span>
-                {current === example.id && (
-                  <>
-                    <Check size={12} aria-hidden="true" /> Now ·{" "}
-                  </>
-                )}
-                {example.title}
-              </span>
+              <span>{example.title}</span>
             </button>
           </li>
         ))}

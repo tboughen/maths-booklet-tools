@@ -33,6 +33,7 @@
 }
 /* One compact row (about 46 px), so the diagram keeps its room under the toolbar. */
 .start-from .start-from-card {
+  position: relative;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -118,4 +119,20 @@
 @media (max-height: 800px) {
   .start-from-lead span { display: none; }
   .start-from-lead { width: auto; }
+}
+.start-from .start-from-now {
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #1d6fe0;
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 14px;
 }
