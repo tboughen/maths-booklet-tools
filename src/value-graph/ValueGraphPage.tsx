@@ -621,6 +621,21 @@ export default function ValueGraphPage({
     </label>
   );
 
+  /** The equation has one control: the field in "Equation and table". Clicking the equation
+   * on the drawing opens that card and puts the cursor in it. */
+  function focusEquationField() {
+    if (blocked) return;
+    setSelection(null);
+    const card = document.querySelector<HTMLElement>('section.md-fold[aria-label="Equation and table"]');
+    const toggle = card?.querySelector<HTMLButtonElement>(".md-fold-toggle");
+    if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+    requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLInputElement>('section.md-fold[aria-label="Equation and table"] .vg-first input');
+      input?.scrollIntoView({ block: "nearest" });
+      input?.focus();
+      input?.select();
+    });
+  }
   function choose(next: Selection, target?: HTMLElement) {
     if (blocked) return;
     setSelection(next);
@@ -1686,9 +1701,7 @@ export default function ValueGraphPage({
                         : 120,
                       height: d.presentation.showEquation ? 9 * pxPerMm : 32,
                     }}
-                    onClick={(e) =>
-                      choose({ kind: "equation" }, e.currentTarget)
-                    }
+                    onClick={focusEquationField}
                   >
                     {!d.presentation.showEquation
                       ? "Add equation heading"
@@ -2094,14 +2107,6 @@ export default function ValueGraphPage({
             <section className="panel-card vg-workflow">
               <h2>Table and graph</h2>
               <div className="specialist-actions">
-                <button
-                  disabled={blocked}
-                  onClick={(event) =>
-                    choose({ kind: "equation" }, event.currentTarget)
-                  }
-                >
-                  Equation
-                </button>
                 <button
                   disabled={blocked}
                   onClick={(e) => choose({ kind: "table" }, e.currentTarget)}
