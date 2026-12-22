@@ -94,7 +94,7 @@ function noteInline(source: string, ctx: AnyCtx) {
   if (found) ctx.inline.set(key, { side: ctx.where.side, column: ctx.where.column, question: ctx.where.question, message: fractionMessage(ctx.where.question, found, !!ctx.maths) });
 }
 
-function para(source: string, width: number, ctx: AnyCtx, opts: { size?: number; fill?: string; base?: FontStyle; x?: number } = {}): Frag {
+function para(source: string, width: number, ctx: AnyCtx, opts: { size?: number; fill?: string; base?: FontStyle; x?: number; align?: "middle" } = {}): Frag {
   noteInline(source, ctx);
   const size = opts.size ?? S.body;
   // Answer-coloured text prints ANSWER_SCALE larger, so it wraps to a narrower measure to fit.
@@ -106,20 +106,26 @@ function para(source: string, width: number, ctx: AnyCtx, opts: { size?: number;
   const loose = lines.map((l) => l.filter((r) => !r.frac).map((r) => r.text).join("")).join(" ");
   const unparsed = (loose.match(/\{/g)?.length ?? 0) !== (loose.match(/\}/g)?.length ?? 0) || /\{[^{}:,]*\/[^{}:,]*\}/.test(loose);
   if (ctx.maths && !lines.some(hasFraction) && unparsed) issue(ctx, "A brace is not part of a fraction. Write a stacked fraction as {3/4}.");
+  // align "middle" (a text item's align: "centre") centres every line across the width.
+  const x = (opts.x ?? 0) + (opts.align ? width / 2 : 0);
+  const anchor = opts.align ?? "start";
   if (!lines.some(hasFraction)) {
-    const svg = lines.map((l, i) => textSvg(l, opts.x ?? 0, i * lh + baseline(size), size, opts.fill ?? ctx.st.ink)).join("");
+    const svg = lines.map((l, i) => textSvg(l, x, i * lh + baseline(size), size, opts.fill ?? ctx.st.ink, anchor)).join("");
     return { h: lines.length * lh, svg };
   }
   if (lines.some((l) => l.some((r) => !r.frac && /[{}]/.test(r.text)))) issue(ctx, "A brace is not part of a fraction. Write a stacked fraction as {3/4}.");
   const fh = fractionLine(size),
     fb = fractionBaseline(size);
-  const svg = lines.map((l, i) => textSvg(l, opts.x ?? 0, i * fh + fb, size, opts.fill ?? ctx.st.ink)).join("");
+  const svg = lines.map((l, i) => textSvg(l, x, i * fh + fb, size, opts.fill ?? ctx.st.ink, anchor)).join("");
   // Labels, bullets and tick boxes beside this text line up with its first baseline.
   return { h: lines.length * fh, svg, first: fb };
 }
 
 function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): Frag {
   const size = S.body;
+  const cardW = w;
+  // plainHeader: the first row prints as an ordinary row, unshaded and not bold.
+  const shaded = !item.plainHeader;
   const cellText = (c: Cell) => (c.state === "supplied" || (c.state === "hidden" && ctx.view === "answers") ? c.text : "");
   // Maths notation: fractions in cells and headings print stacked (1/3, 2½, {1/3}), and a row
   // holding one is one fraction line high in both copies. Plain sheets print exactly as before.
@@ -178,7 +184,7 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     y += h;
   };
   // The heading row is bold; a hidden answer in it prints like any other, in the answer colour.
-  row(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), headH, true);
+  row(head.map((c) => ({ text: cellText(c), bold: shaded && c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), headH, shaded);
   for (const r of body)
     row(
       r.map((c) => ({ text: cellText(c), fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })),
@@ -194,7 +200,9 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
   }
   for (const x of xs.slice(1)) grid.push(`M${n(x)},0V${n(y)}`);
   out.push(`<path d="${grid.join("")}" fill="none" stroke="${ctx.st.rule}" stroke-width="0.35"/>`);
-  return { h: y, svg: out.join("") };
+  // align "centre": a table at its natural width sits in the middle of the card.
+  const shift = item.align === "centre" ? (cardW - w) / 2 : 0;
+  return { h: y, svg: shift > 0.01 ? `<g transform="translate(${n(shift)},0)">${out.join("")}</g>` : out.join("") };
 }
 
 /**
@@ -247,9 +255,28 @@ function diagram(d: Diagram, w: number, ctx: AnyCtx): Frag {
   return { h: height, svg };
 }
 
+/**
+ * A column-vector answer (answerLine `vector`), in mm: each blank is `blank` long (longer if its saved answer needs it),
+ * with `side` of room for each tall bracket; the dotted lines sit `top` and `bottom` below the row's top, the brackets
+ * run from `hi` to `lo`, and the row is `row` high.
+ */
+export const VECTOR_ANSWER = { blank: 16, side: 4, row: 21, top: 8.5, bottom: 16.5, hi: 1, lo: 20 } as const;
+/** A saved column-vector entry as printed: a typed hyphen is a minus sign. */
+export const vectorEntry = (s: string) => s.trim().replace(/-/g, "−");
+/** A column-vector answer's widths (mm): prefix room, blank, suffix room and the whole frame. */
+export function vectorAnswerLayout(l: Extract<Leaf, { type: "answerLine" }>, widthOf: (s: string) => number) {
+  const v = l.vector ?? { top: "", bottom: "" };
+  const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
+  const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
+  const answerW = Math.max(...[v.top, v.bottom].map((a) => (a.trim() ? widthOf(vectorEntry(a)) : 0))) * (l.given ? 1 : ANSWER_SCALE);
+  const blank = Math.max(VECTOR_ANSWER.blank, answerW ? answerW + 4 : 0);
+  return { pre, post, blank, width: pre + 2 * VECTOR_ANSWER.side + blank + post };
+}
+
 /** Width (mm) one inline answer line needs: prefix, suffix and a line that holds its saved answer. */
 export function answerNeed(l: Extract<Leaf, { type: "answerLine" }>, maths: boolean) {
   const widthOf = (s: string) => (maths ? lineWidth(parseRuns(stackAnswerText(s), "regular", true), S.body) : plainWidth(s, S.body));
+  if (l.vector) return vectorAnswerLayout(l, widthOf).width;
   if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix).width;
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
@@ -289,8 +316,39 @@ export function answerRule(x1: number, x2: number, y: number, ink: string): stri
   return `<line x1="${n(x1)}" y1="${n(y)}" x2="${n(x2)}" y2="${n(y)}" stroke="${ink}" stroke-width="${ANSWER_DOT.width}" stroke-linecap="round" stroke-dasharray="0.05 ${ANSWER_DOT.pitch - 0.05}"/>`;
 }
 
+/**
+ * A column-vector answer on a row of its own: the prefix, two dotted blanks stacked in tall round brackets, the suffix;
+ * at the left, or at the right margin with right: true. The answers copy writes each saved entry centred on its blank.
+ */
+function vectorRow(l: Extract<Leaf, { type: "answerLine" }>, w: number, ctx: AnyCtx): Frag {
+  const size = S.body, V = VECTOR_ANSWER;
+  const maths = !!ctx.maths;
+  const runsOf = (s: string) => parseRuns(maths ? stackAnswerText(s) : s, "regular", maths);
+  const widthOf = (s: string) => (maths ? lineWidth(runsOf(s), size) : plainWidth(s, size));
+  const lay = vectorAnswerLayout(l, widthOf);
+  if (lay.width > w + 0.01) issue(ctx, `A column-vector answer needs ${n(lay.width - w)} mm more width than its row has.`);
+  const x0 = l.right ? Math.max(0, w - lay.width) : 0;
+  const mid = (V.hi + V.lo) / 2, textBase = mid + size * 0.34;
+  const out: string[] = [];
+  if (l.prefix) out.push(textSvg(runsOf(l.prefix), x0, textBase, size, ctx.st.ink));
+  const left = x0 + lay.pre, x1 = left + V.side, x2 = x1 + lay.blank, right = x2 + V.side;
+  const bracket = (x: number, dir: 1 | -1) =>
+    `<path d="M ${n(x)} ${n(V.hi)} Q ${n(x - dir * 3.2)} ${n(mid)} ${n(x)} ${n(V.lo)}" fill="none" stroke="${ctx.st.ink}" stroke-width="0.35"/>`;
+  out.push(`<g data-answer="vector">${bracket(left + 2.4, 1)}${bracket(right - 2.4, -1)}`);
+  const show = ctx.view === "answers" || !!l.given;
+  for (const [y, entry] of [[V.top, l.vector?.top ?? ""], [V.bottom, l.vector?.bottom ?? ""]] as const) {
+    out.push(answerRule(x1, x2, y, ctx.st.ink));
+    if (show && entry.trim())
+      out.push(textSvg(runsOf(vectorEntry(entry)), (x1 + x2) / 2, y - 1.4 - (answerHasFraction(entry, maths) ? FRAC_ANSWER_RAISE : 0), size, l.given ? ctx.st.ink : ctx.st.answer, "middle"));
+  }
+  out.push("</g>");
+  if (l.suffix) out.push(textSvg(runsOf(l.suffix), right + 1.8, textBase, size, ctx.st.ink));
+  return { h: V.row, svg: out.join("") };
+}
+
 /** `lone`: a single inline line with no inline neighbours, printed short (rule P3). */
 function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, ctx: AnyCtx, lone = false): Frag {
+  if (lines.length === 1 && lines[0].vector) return vectorRow(lines[0], w, ctx);
   const size = S.body;
   // Maths notation: fractions in the prefix, suffix and saved answer print stacked, and a row that
   // holds one is taller in both copies. Plain (older) sheets print exactly as before.
@@ -461,7 +519,7 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
   const st = ctx.st;
   switch (item.type) {
     case "text":
-      return para(item.text, w, ctx);
+      return para(item.text, w, ctx, item.align === "centre" ? { align: "middle" } : {});
     case "info": {
       const pad = 2.4;
       const f = para(item.text, w - pad * 2, ctx, { x: pad });
@@ -548,7 +606,7 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number, first
     } else if (it.type === "part") {
       const label = partLabel(part++, ctx.romanParts);
       // An answer frame always takes a row of its own.
-      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right ? it.items[0] : null;
+      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right && !it.items[0].vector ? it.items[0] : null;
       const textW = w - S.partIndent;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);

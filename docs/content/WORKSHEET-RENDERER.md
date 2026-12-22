@@ -80,6 +80,24 @@ The MCP tool (step 2), a small browser editor (step 3) and A4 booklets (step 4) 
   18 to 120 to change it; longer only if the saved answer needs it) and suffix together at the right
   margin, on a row of their own, in the SVG, PDF and Word files. The answers copy writes the red
   answer on it as usual. Lines without `right` print exactly as before (22 Dec 2026).
+- Column-vector answer: `{ "type": "answerLine", "prefix": "**a** =", "vector": { "top": "3", "bottom": "-2" } }`
+  prints the prefix, two 16 mm dotted blanks stacked inside tall round brackets (a 21 mm row) and the suffix;
+  add `"right": true` to put the frame at the right margin. `top` and `bottom` are the saved entries (a hyphen
+  prints as a minus), printed in red centred on their blanks only in the answers view (in ink with `given`).
+  Not with `answer`, `blanks` or `inline`. Word gets a column-vector equation (no-bar fraction in brackets)
+  holding dots on the pupil copy and the red entries on the answers copy (22 Dec 2026).
+- `"align": "centre"` on a `text` item centres every line (Word: a centred paragraph); on a `table` it centres
+  the table at its natural width. `"plainHeader": true` on a table prints its first row as an ordinary row:
+  no shading and not bold (22 Dec 2026).
+- Line break: a newline (`"\n"` in JSON, allowed in a `text` item's text) or `br{}` (also `\br{}`, not straight
+  after a letter) starts a new line at the paragraph's own line spacing, not a paragraph gap; spaces either side
+  are dropped. Close `**bold**`/`*italic*` before a break. Word gets `<w:br/>` (22 Dec 2026).
+- With `notation: "maths"`, `sqrt{43.56}` (also `\sqrt{…}`; radicand 1 to 16 characters, no braces) prints a
+  drawn radical sign with a bar across the whole radicand; letters in it are maths letters and `^2` is raised.
+  It works inside a stacked fraction's parts (`{sqrt{3}/2}`, `{5/sqrt{7}}`; no slash in the radicand there).
+  Word gets an equation radical (`m:rad`, degree hidden). On a plain sheet it prints as typed (22 Dec 2026).
+- An italic run of two to five capitals (`*AN*`, `*ABCD*`, `*OACB*`) always prints in the maths italic as a point
+  name, never as a prose word (22 Dec 2026).
 - On a `notation: "maths"` sheet, an answer line's prefix, suffix and saved answer print fractions
   stacked too: `1/3`, `2 1/2`, `2½` and `{1/3}` all stack (a mixed number as the whole number beside
   a stacked fraction). A row holding one is 1.8 mm taller in both copies, and a saved fraction answer

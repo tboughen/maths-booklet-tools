@@ -12,9 +12,10 @@ const MATHS_ATTR = ` font-family="'${MATHS_FONT}'" font-style="italic"`;
  * h_n, x_1 or h_{n+1} on a single letter is a lowered run (`sub`), printed smaller below it; a recurring-decimal digit
  * dot{4} (0.3dot{4}dot{6} is 0.3464646...) is a run marked `dot`, printed with a dot above it; and a vector vec{CA}
  * (or a typeset *CA* followed by the combining arrow U+20D7) is a maths-letter run marked `arrow`, printed with one
- * arrow across all its letters.
+ * arrow across all its letters; and a square root sqrt{43.56} is a run marked `root` holding the radicand, printed
+ * after a drawn radical sign whose bar (vinculum) runs across the whole radicand.
  */
-export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean; sub?: boolean; dot?: true; arrow?: true };
+export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean; sub?: boolean; dot?: true; arrow?: true; root?: true };
 export type Line = Run[];
 
 /** Stacked fractions: digits at this share of the body size, with this much side padding (mm). */
@@ -66,7 +67,7 @@ const SUB_BASE_BRACED = /((?<![A-Za-z_][\d.]*)\*[A-Za-z]\*|(?<![A-Za-z_][\d.]*)[
 function powerRuns(runs: Run[]): Run[] {
   const out: Run[] = [];
   for (const r of runs) {
-    if (r.frac || !/[\^_]/.test(r.text)) {
+    if (r.frac || r.root || !/[\^_]/.test(r.text)) {
       out.push(r);
       continue;
     }
@@ -111,7 +112,7 @@ const COMBINING_ARROW = "\u20d7";
 /** Splits plain runs at dot{d} and vec{AB}, and turns a typeset vector followed by U+20D7 into one arrow run. */
 function accentRuns(runs: Run[]): Run[] {
   const out: Run[] = [];
-  const plain = (r: Run) => !r.frac && !r.sup && !r.sub && !r.dot && !r.arrow;
+  const plain = (r: Run) => !r.frac && !r.sup && !r.sub && !r.dot && !r.arrow && !r.root;
   for (const r of runs) {
     let text = r.text;
     if (plain(r) && text.startsWith(COMBINING_ARROW)) {
@@ -148,6 +149,43 @@ function accentRuns(runs: Run[]): Run[] {
   }
   return out;
 }
+/**
+ * Square roots with maths notation on: sqrt{43.56} (or \sqrt{43.56}) prints √ with a bar across the whole radicand, in
+ * running text and inside a stacked fraction's parts ({sqrt{2}/2}). The radicand is 1 to 16 characters with no braces
+ * (and no slash inside a fraction); its letters print as maths letters and its powers raised, as a fraction part's do.
+ * parseRuns rewrites each root to the radicand between ROOT_OPEN and ROOT_CLOSE (private-use characters), so a root
+ * passes through the fraction pattern as ordinary characters; rootRuns then makes each one in running text a `root` run.
+ */
+const ROOT_MARKUP = /(?<![A-Za-z])\\?sqrt\{([^{}\ue000\ue001]{1,16})\}/g;
+export const ROOT_OPEN = "\ue000";
+export const ROOT_CLOSE = "\ue001";
+const ROOT_RUN = /\ue000([^\ue001]*)\ue001/g;
+/** Splits plain runs at each root: the radicand becomes a `root` run in the run's weight. */
+function rootRuns(runs: Run[]): Run[] {
+  const out: Run[] = [];
+  for (const r of runs) {
+    if (r.frac || !r.text.includes(ROOT_OPEN)) {
+      out.push(r);
+      continue;
+    }
+    let at = 0;
+    for (const m of r.text.matchAll(ROOT_RUN)) {
+      if (m.index > at) out.push({ text: r.text.slice(at, m.index), style: r.style });
+      out.push({ text: m[1], style: r.style === "bold" ? "bold" : "regular", root: true });
+      at = m.index + m[0].length;
+    }
+    if (at < r.text.length) out.push({ text: r.text.slice(at), style: r.style });
+  }
+  return out;
+}
+/**
+ * A drawn radical sign, as shares of the text size: the room before the radicand (`sign`), the bar's overhang after it
+ * (`after`), the bar's height above the baseline (`top`; `raisedTop` when the radicand holds a power) and the stroke.
+ */
+export const RADICAL = { sign: 0.56, after: 0.1, top: 0.8, raisedTop: 0.97, stroke: 0.06 } as const;
+/** A denominator holding a root moves down this far (mm), so the radical's bar clears the fraction bar. */
+export const ROOT_DEN_DROP = 0.35;
+
 /** A recurring-decimal dot: its radius and the height of its centre above the baseline, as shares of the text size. */
 export const DOT_RADIUS = 0.06;
 export const DOT_RISE = 0.9;
@@ -254,6 +292,8 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
   source = source.replace(SUB_BASE_ITALIC, "$1_$2").replace(SUB_BASE_BRACED, (_, b: string, p: string) => `${b}_{${p.replace(/\*/g, "")}}`);
   // A vector's letters may come typeset (vec{*CA*}): the arrow run styles its own letters.
   source = source.replace(/(vec\{)([^{}]{1,16})\}/g, (_, v: string, p: string) => `${v}${p.replace(/\*/g, "")}}`);
+  // A square root's radicand may come typeset too (sqrt{2*x*}): the root styles its own letters.
+  if (source.includes("sqrt{")) source = source.replace(ROOT_MARKUP, (_, p: string) => ROOT_OPEN + p.replace(/\*/g, "") + ROOT_CLOSE);
   const runs: Run[] = [];
   let at = 0;
   for (const m of source.matchAll(BOLD_PAIR)) {
@@ -264,16 +304,18 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
     at = m.index + m[0].length;
   }
   if (at < source.length) runs.push(...fractionRuns(source.slice(at), base, false));
-  return mathsLetters(accentRuns(powerRuns(runs)));
+  return mathsLetters(accentRuns(powerRuns(rootRuns(runs))));
 }
 
 /**
  * A typeset maths letter (*x*, *mx*) prints in the maths font. Longer italic words, and short English
- * words a teacher italicised for emphasis (*not*, *one*), stay in the prose italic.
+ * words a teacher italicised for emphasis (*not*, *one*), stay in the prose italic. An italic run of two to five
+ * capitals is always a point name (*AN*, *ABCD*, *OACB*), never a word, so it prints in the maths font too.
  */
+const POINT_NAME = /^[A-Z]{2,5}$/;
 function mathsLetters(runs: Run[]): Run[] {
   return runs.map((r) =>
-    r.style === "italic" && !r.frac && /^[A-Za-z]{1,3}$/.test(r.text) && (r.text.length === 1 || !PROSE_WORDS.has(r.text.toLowerCase())) ? { ...r, style: "maths" } : r,
+    r.style === "italic" && !r.frac && ((/^[A-Za-z]{1,3}$/.test(r.text) && (r.text.length === 1 || !PROSE_WORDS.has(r.text.toLowerCase()))) || POINT_NAME.test(r.text)) ? { ...r, style: "maths" } : r,
   );
 }
 
@@ -299,32 +341,62 @@ export const flatStacked = (f: NonNullable<Run["frac"]>) => (f.vector ? `(${f.nu
 const textWidth = (text: string, style: FontStyle, size: number) => [...text].reduce((w, c) => w + advance(c, style), 0) * size;
 /** Letters in a fraction print in italic, as maths letters do; digits and signs stay upright. */
 export const fracStyle = (c: string): FontStyle => (/[A-Za-z]/.test(c) ? "maths" : "regular");
-/** A fraction part's characters, each marked raised when it belongs to a power (x^6, a², 5^n). */
-export function fracPieces(s: string): { c: string; sup: boolean }[] {
-  const out: { c: string; sup: boolean }[] = [];
+/**
+ * A fraction part's characters, each marked raised when it belongs to a power (x^6, a², 5^n), and marked `root` when it
+ * is under a square root (between ROOT_OPEN and ROOT_CLOSE, which are not printed).
+ */
+export type Piece = { c: string; sup: boolean; root?: true };
+export function fracPieces(s: string): Piece[] {
+  const out: Piece[] = [];
   const t = s.replace(/\*/g, "").replace(/([²³])(?![A-Za-z\d])/g, (c) => (c === "²" ? "^2" : "^3"));
+  let under = false;
   for (let i = 0; i < t.length; i++) {
+    if (t[i] === ROOT_OPEN || t[i] === ROOT_CLOSE) {
+      under = t[i] === ROOT_OPEN;
+      continue;
+    }
     // The same powers as inline text (POWER): ^5, ^-2, ^n, never ^1000 or ^ab.
     const m = t[i] === "^" ? t.slice(i + 1).match(/^([−-]?\d{1,3}(?!\d)|[−-]?[a-z](?![a-z]))/) : null;
     if (m) {
-      for (const c of m[1]) out.push({ c, sup: true });
+      for (const c of m[1]) out.push(under ? { c, sup: true, root: true } : { c, sup: true });
       i += m[1].length;
-    } else out.push({ c: t[i], sup: false });
+    } else out.push(under ? { c: t[i], sup: false, root: true } : { c: t[i], sup: false });
   }
   return out;
 }
-const fracPartWidth = (s: string, size: number, bold = false) =>
-  fracPieces(s).reduce((w, { c, sup }) => w + advance(c, bold && fracStyle(c) === "regular" ? "bold" : fracStyle(c)) * (sup ? SUP_SCALE : 1), 0) * size * FRAC_SCALE;
+const pieceAdvance = ({ c, sup }: Piece, bold: boolean) => advance(c, bold && fracStyle(c) === "regular" ? "bold" : fracStyle(c)) * (sup ? SUP_SCALE : 1);
+/** Pieces' width (mm at this size): their characters, and a radical sign before and a bar overhang after each root. */
+export function piecesWidth(pieces: Piece[], size: number, bold = false) {
+  let w = 0;
+  pieces.forEach((p, i) => {
+    if (p.root && !pieces[i - 1]?.root) w += RADICAL.sign;
+    w += pieceAdvance(p, bold);
+    if (p.root && !pieces[i + 1]?.root) w += RADICAL.after;
+  });
+  return w * size * FRAC_SCALE;
+}
+const fracPartWidth = (s: string, size: number, bold = false) => piecesWidth(fracPieces(s), size, bold);
+/** A root run's pieces: its radicand, every character under the root. */
+const rootPieces = (r: Run) => fracPieces(ROOT_OPEN + r.text + ROOT_CLOSE);
 /**
  * A fraction's width allows its parts at full body size, wider than they print, because Word and
  * LibreOffice set equations with their own spacing: the layout must never under-measure a line.
  */
 export const runWidth = (r: Run, size: number) =>
-  r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup || r.sub ? SUP_SCALE : 1);
+  r.root ? piecesWidth(rootPieces(r), size, r.style === "bold") / FRAC_SCALE : r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup || r.sub ? SUP_SCALE : 1);
 /** A column vector's bracket room at this text size (mm). */
 const vectorBracket = (size: number) => VECTOR_BRACKET * (size / (11 * (25.4 / 72)));
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
 export const plainWidth = (s: string, size: number, style: FontStyle = "regular") => runWidth({ text: s, style }, size);
+
+/**
+ * A line break inside flowing text: a typed newline or br{} (also \br{}; not straight after a letter). Spaces either side
+ * of it are dropped. Markup does not run across a break: close **bold** and *italic* before it.
+ */
+const HARD_BREAK = /[ \u00a0]*(?:\n|(?<![A-Za-z])\\?br\{\})[ \u00a0]*/;
+export const hasHardBreak = (source: string) => HARD_BREAK.test(source);
+/** Flowing text split at its line breaks (one piece when it has none). */
+export const hardLines = (source: string) => source.split(new RegExp(HARD_BREAK.source, "g"));
 
 /**
  * Greedy word wrap that keeps each word's runs together. A word wider than the line stays whole on its own line.
@@ -332,11 +404,13 @@ export const plainWidth = (s: string, size: number, style: FontStyle = "regular"
  * spaces at a line break are dropped.
  */
 export function wrap(source: string, size: number, width: number, base: FontStyle = "regular", maths = false): Line[] {
+  // A line break (a typed newline, or br{}) starts a new line at the paragraph's own line spacing.
+  if (HARD_BREAK.test(source)) return hardLines(source).flatMap((part) => wrap(part, size, width, base, maths));
   const words: Run[][] = [[]];
   // gaps[i]: how many spaces come before words[i].
   const gaps: number[] = [0];
   for (const run of parseRuns(source, base, maths)) {
-    if (run.frac) {
+    if (run.frac || run.root) {
       words[words.length - 1].push(run);
       continue;
     }
@@ -397,7 +471,7 @@ export function textSvg(line: Line, x: number, y: number, size: number, fill: st
 }
 
 function plainTextSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start"): string {
-  if (hasFraction(line)) return fractionLineSvg(line, x, y, size, fill, anchor);
+  if (hasFraction(line) || line.some((r) => r.root)) return fractionLineSvg(line, x, y, size, fill, anchor);
   // A raised power is a smaller tspan moved up by dy, a subscript one moved down; the next run moves back to the baseline.
   let shift = 0;
   const spans = line
@@ -441,6 +515,54 @@ function accentMarks(line: Line, x: number, y: number, size: number, fill: strin
   return out.join("");
 }
 
+/**
+ * Pieces (a fraction part, or a root's radicand) drawn left to right from x on one baseline: letters in the maths font,
+ * powers raised, and each run of root pieces after a drawn radical sign whose bar spans them all.
+ */
+function piecesSvg(pieces: Piece[], x: number, baseline: number, fs: number, fill: string, bold = false): string {
+  const out: string[] = [];
+  let at = x;
+  for (let i = 0; i < pieces.length; ) {
+    const root = !!pieces[i].root;
+    let j = i;
+    while (j < pieces.length && !!pieces[j].root === root) j++;
+    const group = pieces.slice(i, j);
+    const w = group.reduce((t, p) => t + pieceAdvance(p, bold), 0) * fs;
+    if (root) {
+      const s = fs, start = at + RADICAL.sign * s, end = start + w + RADICAL.after * s * 0.7;
+      const top = baseline - (group.some((p) => p.sup) ? RADICAL.raisedTop : RADICAL.top) * s;
+      const sw = RADICAL.stroke * s * (bold || fill.toLowerCase() === ANSWER_INK ? 1.3 : 1);
+      out.push(
+        `<path data-mark="root" d="M ${n(at + 0.03 * s)} ${n(baseline - 0.36 * s)} L ${n(at + 0.13 * s)} ${n(baseline - 0.42 * s)} L ${n(at + 0.28 * s)} ${n(baseline + 0.04 * s)} L ${n(at + 0.5 * s)} ${n(top)} L ${n(end)} ${n(top)}" fill="none" stroke="${fill}" stroke-width="${n(sw)}" stroke-linejoin="round" stroke-linecap="round"/>`,
+      );
+      out.push(piecesText(group, start, baseline, fs, fill, bold));
+      at = start + w + RADICAL.after * s;
+    } else {
+      out.push(piecesText(group, at, baseline, fs, fill, bold));
+      at += w;
+    }
+    i = j;
+  }
+  return out.join("");
+}
+/** One text element for pieces, from x: letters in the maths font, powers raised by dy (never an absolute y). */
+function piecesText(pieces: Piece[], x: number, baseline: number, fs: number, fill: string, bold: boolean): string {
+  let raised = false;
+  const spans = pieces
+    .map(({ c, sup }) => {
+      const letter = fracStyle(c) === "maths";
+      let attr = letter ? MATHS_ATTR : "";
+      const scale = (sup ? SUP_SCALE : 1) * (letter ? MATHS_SCALE : 1);
+      if (scale !== 1) attr += ` font-size="${n(fs * scale)}"`;
+      if (sup) attr += raised ? "" : ` dy="${n(-fs * SUP_RAISE)}"`;
+      else if (raised) attr += ` dy="${n(fs * SUP_RAISE)}"`;
+      raised = sup;
+      return attr ? `<tspan${attr}>${esc(c)}</tspan>` : esc(c);
+    })
+    .join("");
+  return `<text x="${n(x)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}"${answerStroke(fill, fs)}${bold ? ' font-weight="600"' : ""} xml:space="preserve">${spans}</text>`;
+}
+
 /** A line with stacked fractions: plain pieces as text, each fraction as two centred parts and a bar. */
 function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end") {
   const total = lineWidth(line, size);
@@ -475,6 +597,13 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
     return `<text x="${n(cx)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}"${answerStroke(fill, fs)} text-anchor="middle"${bold ? ' font-weight="600"' : ""} xml:space="preserve">${spans}</text>`;
   };
   for (const r of line) {
+    if (r.root) {
+      // A square root: its radical sign and bar drawn, the radicand as text.
+      flush();
+      out.push(`<g data-root="true">${piecesSvg(rootPieces(r), at, y, size, fill, r.style === "bold")}</g>`);
+      at += runWidth(r, size);
+      continue;
+    }
     if (!r.frac) {
       pending.push(r);
       continue;
@@ -497,7 +626,18 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
       at += w;
       continue;
     }
+    // A part holding a square root is drawn piece by piece from its left edge, its radical drawn; a denominator holding
+    // one moves down a little so the radical's bar clears the fraction bar.
+    const rooted = (s: string) => s.includes(ROOT_OPEN);
+    const numSvg = (s: string, baseline: number) => (rooted(s) ? piecesSvg(fracPieces(s), cx - fracPartWidth(s, size, bold) / 2, baseline, fs, fill, bold) : part(s, cx, baseline, bold));
     // A bold fraction ("**Gradient = {1/2}**") has bold parts and a heavier bar, to match its words.
+    if (rooted(r.frac.num) || rooted(r.frac.den)) {
+      out.push(
+        `<g data-fraction="stacked">${numSvg(r.frac.num, axis - 0.55)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${bold || fill.toLowerCase() === ANSWER_INK ? 0.45 : 0.3}"/>${numSvg(r.frac.den, axis + 0.55 + fs * 0.728 + (rooted(r.frac.den) ? ROOT_DEN_DROP : 0))}</g>`,
+      );
+      at += w;
+      continue;
+    }
     out.push(
       `<g data-fraction="stacked">${part(r.frac.num, cx, axis - 0.55, bold)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${bold || fill.toLowerCase() === ANSWER_INK ? 0.45 : 0.3}"/>${part(r.frac.den, cx, axis + 0.55 + fs * 0.728, bold)}</g>`,
     );

@@ -598,7 +598,7 @@ function wrapNote(words: NoteWord[], width: number): NoteWord[][] {
 function split(src: string, tone: NoteWord["tone"], bold = false, maths = false): NoteWord[] {
   const words: Line[] = [[]];
   for (const r of parseRuns(src.trim(), bold ? "bold" : "regular", maths)) {
-    if (r.frac) {
+    if (r.frac || r.root) {
       words[words.length - 1].push(r);
       continue;
     }
