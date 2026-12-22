@@ -33,7 +33,12 @@ export function GraphExchange({
   onBusyChange,
   about,
   worked,
+  answers,
+  both,
 }: {
+  /** The answers copy (lines and points pupils draw, in red) and the ZIP of both copies. */
+  answers?: { svg: FileMenuItem; png: FileMenuItem; pdf?: FileMenuItem; note?: string };
+  both?: FileMenuItem;
   document: GraphDocument;
   onImport: (d: GraphDocument) => void;
   /** "Title and note…" (U34), from `useTitleNote`. */
@@ -182,6 +187,8 @@ export function GraphExchange({
           svg: imageAction("Download SVG"),
           png: imageAction("Download PNG (600 ppi)"),
           pdf: imageAction("Download PDF (actual size)"),
+          answers,
+          both,
           save: {
             disabled: !enabled,
             action: () => {

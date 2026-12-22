@@ -15,7 +15,7 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import {
   useCallback,
@@ -66,7 +66,7 @@ import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visib
 import { InspectorEditor } from "./InspectorEditor";
 import "./value-graph.css";
 import "../site/settings-kit.css";
-import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName } from "../editor-kit";
+import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
 type Selection =
@@ -1357,12 +1357,9 @@ export default function ValueGraphPage({
                   active={active}
                   disabled={blocked || !!pending}
                   onUse={(resource, title) => {
-                    ask(
-                      `Open ${title}?`,
-                      "This replaces the current resource. You can undo this.",
-                      () => commit(resource),
-                    );
-                    setExamplePreview(resource);
+                    // Loads at once; the toolbar's notice offers Undo (USE-55).
+                    commit(resource, exampleStep(title));
+                    setSelection(null);
                   }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
@@ -1375,16 +1372,10 @@ export default function ValueGraphPage({
               canRedo={!blocked && !!history.future.length}
               onUndo={undo}
               onRedo={redo}
-              onReset={() =>
-                ask(
-                  "Reset this resource?",
-                  "Replace with the June 2018 scaffold. You can undo this.",
-                  () => {
-                    commit(freshValueGraph(), stepName("Reset this resource?"));
-                    setSelection(null);
-                  },
-                )
-              }
+              onReset={() => {
+                commit(freshValueGraph(), stepName("Reset this resource?"));
+                setSelection(null);
+              }}
               resetDisabled={blocked}
               exportDisabled={blocked || !!renderError}
               menuDisabled={blocked}
@@ -1431,6 +1422,13 @@ export default function ValueGraphPage({
                   action: () => download(envelope, "pdf"),
                   disabled: blocked || !!renderError,
                   success: "PDF download started.",
+                },
+                // The table keeps no hidden answers (ALG-03): the answers copy matches the pupil copy, and says so.
+                answers: {
+                  note: "This tool keeps no saved answers, so it matches the pupil copy. For a worked copy use Fill blank values, Plot and Draw curve, download, then Undo.",
+                  svg: { action: () => download(envelope, "svg", true), disabled: blocked || !!renderError, success: "Answers SVG download started." },
+                  png: { action: () => download(envelope, "png", true), disabled: blocked || !!renderError, success: "Answers PNG download started." },
+                  pdf: { action: () => download(envelope, "pdf", true), disabled: blocked || !!renderError, success: "Answers PDF download started." },
                 },
                 save: {
                   action: () => download(envelope, "json"),
@@ -1910,7 +1908,7 @@ export default function ValueGraphPage({
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={m.widthCm} height={m.heightCm} />}
+              size={<CopyStatus teacher={false} count={{ spaces: ySpaces.length, answered: 0 }} noAnswerModel="answers are not saved here" width={m.widthCm} height={m.heightCm} />}
               status={message}
               hint={
                 <EditorHint tool="value-table-graph">

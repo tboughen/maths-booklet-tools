@@ -13,7 +13,8 @@ import { answerSize } from "./export/worked";
 import { TITLE_NOTE_STEP } from "./site/titleNoteData";
 import { useGraphDrafts } from "./components/useGraphDrafts";
 import { newBrowserGraph } from "./domain/browserGraph";
-import { ResourceSize } from "./site/ResourceSize";
+import { CopyStatus } from "./site/CopyStatus";
+import { answersCopyNote } from "./site/pupilSpaces";
 import { formatResourceSize } from "./site/resourceSizeFormat";
 import { getExportMetrics } from "./export/svg";
 import { RatioDialog } from "./ratio-table/RatioDialog";
@@ -69,8 +70,9 @@ import {
   downloadDiagramPdf,
   downloadDiagramPng,
   downloadDiagramSvg,
+  downloadDiagramBoth,
 } from "./export/clipboard";
-import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName } from "./editor-kit";
+import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, exampleStep } from "./editor-kit";
 
 
 interface ToastState {
@@ -632,9 +634,9 @@ export default function App({ active = true }: { active?: boolean }) {
     if (locked()) return;
     const meaningfulDocument = { ...document, selectedObjectId: null };
     // The same in-page confirmation as every other editor; nothing to confirm for an untouched graph.
-    if (!sameDocument(meaningfulDocument, newBrowserGraph()))
-      setPendingReset(true);
-    else confirmReset();
+    // Start again happens at once; the toolbar's notice offers Undo (USE-55, ALG-19).
+    void meaningfulDocument;
+    confirmReset();
   }
 
   function confirmReset() {
@@ -696,7 +698,14 @@ export default function App({ active = true }: { active?: boolean }) {
                   examples={graphGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource) => setPendingExample(resource)}
+                  onUse={(resource, title) => {
+                    // Loads at once; the toolbar's notice offers Undo (USE-55).
+                    if (locked()) return;
+                    commit({ ...resource, selectedObjectId: null }, exampleStep(title));
+                    setTool("select");
+                    setEquationOpen(false);
+                    setEditingEquationId(null);
+                  }}
                   onWorked={(resource) => commit({ ...resource, selectedObjectId: null }, "use worked version")}
                 />
               }
@@ -729,6 +738,13 @@ export default function App({ active = true }: { active?: boolean }) {
               enabled={active && !blocked}
               active={active}
               onBusyChange={setCopying}
+              answers={{
+                note: answersCopyNote({ spaces: drawnByPupils, answered: drawnByPupils }),
+                svg: { disabled: blocked, action: () => { if (locked()) throw Error("Apply or cancel unfinished input first."); return downloadDiagramSvg(document, "answer"); }, success: "Answers SVG download started." },
+                png: { disabled: blocked, action: () => { if (locked()) throw Error("Apply or cancel unfinished input first."); return downloadDiagramPng(document, "answer"); }, success: "Answers PNG download started." },
+                pdf: { disabled: blocked, action: () => { if (locked()) throw Error("Apply or cancel unfinished input first."); return downloadDiagramPdf(document, "answer"); }, success: "Answers PDF download started." },
+              }}
+              both={{ disabled: blocked, action: () => { if (locked()) throw Error("Apply or cancel unfinished input first."); return downloadDiagramBoth(document); }, success: "Pupil and answers ZIP download started." }}
               imageActions={[
                 {
                   label: "Download SVG",
@@ -832,7 +848,10 @@ export default function App({ active = true }: { active?: boolean }) {
               onZoom={setPreviewZoom}
               scale={viewScale}
               size={
-                <ResourceSize
+                <CopyStatus
+                  teacher={false}
+                  // A line or point pupils draw is a pupil space; the object itself is its answer.
+                  count={{ spaces: drawnByPupils, answered: drawnByPupils }}
                   width={exportMetrics.widthCm}
                   height={exportMetrics.heightCm}
                 />

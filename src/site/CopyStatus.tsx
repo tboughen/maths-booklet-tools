@@ -14,6 +14,7 @@ export function CopyStatus({
   pending,
   error,
   onAddAnswer,
+  noAnswerModel,
 }: {
   /** Show answers is on: the screen shows the teacher copy. */
   teacher: boolean;
@@ -24,8 +25,10 @@ export function CopyStatus({
   error?: boolean;
   /** What "Add one" does. By default it opens the first flagged pupil space on the drawing. */
   onAddAnswer?: () => void;
+  /** For a tool that cannot save answers for its pupil spaces: said in place of the flag, with no "Add one". */
+  noAnswerModel?: string;
 }) {
-  const missing = missingAnswerWords(count);
+  const missing = noAnswerModel && count.spaces > count.answered ? "" : missingAnswerWords(count);
   return (
     <>
       <span className={`md-copy-status${teacher ? " md-copy-teacher" : ""}`} data-testid="copy-status">
@@ -33,6 +36,7 @@ export function CopyStatus({
         <b>{teacher ? "Teacher copy" : "Pupil copy"}</b>
         {teacher && <span className="md-copy-part">answers showing</span>}
         <span className="md-copy-part">{pupilSpaceWords(count)}</span>
+        {noAnswerModel && count.spaces > count.answered && <span className="md-copy-part">{noAnswerModel}</span>}
       </span>
       <ResourceSize width={width} height={height} pending={pending} error={error} />
       {missing && (
