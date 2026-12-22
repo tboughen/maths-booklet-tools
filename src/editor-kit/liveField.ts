@@ -55,10 +55,12 @@ export interface LiveFieldOptions {
   /** Use the typed text. Throw an Error with the teacher-worded reason when it cannot be used. */
   apply: (text: string) => void;
   store?: LiveDraftStore;
+  /** Changing it drops the draft of a field that is not being typed in (a group applied together). */
+  resetKey?: unknown;
 }
 
 /** The live field behaviour, for any text input. Spread `inputProps` on the input; show `message` under it. */
-export function useLiveField({ id, value, apply, store }: LiveFieldOptions) {
+export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOptions) {
   const [own, setOwn] = useState<LiveDraft | undefined>();
   const draft = store ? store.get(id) : own;
   const latest = useRef({ draft, store, apply, value });
@@ -80,6 +82,13 @@ export function useLiveField({ id, value, apply, store }: LiveFieldOptions) {
   useEffect(() => {
     if (!focused.current && latest.current.draft && !latest.current.draft.error) put(undefined);
   }, [value, put]);
+
+  useEffect(() => {
+    if (!focused.current && latest.current.draft) {
+      window.clearTimeout(timer.current);
+      put(undefined);
+    }
+  }, [resetKey, put]);
 
   const reveal = useCallback(() => {
     window.clearTimeout(timer.current);
