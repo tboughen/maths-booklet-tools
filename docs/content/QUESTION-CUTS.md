@@ -102,3 +102,18 @@ Its `codes` are the Sparx topics the bank scheme links to its objectives, so it 
 GCSE questions on the same topic; the Collection filter's "KS2 tests" option shows or hides them.
 KS2 questions are non-calculator, stored as tier F and shown as "KS2"; papers are named
 "KS2 2026 Paper 2" and found by searching "KS2 2026".
+
+## Entry Level Certificate papers
+
+The ELC maths specimen and sample assessment papers (Pearson Edexcel; Entry 1, 2 and 3 tests and the
+tasks) live in the bank folder `elc-2026-12/`, in the same file layout, and join the catalogue as
+collection `elc` through `scripts/bank/add-elc.py` (120 questions, 130 parts, 10 papers, December
+2026). Each part keeps the ELC content refs (`sourceCodes`) and its Entry level (`entryLevel`); its
+`codes` are the GCSE topic codes two blind taggers agreed, so it is listed beside the GCSE questions
+on the same topic. Each question keeps its paper title (`paperTitle`) and, when a task question needs
+an earlier question of the same paper, that question's id in `contextQuestions` (shown in the Question
+Bank as "Uses question 1 of this paper as context"). ELC questions are stored as tier F and shown as
+"ELC"; the Collection filter's "ELC" option shows only them, and like KS2 they are included in the
+default "All sources" view. Papers sort after KS2 and are named by set and title ("ELC Specimen
+Entry 1 test", "ELC SAMs Task"); searching "ELC" or "entry level" finds them, narrowed by "specimen",
+"SAMs", "entry 3", "calculator" or "task".

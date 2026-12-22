@@ -1,4 +1,4 @@
-import { questionEligible, questionIdentity, type BankCatalogue, type BankListQuestion, type BankRoute } from "./model";
+import { collectionKind, questionEligible, questionIdentity, type BankCatalogue, type BankListQuestion, type BankRoute } from "./model";
 
 export type PaperFilters = Pick<BankRoute, "tier" | "collection" | "calculator" | "crossover" | "revision">;
 export interface Coverage<Q extends BankListQuestion = BankListQuestion> {
@@ -26,7 +26,7 @@ export function catalogueCoverage<Q extends BankListQuestion>(catalogue: BankCat
         const found = index.get(code) || new Set<string>(); found.add(key); index.set(code, found);
       }
     }
-    const mock = /^mock/i.test(q.collection), series = q.paperId.replace(/_(?:[123][FH]|P\d)$/, "");
+    const mock = /^mock/i.test(q.collection), series = collectionKind(q) === "elc" ? q.set : q.paperId.replace(/_(?:[123][FH]|P\d)$/, ""); // ELC paper ids carry no paper number
     (mock ? mockSeries : examSeries).add(series);
     (mock ? mockPapers : examPapers).add(q.paperId);
   }
