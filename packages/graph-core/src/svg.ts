@@ -1020,10 +1020,9 @@ export function coordinatesAnchor(
   if (!object.coordinates) return null;
   const fontSize = AXIS_LABEL_FONT_SIZE * (unitsPerCm / UNITS_PER_CM);
   if (object.coordinatesSide) {
-    // Apart from the name, on the chosen side of the cross, kept inside the plot.
+    // Apart from the name, on the chosen side of the cross.
     const side = object.coordinatesSide;
-    const width = coordinatesWidth(object, unitsPerCm, axes, true),
-      height = fontSize * 1.2;
+    const height = fontSize * 1.2;
     const p = coordinateToSvg(object.position, layout);
     const gapX = 0.18 * unitsPerCm, gapY = 0.16 * unitsPerCm;
     const anchor = side.endsWith("left") ? ("end" as const) : side.endsWith("right") ? ("start" as const) : ("middle" as const);

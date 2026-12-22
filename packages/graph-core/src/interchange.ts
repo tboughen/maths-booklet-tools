@@ -97,9 +97,7 @@ const nameInput = z
   .describe(
     "Exam-style name printed beside the object: a capital letter, optional prime and optional subscript number (A, B, P′, L, L1, L2). Lines print bold (L₁), points italic beside their cross (A).",
   );
-const nameStyleSchema = z
-  .enum(["bold", "italic", "upright"])
-  .describe("Overrides the name's style. Default: lines bold, points italic, shapes and regions upright.");
+const nameStyleSchema = z.enum(["bold", "italic", "upright"]);
 const MAX_TEXTS = 20;
 export const MAX_CAPTION_LENGTH = 120;
 const oneLine = (max: number) =>
@@ -112,15 +110,15 @@ const oneLine = (max: number) =>
 const textStyleSchema = z.enum(["italic", "bold"]);
 const originPositionSchema = z
   .enum(["below-left", "below-right", "above-left", "above-right"])
-  .describe("Where the origin mark sits beside the crossing. Default: Edexcel placement (below-left, or in the 0's place).");
+  .describe("Origin mark beside the crossing; default Edexcel placement.");
 const squareMmSchema = z
   .number()
   .refine(isSquareMm, "Use a square of 4 to 20 mm, to 0.1 mm.")
-  .describe("Printed size of one grid square in mm (default 10). Exam grids are often 8. Text keeps its size.");
+  .describe("Grid square in mm, default 10.");
 const halosSchema = z
   .literal(false)
-  .describe("false: no white boxes behind axis numbers and no white outline round text, so grid and plotted lines run through them.");
-const captionSchema = oneLine(MAX_CAPTION_LENGTH).describe("One line printed centred under the graph. *word* italic, **word** bold.");
+  .describe("false: no white boxes or outlines behind text.");
+const captionSchema = oneLine(MAX_CAPTION_LENGTH).describe("One line under the graph.");
 const answerOnlyInput = z
   .boolean()
   .optional()
@@ -173,7 +171,7 @@ export const axisSchema = z
       .max(MAX_LABEL_EVERY)
       .optional()
       .describe("Number every nth 1 cm line from the origin. Omit for every line (every second line at 0.5 a square)."),
-    numbersHidden: z.literal(true).optional().describe("No numbers on this axis, as a histogram with no frequency density scale."),
+    numbersHidden: z.literal(true).optional(),
     format: z
       .enum(["number", "time"])
       .optional()
@@ -235,14 +233,14 @@ const gradientTriangleInput = z
   .describe("A right-angled gradient triangle drawn with dashed legs between the line and a horizontal and vertical leg. Not for vertical or horizontal lines.");
 const textInput = z
   .object({
-    at: inputCoordinate.describe("The point the text sits beside (or is centred on), in graph units; may be off the grid."),
-    text: oneLine(MAX_LABEL_TEXT_LENGTH).describe("Free text, such as \"Graph A\" or \"y = f(x)\". *word* italic, **word** bold."),
-    side: labelSideSchema.optional().describe("Side of at the text sits on. Omit to centre it on at."),
-    style: textStyleSchema.optional().describe("The whole text italic or bold."),
-    answerOnly: z.boolean().optional().describe("true prints it only on the answers copy."),
+    at: inputCoordinate,
+    text: oneLine(MAX_LABEL_TEXT_LENGTH),
+    side: labelSideSchema.optional().describe("Omit to centre on at."),
+    style: textStyleSchema.optional(),
+    answerOnly: z.boolean().optional(),
   })
   .strict();
-const textsInput = z.array(textInput).max(MAX_TEXTS).describe("Free text labels anywhere on the graph, such as a curve's label beside it.");
+const textsInput = z.array(textInput).max(MAX_TEXTS).describe("Free text, such as a curve's label. *x* italic, **B** bold.");
 const textSaved = z
   .object({ at: coordinate, text: oneLine(MAX_LABEL_TEXT_LENGTH), side: labelSideSchema.optional(), style: textStyleSchema.optional(), answerOnly: z.literal(true).optional() })
   .strict();
@@ -365,8 +363,8 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         .describe(
           'Print the coordinates after the name, as A(2, 3): "show" prints them; "blank" leaves ( ……… , ……… ) for pupils to write ("write down the coordinates of A") and prints them only on the answers copy. Omit for none.',
         ),
-      nameSide: labelSideSchema.optional().describe("Side of the cross the name prints on. Omit to place it automatically."),
-      coordinatesSide: labelSideSchema.optional().describe("Print the coordinates apart from the name, on this side of the cross."),
+      nameSide: labelSideSchema.optional(),
+      coordinatesSide: labelSideSchema.optional().describe("Coordinates apart from the name, on this side."),
       answerOnly: answerOnlyInput,
     })
     .strict(),
@@ -983,12 +981,12 @@ const operationSchema = z.discriminatedUnion("op", [
       grid: gridSchema.optional(),
       axesHidden: z.boolean().optional().describe("true: a plain grid with no axes; false: draw the axes."),
       originLabel: originLabelSchema.optional(),
-      originPosition: originPositionSchema.nullable().optional().describe("null restores the default placement."),
-      squareMm: squareMmSchema.nullable().optional().describe("null restores 10 mm."),
-      halos: z.boolean().optional().describe("false removes number boxes and text outlines; true restores them."),
+      originPosition: originPositionSchema.nullable().optional(),
+      squareMm: squareMmSchema.nullable().optional(),
+      halos: z.boolean().optional(),
     })
     .strict(),
-  z.object({ op: z.literal("set_texts"), texts: textsInput.describe("Replaces every free text; [] removes them.") }).strict(),
+  z.object({ op: z.literal("set_texts"), texts: textsInput }).strict(),
   z.object({ op: z.literal("set_caption"), caption: captionSchema.nullable() }).strict(),
   z
     .object({

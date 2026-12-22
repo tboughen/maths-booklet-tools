@@ -81,7 +81,7 @@ describe("3. name styles, free text and a caption", () => {
     const round = validateEnvelope(JSON.parse(canonicalEnvelope(e)));
     expect(round.document.texts).toEqual([{ at: { x: 1, y: 1 }, text: "T" }]);
     expect(round.document.caption).toBe("C");
-    expect(round.document.objects[0].nameStyle).toBe("upright");
+    expect((round.document.objects[0] as { nameStyle?: string }).nameStyle).toBe("upright");
     const revised = await reviseGraph({ envelope: e, baseHash: await graphHash(e), operations: [{ op: "set_texts", texts: [] }, { op: "set_caption", caption: null }] });
     expect(revised.document.texts).toBeUndefined();
     expect(revised.document.caption).toBeUndefined();
