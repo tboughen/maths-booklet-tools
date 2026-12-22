@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hubOf, liveToolGroups, liveToolLinks, readSection, siteHubs, siteSections } from "./registry";
-import { LIVE_TOOLS, readLiveState } from "../live/liveLinks";
+import { readLiveState } from "../live/liveLinks";
+import { LIVE_TOOLS } from "../live/liveToolList";
 
 const at = (href: string) => new URL(href, "https://mathsdock.co.uk");
 

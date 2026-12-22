@@ -26,6 +26,7 @@ from papercut.common import write_json
 pymupdf.TOOLS.mupdf_display_errors(False)
 from papercut.extract import extract
 from papercut.segment import cut as segment
+from papercut.tails import trim as trim_tails
 from papercut.geometry import Paper
 from papercut.checks import check
 from papercut.assets import write_unit
@@ -84,6 +85,7 @@ def run(job, out, assets=True):
                     q.update(extra)
                     q['flags'] = []  # a person or reviewer has decided this question
                     q['reviewed'] = True
+        spec = trim_tails(paper, spec)  # A level: answer lines and Total after the last mark out, figures kept
         codes = {int(k): v for k, v in (job.get('codes') or {}).items()}
         cat = catmod.load(job['catalogue'], pid) if job.get('catalogue') else {}
         if cat:

@@ -18,8 +18,8 @@ REF_PART = re.compile(r'part \(([a-h])\)(?:\s*\((i{1,3}|iv|v)\))?', re.I)
 REF_ROMAN = re.compile(r'answer to \((i{1,3}|iv|v)\)', re.I)
 NEEDS_ANSWER = re.compile(r'(your (answer|graph|diagram|table|drawing|line|curve|sketch|working)|use your|hence)', re.I)
 REF_ANY = re.compile(r'\b(hence|previous(ly)?|earlier|(shown|given|found|from|in|see) above)\b', re.I)
-CONTINUED = re.compile(r'^Question \d+ continued$', re.I)
-HEADING = re.compile(r'^(Question \d+ continued|Part \d+( \(.*\))?|TASK:.*|Task\s*[–-].*|Section [A-Z0-9]+.*)$', re.I)
+CONTINUED = re.compile(r'^Question \d+ continued\.?$', re.I)  # October 2021 prints 'continued.'
+HEADING = re.compile(r'^(Question \d+ continued\.?|Part \d+( \(.*\))?|TASK:.*|Task\s*[–-].*|Section [A-Z0-9]+.*)$', re.I)
 FURNITURE = re.compile(r'^(DO NOT WRITE IN THIS AREA|\.+|_+|Turn over|BLANK PAGE|Answer ALL questions.*|'
                        r'Write your answers in the spaces provided\.?|TOTAL FOR (PAPER|TASK).*)$', re.I)
 
@@ -130,7 +130,12 @@ def cut(paper, first_page=None):
                 lab = (letter + f'({m.group(2)})') if letter else m.group(2)
                 # a bare letter label immediately followed by (i): the letter row has no mark -> replace
                 if labels and labels[-1][1] == letter and not any(rows[x]['mark'] for x in range(labels[-1][0], j)):
-                    labels[-1] = (labels[-1][0], lab)
+                    if m.group(2) == 'i':
+                        labels[-1] = (labels[-1][0], lab)
+                    else:
+                        # '(a) Find (i) ...' then '(ii) ...': the letter row holds (i); (i) and (ii) share a mark
+                        labels[-1] = (labels[-1][0], f'{letter}(i)')
+                        labels.append((j, lab))
                 else:
                     labels.append((j, lab))
         letters = [l[1][0] for l in labels if l[1][0] in 'abcdefgh']

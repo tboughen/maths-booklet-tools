@@ -3,6 +3,7 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import type { BankQuestion, BankView, ViewRole } from "./model";
 import { resolveBankAssetUrl } from "./assetUrl";
 import { questionResource } from "./resources";
+import { GCSE_SOURCE } from "./qualifications";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 const documents = new Map<string, Promise<PDFDocumentProxy>>();
@@ -95,22 +96,22 @@ export function downloadBlob(blob: Blob, name: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export async function questionImage(question: BankQuestion, role: ViewRole, view: BankView, wholeQuestion: boolean): Promise<Blob> {
+export async function questionImage(question: BankQuestion, role: ViewRole, view: BankView, wholeQuestion: boolean, source = GCSE_SOURCE): Promise<Blob> {
   const resource = questionResource(question, role);
   const path = wholeQuestion && role === "question" ? question.printPdf : resource.pdf;
   const pageNumbers = wholeQuestion ? Array.from({length: (await loadPdf(path)).numPages}, (_, i) => i + 1) : [view.page];
-  return stackImage(pageNumbers.map(page => ({pdf: path, view: {page}})), `${question.source} · ${role !== "question" ? resource.label : wholeQuestion ? "Whole question" : view.label}`, "centre");
+  return stackImage(pageNumbers.map(page => ({pdf: path, view: {page}})), `${question.source} · ${role !== "question" ? resource.label : wholeQuestion ? "Whole question" : view.label}`, "centre", source);
 }
 
 /** A PNG of the given pages stacked in order, with the source caption underneath. */
-export async function stackImage(items: {pdf: string; view: {page: number}}[], caption: string, align: "left" | "centre" = "left"): Promise<Blob> {
+export async function stackImage(items: {pdf: string; view: {page: number}}[], caption: string, align: "left" | "centre" = "left", source = GCSE_SOURCE): Promise<Blob> {
   const pages: HTMLCanvasElement[] = [];
   for (const item of items) pages.push(await renderPage(item.pdf, item.view.page, 300 / 72));
-  return stackCanvases(pages, caption, align);
+  return stackCanvases(pages, caption, align, source);
 }
 
-/** Pictures stacked in order on white, 40 px apart, with the source caption underneath, as a PNG. */
-export function stackCanvases(pages: HTMLCanvasElement[], caption: string, align: "left" | "centre" = "left"): Promise<Blob> {
+/** Pictures stacked in order on white, 40 px apart, with the source caption and qualification underneath, as a PNG. */
+export function stackCanvases(pages: HTMLCanvasElement[], caption: string, align: "left" | "centre" = "left", source = GCSE_SOURCE): Promise<Blob> {
   const width = Math.max(...pages.map(p => p.width));
   const gap = 40;
   const footer = 104;
@@ -126,6 +127,6 @@ export function stackCanvases(pages: HTMLCanvasElement[], caption: string, align
   context.fillStyle = "#253e59"; context.font = "28px Arial";
   context.fillText(caption, 24, height - 50, width - 48);
   context.fillStyle = "#536579"; context.font = "23px Arial";
-  context.fillText("Edexcel GCSE Mathematics · Original source notation retained", 24, height - 18, width - 48);
+  context.fillText(`${source} · Original source notation retained`, 24, height - 18, width - 48);
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("The image could not be exported.")), "image/png"));
 }

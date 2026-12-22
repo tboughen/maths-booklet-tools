@@ -6,7 +6,7 @@ from .common import shrink_row, contains, inter_area
 from .render import seg_image
 
 PAPER_FURNITURE = re.compile(
-    r'(DO NOT WRITE IN THIS AREA|\.+|_+|Turn over|TOTAL FOR .*|Question \d+ continued|\*?[PS]\d+.*|Answer ALL questions.*|'
+    r'(DO NOT WRITE IN THIS AREA|\.+|_+|Turn over|TOTAL FOR .*|Question \d+ continued\.?|\*?[PS]\d+.*|Answer ALL questions.*|'
     r'Write your answers in the spaces provided\.?|You must (write down all the stages in|show all) your working\.?|'
     r'You are not allowed to use a calculator\.?|You can use a calculator\.?|Do NOT write on this page.*|BLANK PAGE|'
     r'\(Total for Part \d+ is \d+ marks?\)|Part \d+( \([^)]*\))?|TASK:.*|Task\s*[–-].*|Section [A-Z0-9]+.*)', re.I)
@@ -109,9 +109,11 @@ def check(P, U, spec, expected=None):
             if exp and sum(marks) != exp:
                 flag(u['key'], f'grey marks {marks} but expected {exp}')
     # coverage: every content row on question pages belongs to a whole question
-    qpages = {s['page'] for u in U if u['kind'] == 'question' for s in u['segments']}
+    qpages = {s['page'] for u in U if u['kind'] == 'question' for s in u['segments'] if not s.get('figure')}
+    left_out = {i for q in spec['questions'] for i in q.get('left_out', [])}  # tails.trim: on purpose
     for row in P.p['rows']:
-        if row['page'] not in qpages or row['id'] in owned_rows or row.get('parent') in owned_rows:
+        if row['page'] not in qpages or row['id'] in owned_rows or row.get('parent') in owned_rows \
+                or (row.get('parent') or row['id']) in left_out:
             continue
         inn = P.inner(row['page'])
         b = row['bbox']

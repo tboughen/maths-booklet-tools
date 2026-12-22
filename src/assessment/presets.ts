@@ -22,7 +22,7 @@ export function assessmentPresets(catalogue: BankCatalogue): AssessmentPreset[] 
   const standard = papers.map(id => {
     const questions = catalogue.questions.filter(q => q.paperId === id).sort((a, b) => a.number - b.number);
     const match = id.match(/^1MA1_(JUN|NOV)_(\d{4})_([123])([FH])$/), mock = id.match(/^1MA1_MOCK_SET_(\d+)_([123])([FH])$/);
-    const tier = questions[0].tier, tierName = tier === "H" ? "Higher" : "Foundation";
+    const tier = questions[0].tier === "H" ? "H" as const : "F" as const, tierName = tier === "H" ? "Higher" : "Foundation";
     const name = match ? `${months[match[1]]} ${match[2]} — Paper ${match[3]} — ${tierName}` : mock ? `Mock set ${Number(mock[1])} — Paper ${mock[2]} — ${tierName}` : questions[0].source.replace(/ Q\d+.*$/, "");
     return { id, name, tier, group: mock ? "Mock papers" as const : "Exam papers" as const, marks: questions.reduce((n, q) => n + q.marks, 0), sourcePaperId: id,
       items: questions.map(q => ({ label: `Q${q.number}`, marks: q.marks, codes: q.codes, questionId: q.id })),
