@@ -2,7 +2,7 @@ import { aboutShape } from "../../envelope-core/src/about";
 import { z } from "zod";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { defineEnvelope } from "../../envelope-core/src/index";
-import { armNote, NORTH_LINE_MIN_MM } from "../../envelope-core/src/measure-lines";
+import { armRule, easiestLevel, NORTH_LINE_MIN_MM } from "../../envelope-core/src/measure-lines";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "construction-1" as const;
@@ -873,6 +873,30 @@ export function pointByBearing(
   return validate(n);
 }
 
+/**
+ * Adds the bearing of `to` from `from` as one well-formed unit (audit GEO-23): it reuses a north line already at `from`
+ * (a north line object, or another bearing's own) instead of drawing a second one over it, and it joins `from` to `to`
+ * with a line unless one is already there. The joining line takes the bearing's role, so an answer bearing adds
+ * nothing to the pupil copy. Nothing is measured: the label stays empty until Measure is pressed.
+ */
+export function addBearing(e: Envelope, o: { from: string; to: string; role?: Role; label?: Label }): Envelope {
+  const n = structuredClone(e),
+    d = n.document;
+  requirePoint(d, o.from);
+  requirePoint(d, o.to);
+  if (o.from === o.to) throw Error("Choose two different points for a bearing.");
+  const role = o.role ?? "given";
+  const pointRole = (ref: string) => pointById(d, ref)!.role;
+  // A given bearing cannot reuse a north line that only the answers copy shows.
+  const usable = (x: Obj) => role === "answer" || x.role === "given";
+  const hasNorth = d.objects.some((x) => usable(x) && ((x.type === "north" && x.at === o.from) || (x.type === "bearing" && x.northLine && x.from === o.from)));
+  const joined = d.objects.some((x) => x.type === "segment" && !x.group && ((x.from === o.from && x.to === o.to) || (x.from === o.to && x.to === o.from)));
+  const lineRole: Role = role === "answer" || pointRole(o.from) === "answer" || pointRole(o.to) === "answer" ? "answer" : "given";
+  if (!joined) d.objects.push(segment(freshId(d, "s"), o.from, o.to, { role: lineRole }));
+  d.objects.push({ id: freshId(d, "bearing"), type: "bearing", from: o.from, to: o.to, northLine: !hasNorth, label: o.label ?? label(""), role: role === "given" && lineRole === "answer" ? "answer" : role });
+  return validate(n);
+}
+
 /** Writes the measured length of a segment (in a scale's units) into its label. */
 export function measureSegment(e: Envelope, sid: string, scale: { cm: number; per: number; unit: string } = { cm: 1, per: 1, unit: "cm" }): Envelope {
   const n = structuredClone(e),
@@ -1401,15 +1425,26 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
   return out.map((t) => ({ ...t, arms: t.arms.map((v) => Math.round(v * 10) / 10) as [number, number] }));
 }
 
-/** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure (rule N43). */
+/**
+ * Teacher words for lines too short to measure (audit GEO-24): what to do first, the levels after, and no rule codes or
+ * fractions of a millimetre.
+ */
+function shortLinesNote(what: string, arms: readonly [number, number], north = false): string | null {
+  const best = easiestLevel(arms, north);
+  if (best === "supported") return null;
+  const lengthen = north ? "Lengthen the north line or the line to the point" : "Lengthen its lines";
+  if (!best) return `${what}: the lines are too short to measure with a protractor. ${lengthen}: Exam level needs ${armRule("exam", north)}, Supported level ${armRule("supported", north)}.`;
+  return `${what}: the lines are long enough for Exam and Standard level, but short for Supported level (Year 7). ${lengthen} to ${armRule("supported", north)} for Year 7.`;
+}
+/** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure. */
 export const measureNotes = (e: Envelope): string[] =>
   measureArms(e.document).flatMap(({ id, what, arms, ownNorth, north }) => {
-    const note = armNote(what, arms, north),
+    const note = shortLinesNote(what, arms, north),
       o = objectById(e.document, id);
     // A bearing's own north line is drawn 15 to 24 mm long; a north line object sets its own length.
     const shortNorth = ownNorth && o?.type === "bearing" && arms[0] < NORTH_LINE_MIN_MM.supported && arms[0] <= arms[1];
     const at = o?.type === "bearing" ? pointById(e.document, o.from)?.label.text.trim() || o.from : "";
-    return !note ? [] : shortNorth ? `${note} Draw a north line object at ${at} instead of the bearing's own north line: 5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level.` : note;
+    return !note ? [] : shortNorth ? `${note} The bearing's own north line is short: add a north line at ${at} (5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level).` : note;
   });
 
 /** Tests whether a point (in cm, y up) meets every rule of a region. */
