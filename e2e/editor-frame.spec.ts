@@ -14,7 +14,9 @@ const frame = (page: Page) =>
     const foot = box(".site-page:not([hidden]) .editor-card > .editor-foot");
     // The Start from strip (campaign change 3, 22 Dec 2026) is screen-only room above the stage that the teacher can hide.
     const strip = document.querySelector(".site-page:not([hidden]) .editor-card .start-from")?.getBoundingClientRect().height ?? 0;
-    return { page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height, strip };
+    // The answer status line (campaign change 1, 22 Dec 2026) gives the foot note a row of its own, so the foot strip is two rows wherever it shows.
+    const status = !!document.querySelector(".site-page:not([hidden]) .editor-card > .editor-foot .md-copy-status");
+    return { page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height, strip, status };
   }, STAGE);
 
 for (const tool of toolIds)
@@ -28,11 +30,13 @@ for (const tool of toolIds)
     expect(at.settingsBottom).toBeLessThanOrEqual(1080);
     expect(at.stageBottom).toBeLessThanOrEqual(1080);
     // Two tools keep their own entry grid under the diagram; the rest give it nearly everything.
-    // A Start from strip shares that room with the stage; hiding it gives the stage the rest.
-    expect(at.stage + at.strip).toBeGreaterThanOrEqual(["two-way-table", "sample-space"].includes(tool) ? 480 : 800);
+    // A Start from strip shares that room with the stage; hiding it gives the stage the rest. The status line's
+    // second foot row is the only other room the stage gives up.
+    const footRow = 40, secondRow = at.status ? at.foot - footRow : 0;
+    expect(at.stage + at.strip + secondRow).toBeGreaterThanOrEqual(["two-way-table", "sample-space"].includes(tool) ? 480 : 800);
     expect(at.strip, "the Start from strip stays one row of cards").toBeLessThanOrEqual(150);
     expect(Math.abs(at.footTop - at.stageBottom), "the foot strip is straight under the stage").toBeLessThanOrEqual(1);
-    expect(at.foot, "one row at this width").toBeLessThanOrEqual(40);
+    expect(at.foot, at.status ? "controls and status line in one row, the note in a second" : "one row at this width").toBeLessThanOrEqual(at.status ? 2 * footRow : footRow);
   });
 
 test.describe("a message in the foot strip", () => {
@@ -214,10 +218,13 @@ test("on a tall window long settings scroll under the diagram, which stays where
   await page.setViewportSize({ width: 1080, height: 1920 });
   await page.goto("/tools/bar-model");
   await expect(page.locator(STAGE)).toBeVisible();
+  // Bar modelling's rarer settings are folded under More options (campaign change 3); opened, they are longer than the room left.
+  await page.locator(".site-page:not([hidden]) .inspector-stack .md-fold-toggle", { hasText: "More options" }).click();
   const before = await tall(page);
   expect(before.workspace.scroll, "Bar modelling's settings are longer than the room left").toBeGreaterThan(100);
   const shown = page.locator(".site-page:not([hidden])");
-  const last = shown.locator(".inspector-stack button").last();
+  // The last button showing: closed folds inside More options keep theirs out of sight.
+  const last = shown.locator(".inspector-stack button:visible").last();
   await expect(last).not.toBeInViewport();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
@@ -241,12 +248,13 @@ test("on a tall window the action bar keeps its words, and gives them up only wh
   };
   // [width, height, tool, Examples and Start again show their words, the copy buttons show their icons]
   for (const [width, height, tool, examples, copyIcon] of [
-    [1080, 1920, "bar-model", true, true], [1000, 1300, "graph", true, true],
-    [1080, 1920, "elevations", false, true], [1037, 1400, "elevations", false, false], [1173, 1600, "elevations", true, true],
+    // Bar modelling and Elevations have an answers switch (Bar modelling's since campaign change 1); Cuboids and Graph do not.
+    [1080, 1920, "cuboids", true, true], [1000, 1300, "graph", true, true],
+    [1080, 1920, "elevations", false, true], [1080, 1920, "bar-model", false, true], [1037, 1400, "elevations", false, false], [1173, 1600, "elevations", true, true],
     // Exactly four fifths, a 1280 x 1024 monitor turned on its side, counts as tall.
-    [1024, 1280, "bar-model", true, true],
+    [1024, 1280, "cuboids", true, true],
     // Not tall: the steps of a wide window still apply.
-    [1080, 1100, "bar-model", false, false], [1279, 900, "bar-model", false, true], [1280, 900, "bar-model", true, true],
+    [1080, 1100, "cuboids", false, false], [1279, 900, "cuboids", false, true], [1280, 900, "cuboids", true, true],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`/tools/${tool}`);
@@ -260,7 +268,9 @@ test("on a tall window nothing done in the settings resizes the diagram", async 
   await expect(page.locator(STAGE)).toBeVisible();
   const before = await tall(page);
   const shown = page.locator(".site-page:not([hidden])");
-  for (const name of ["Precise axis ranges", "Exam-style axes and grid", "Print settings"]) await shown.locator(".inspector-stack summary").filter({ hasText: name }).click();
+  for (const name of ["Precise axis ranges", "Exam-style axes and grid"]) await shown.locator(".inspector-stack summary").filter({ hasText: name }).click();
+  // The print settings are in the More options fold (campaign change 3).
+  await shown.locator(".inspector-stack .md-fold-toggle", { hasText: "More options" }).click();
   const after = await tall(page);
   expect(after.workspace.scroll, "the settings are now longer than the room left").toBeGreaterThan(0);
   expect(after.card).toEqual(before.card);

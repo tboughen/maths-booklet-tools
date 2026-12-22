@@ -631,7 +631,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               onUndo={undo}
               onRedo={redo}
               onReset={() => {
-                applyNow(freshVenn(), "start again", "Started again from the example");
+                applyNow(freshVenn(), "reset diagram", "Started again from the example");
                 setStatement(STARTER_STATEMENT);
                 setStartId("starter");
                 startedAs.current = null;

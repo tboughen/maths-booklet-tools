@@ -45,7 +45,7 @@ import { FoldCard } from "../site/CardHelp";
 import { Eye } from "lucide-react";
 import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import "../site/settings-kit.css";
-import { handleUndoKeys, useDocumentHistory, type History as DocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep } from "../editor-kit";
+import { handleUndoKeys, useDocumentHistory, type History as DocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep, isNoticeStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 export type History = DocumentHistory<c.Envelope>;
 type LabelTarget =
@@ -652,10 +652,13 @@ export default function LessonBarModelPage({
     setShapeBox(null);
     // A typed reading belongs to the model it drew: a new model never takes its answers.
     setReading(null);
-    commit(envelope, label ?? (worked ? "use worked version" : title ? exampleStep(title) : "start again"));
+    // Start again is named as a reset step ("start a new model"), so it gets the toolbar's notice with Undo.
+    const step = label ?? (worked ? "use worked version" : title ? exampleStep(title) : "start a new model");
+    commit(envelope, step);
     setSelectedBar(envelope.document.bars[0].id);
     setSelectedParts([]);
-    setMessage(`${worked ? "Worked version" : title ? `“${title}”` : "A new model"} opened · Undo puts back your model`);
+    // An example or Start again already has the toolbar's notice with Undo: one notice, not two.
+    if (!isNoticeStep(step)) setMessage(`${worked ? "Worked version" : title ? `“${title}”` : "A new model"} opened · Undo puts back your model`);
   }
   /** Type the maths: draw what was read, structure and labels only, as one undoable step. */
   function drawReading(r: Reading, typed: string) {

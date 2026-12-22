@@ -45,7 +45,8 @@ const tools = [
     "maths-booklet-tools:venn:v1",
     "[data-testid=venn-resource]",
     ".vn-scroll",
-    "Use this diagram",
+    // Venn loads an example at once with Undo, like every tool on the shared undo toast (campaign change 2).
+    null,
   ],
   [
     "triangle",

@@ -114,7 +114,8 @@ test("file import, self-contained SVG and 600ppi PNG work in a real browser", as
   });
   await page.getByRole("button", { name: "Download" }).click();
   const svgDownload = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: /SVG/ }).click();
+  // The pupil copy's SVG; the Which copy? menu also offers the answers copy (campaign change 1).
+  await page.getByRole("menuitem", { name: "Download SVG", exact: true }).click();
   const svgFile = await svgDownload,
     svg = await readFile((await svgFile.path())!, "utf8");
   expect(svg).toContain("data:font/otf;base64,");
@@ -130,7 +131,7 @@ test("file import, self-contained SVG and 600ppi PNG work in a real browser", as
   await check.close();
   await page.getByRole("button", { name: "Download" }).click();
   const pngDownload = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: /PNG/ }).click();
+  await page.getByRole("menuitem", { name: "Download PNG (600 ppi)", exact: true }).click();
   const png = await readFile((await (await pngDownload).path())!);
   await (await pngDownload).saveAs(testInfo.outputPath("browser-print.png"));
   const metrics = getExportMetrics(documentFromEnvelope(incoming));

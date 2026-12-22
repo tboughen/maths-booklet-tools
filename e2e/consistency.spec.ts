@@ -178,9 +178,8 @@ for (const tool of tools) {
       const labels = () =>
         menu
           .getByRole("menuitem")
-          .evaluateAll((items) =>
-            items.map((i) => i.querySelector("strong")!.textContent),
-          );
+          // Every item is named by its aria-label; the Which copy? items show only a short format word.
+          .evaluateAll((items) => items.map((i) => i.getAttribute("aria-label")));
       // Download holds the pictures. Optional answers-copy downloads (U28) sit among them.
       const pictures = page.getByRole("button", {
         name: "Download",
@@ -708,7 +707,8 @@ test("quadratic source cards keep scaffolds and intentional errors, and worked v
         exact: true,
       })
       .click();
-    await page.getByRole("dialog").getByRole("button").last().click();
+    // Examples load at once with an Undo notice, not a confirm dialog (campaign change 2).
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     const saved = await download(page, "Save editable file");
     const document = JSON.parse(saved.toString()).document;
     if (example.name === "November 2017 error")

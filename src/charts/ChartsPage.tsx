@@ -910,7 +910,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               onUndo={undo}
               onRedo={redo}
               onReset={() => {
-                applyNow(fresh(), "start again", "Started again from the dual bar chart");
+                applyNow(fresh(), "reset diagram", "Started again from the dual bar chart");
                 setStartId("dual");
                 startedAs.current = null;
               }}
