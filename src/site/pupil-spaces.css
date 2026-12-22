@@ -1,4 +1,4 @@
-/* The honest answer model (PupilSpaces.tsx): the foot strip's status line and the teacher-only ghost round every
+/* The honest answer model (pupilSpaces.ts, CopyStatus.tsx): the foot strip's status line and the teacher-only ghost round every
    pupil space. Screen furniture only: none of it is ever part of an export. Pink means teacher only. */
 .site-app .booklet-editor .editor-foot .md-copy-status {
   display: inline-flex;
@@ -11,7 +11,7 @@
 }
 .site-app .booklet-editor .editor-foot .md-copy-status svg { flex: none; color: var(--md-ink-3); }
 .site-app .booklet-editor .editor-foot .md-copy-status b { color: var(--md-navy, #153351); font-weight: 600; }
-.site-app .booklet-editor .editor-foot .md-copy-part::before { content: "· "; color: var(--md-ink-3); }
+.site-app .booklet-editor .editor-foot .md-copy-dot { color: var(--md-ink-3); }
 .site-app .booklet-editor .editor-foot .md-copy-teacher,
 .site-app .booklet-editor .editor-foot .md-copy-teacher b,
 .site-app .booklet-editor .editor-foot .md-copy-teacher svg { color: var(--md-pink, #b0125b); }

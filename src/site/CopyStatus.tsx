@@ -1,3 +1,4 @@
+import type React from "react";
 import { AlertTriangle, Eye } from "lucide-react";
 import { ResourceSize } from "./ResourceSize";
 import { missingAnswerWords, openFirstMissingAnswer, pupilSpaceWords, type PupilSpaceCount } from "./pupilSpaces";
@@ -6,6 +7,16 @@ import { missingAnswerWords, openFirstMissingAnswer, pupilSpaceWords, type Pupil
  * The foot strip's status line: which copy is showing, the pupil spaces and the print size. It takes the place of
  * `ResourceSize` and keeps its words, so the print size still reads "Prints at …, whatever the zoom".
  */
+/** One part of the status line, after a middle dot that is real text, so it reads and copies with its spaces. */
+function Part({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="md-copy-part">
+      {" "}
+      <span className="md-copy-dot">·</span> {children}
+    </span>
+  );
+}
+
 export function CopyStatus({
   teacher,
   count,
@@ -34,9 +45,9 @@ export function CopyStatus({
       <span className={`md-copy-status${teacher ? " md-copy-teacher" : ""}`} data-testid="copy-status">
         <Eye size={15} aria-hidden="true" />
         <b>{teacher ? "Teacher copy" : "Pupil copy"}</b>
-        {teacher && <span className="md-copy-part">answers showing</span>}
-        <span className="md-copy-part">{pupilSpaceWords(count)}</span>
-        {noAnswerModel && count.spaces > count.answered && <span className="md-copy-part">{noAnswerModel}</span>}
+        {teacher && <Part>answers showing</Part>}
+        <Part>{pupilSpaceWords(count)}</Part>
+        {noAnswerModel && count.spaces > count.answered && <Part>{noAnswerModel}</Part>}
       </span>
       <ResourceSize width={width} height={height} pending={pending} error={error} />
       {missing && (
