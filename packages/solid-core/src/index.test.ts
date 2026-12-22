@@ -261,6 +261,17 @@ describe("3D solids connector adapter", () => {
     const own = g.pieces.slice(12); // after the cuboid's 12 edges
     expect(g.pieces.filter((x) => x.hidden).length).toBeGreaterThan(3);
     expect(own.every((x) => x.hidden)).toBe(true);
+    expect(own.every((x) => x.hollow)).toBe(true);
+  });
+
+  it("still draws a hollow solid dashed when hidden edges are left out", () => {
+    const e = c.create();
+    e.document.hidden = "none";
+    const plain = c.renderSvg(c.validate(e));
+    e.document.solids.push({ id: "h", type: "cylinder", at: { x: 20, y: 10, z: -25 }, r: 5, h: 20, axis: "z", hollow: true });
+    const withHollow = c.renderSvg(c.validate(e));
+    expect(plain).not.toContain("stroke-dasharray");
+    expect(withHollow).toContain("stroke-dasharray");
   });
 });
 

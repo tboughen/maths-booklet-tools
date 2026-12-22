@@ -621,7 +621,8 @@ export function build(d: SolidsDocument): Built {
 /* ---------- Visible and hidden lines ---------- */
 
 /** A drawn piece in screen mm (y up): a straight line or a polyline (rims and outlines). */
-export type Piece = { pts: P[]; hidden: boolean; style: LineStyle };
+/** hollow: part of a hollow solid, drawn dashed even when hidden lines are left out. */
+export type Piece = { pts: P[]; hidden: boolean; style: LineStyle; hollow?: true };
 const EPS = 1e-6;
 const STEPS = 144;
 /** A cap is hidden inside the figure when another solid's flat face covers it, facing it, at least as wide. */
@@ -728,11 +729,11 @@ export function geometry(d: SolidsDocument): Geometry {
   const fills: P[][] = [];
   // A hollow solid (inside another) is drawn all dashed.
   let hollow = false;
-  const push = (pts: P[], seen: boolean) => {
-    const visible = seen && !hollow;
-    pieces.push({ pts, hidden: !visible, style: visible ? "solid" : "dashed" });
+  const push = (pts: P[], seen: boolean, inHollow = hollow) => {
+    const visible = seen && !inHollow;
+    pieces.push({ pts, hidden: !visible, style: visible ? "solid" : "dashed", ...(inHollow ? { hollow: true as const } : {}) });
   };
-  type Rim = { c: V3; r: number; e1: V3; e2: V3; visible: (phi: number) => boolean };
+  type Rim = { c: V3; r: number; e1: V3; e2: V3; visible: (phi: number) => boolean; hollow?: boolean };
   const rims: Rim[] = [];
   for (const s of d.solids) {
     hollow = s.hollow === true;
@@ -779,8 +780,8 @@ export function geometry(d: SolidsDocument): Geometry {
         r.r2 > 0 &&
         dot3(r.a, V) > EPS &&
         !glued(d, built, s.id, top, r.a, r.r2);
-      rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, visible: (phi) => !s.hollow && (baseCap || dot3(sideNormal(phi), V) > EPS) });
-      if (r.r2 > 0) rims.push({ c: top, r: r.r2, e1: r.e1, e2: r.e2, visible: (phi) => !s.hollow && (topCap || dot3(sideNormal(phi), V) > EPS) });
+      rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && (baseCap || dot3(sideNormal(phi), V) > EPS) });
+      if (r.r2 > 0) rims.push({ c: top, r: r.r2, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && (topCap || dot3(sideNormal(phi), V) > EPS) });
       // Outline: the slanting or straight sides where the surface turns away from the viewer.
       const A = r.h * dot3(r.e1, V),
         B = r.h * dot3(r.e2, V),
@@ -820,7 +821,7 @@ export function geometry(d: SolidsDocument): Geometry {
     };
     if (s.type === "sphere") {
       ring(() => true, s.shade === true);
-      if (s.equator) rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, visible: (phi) => !s.hollow && dot3(radial(phi), V) > EPS });
+      if (s.equator) rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && dot3(radial(phi), V) > EPS });
       continue;
     }
     if (s.type !== "hemisphere") continue;
@@ -831,7 +832,7 @@ export function geometry(d: SolidsDocument): Geometry {
     const face =
       dot3(flatNormal, V) > EPS &&
       !glued(d, built, s.id, r.c, flatNormal, r.r1);
-    rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, visible: (phi) => !s.hollow && (face || dot3(radial(phi), V) > EPS) });
+    rims.push({ c: r.c, r: r.r1, e1: r.e1, e2: r.e2, hollow, visible: (phi) => !s.hollow && (face || dot3(radial(phi), V) > EPS) });
   }
   hollow = false;
   // Stuck-together round solids share a rim: draw it once, each part solid if either solid shows it.
@@ -847,7 +848,9 @@ export function geometry(d: SolidsDocument): Geometry {
       const phi = (2 * Math.PI * i) / STEPS;
       return { p: pr(add3(c, add3(mul3(e1, r * Math.cos(phi)), mul3(e2, r * Math.sin(phi))))), visible: gr.some((x) => x.visible(phi)) };
     });
-    for (const run of splitRuns(samples, true)) push(run.pts, run.visible);
+    // A rim belongs to a hollow only when every solid sharing it is hollow.
+    const allHollow = gr.every((x) => x.hollow);
+    for (const run of splitRuns(samples, true)) push(run.pts, run.visible, allHollow);
   }
   return { built, projection: proj, screen, pieces, fills };
 }
@@ -1188,7 +1191,7 @@ export function layout(e: Envelope): Layout {
     style: l.style,
   }));
   const drawn = [
-    ...g.pieces.filter((p) => !p.hidden || d.hidden === "dashed"),
+    ...g.pieces.filter((p) => !p.hidden || p.hollow || d.hidden === "dashed"),
     ...lines,
   ];
   const obstacles: [P, P][] = drawn.flatMap(segmentsOf);
@@ -1580,7 +1583,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     out.push(`<path d="${path(f)}Z" fill="#bfbfbf" stroke="none"/>`);
   const groups = new Map<LineStyle, string[]>();
   for (const p of [
-    ...g.geometry.pieces.filter((x) => !x.hidden || d.hidden === "dashed"),
+    ...g.geometry.pieces.filter((x) => !x.hidden || x.hollow || d.hidden === "dashed"),
     ...g.lines,
   ]) {
     const list = groups.get(p.style) ?? [];
