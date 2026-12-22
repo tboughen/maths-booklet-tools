@@ -8,6 +8,7 @@ import {
   gridDivisions,
   isSketch,
   pointInBounds,
+  squareUnits,
   vectorArrowEnds,
   visibleStraightPoints,
 } from "./diagram";
@@ -50,14 +51,16 @@ import type {
   LabelSide,
   PointLabel,
   GraphObject,
+  GraphText,
   GraphView,
   PointObject,
   StraightObject,
   SvgLayout,
 } from "./types";
 import { guidance } from "./print-guidance";
+import { plainText, richText } from "./rich-text";
 import { polygonCentroid, polygonVisible } from "./polygon";
-import { arrowheadPath } from "./arrow";
+import { arrowheadCorners, arrowheadPath, arrowTip } from "./arrow";
 import { READING_ARROWHEAD_POINTS, VECTOR_ARROWHEAD_POINTS } from "./graphStyle";
 import { functionNameAnchor, functionPathData, functionVisible } from "./function";
 import { axesCrossing, circleVisible, curveVisible, readingLegs, readingVisible, smoothCurvePath } from "./curve";
@@ -69,6 +72,7 @@ export const POLYGON_ANSWER_SHADE_OPACITY = 0.18;
 
 /** Exam papers print shape names upright, point names italic and line names bold. */
 export function nameStyle(object: GraphObject): "bold" | "italic" | "upright" {
+  if (object.nameStyle) return object.nameStyle;
   return object.kind === "point" ? "italic" : object.kind === "polygon" || object.kind === "region" ? "upright" : "bold";
 }
 import { gradientTriangleCorners, gradientTriangleValues } from "./gradient-triangle";
@@ -96,8 +100,8 @@ export function documentForView<T extends DiagramDocumentV1>(document: T, view: 
 }
 
 export function graphPrintFacts(document: DiagramDocumentV1, view: GraphView = "pupil") {
-  document = documentForView(document, view);
   const m = getExportMetrics(document);
+  document = documentForView(document, view);
   const labelled = document.objects.some((o) =>
     o.kind === "straight" && o.equationVisible && visibleStraightPoints(o, m.layout.bounds));
   const subscripted = visibleNames(document, m.layout).some((o) => nameParts(o.name!).subscript);
@@ -154,6 +158,8 @@ export interface ExportMetrics {
   width: number;
   height: number;
   layout: SvgLayout;
+  /** The caption's baseline, in export units from the top, when the graph has a caption. */
+  captionBaseline?: number;
 }
 
 /**
@@ -170,13 +176,18 @@ function proseWidth(text: string, fontSize: number): number {
   }, 0) * fontSize;
 }
 
+/** A title's printed lines: each line break (\n) starts a line, long lines wrap, and *italic*
+ * and **bold** runs print in their styles. */
 function wrapTitle(text: string, maxWidth: number): string[] {
   const lines: string[] = [];
-  for (const word of text.trim().split(/\s+/)) {
-    const last = lines.at(-1);
-    if (last !== undefined && proseWidth(`${last} ${word}`, AXIS_LABEL_FONT_SIZE) <= maxWidth)
-      lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
+  for (const given of richText(text).split("\n")) {
+    const start = lines.length;
+    for (const word of given.trim().split(/\s+/)) {
+      const last = lines.length > start ? lines.at(-1) : undefined;
+      if (last !== undefined && proseWidth(`${last} ${word}`, AXIS_LABEL_FONT_SIZE) <= maxWidth)
+        lines[lines.length - 1] = `${last} ${word}`;
+      else lines.push(word);
+    }
   }
   return lines;
 }
@@ -194,7 +205,7 @@ function xNumberDrop(document: DiagramDocumentV1): number {
 
 /** Distances from the plot's left edge, in export units, for the y-axis numbers and title. */
 function yAxisTextGeometry(document: DiagramDocumentV1) {
-  const originFromPlotLeft = document.axes.x.negativeSquares * UNITS_PER_CM;
+  const originFromPlotLeft = document.axes.x.negativeSquares * squareUnits(document);
   const yNumberFromPlotLeft =
     originFromPlotLeft - UNITS_PER_CM * Y_AXIS_LABEL_GAP_CENTIMETRES;
   let numbersLeft = yNumberFromPlotLeft;
@@ -209,7 +220,7 @@ function yAxisTextGeometry(document: DiagramDocumentV1) {
     // Above the axis, the title starts at the y numbers' left edge and runs over the plot,
     // wrapping only if it is wider than the graph.
     const left = Math.min(numbersLeft, originFromPlotLeft - TITLE_GAP);
-    const horizontal = (document.axes.x.negativeSquares + document.axes.x.positiveSquares) * UNITS_PER_CM;
+    const horizontal = (document.axes.x.negativeSquares + document.axes.x.positiveSquares) * squareUnits(document);
     const title = wrapTitle(document.axes.y.title!, Math.max(horizontal - left, 3 * UNITS_PER_CM));
     return { originFromPlotLeft, yNumberFromPlotLeft, title, titleLeft: left, above };
   }
@@ -259,9 +270,9 @@ function xTitleGeometry(document: DiagramDocumentV1) {
     document.axes.x.negativeSquares + document.axes.x.positiveSquares;
   const lines = wrapTitle(
     document.axes.x.title,
-    Math.max(horizontalSquares * UNITS_PER_CM, 4 * UNITS_PER_CM),
+    Math.max(horizontalSquares * squareUnits(document), 4 * UNITS_PER_CM),
   );
-  const originFromPlotBottom = -document.axes.y.negativeSquares * UNITS_PER_CM;
+  const originFromPlotBottom = -document.axes.y.negativeSquares * squareUnits(document);
   const numbers = Math.max(originFromPlotBottom, 0) + xNumberDrop(document);
   return { lines, baseline: numbers + AXIS_LABEL_FONT_SIZE * 1.55 };
 }
@@ -299,7 +310,7 @@ function exportLeftPadding(document: DiagramDocumentV1): number {
   for (const { index, label } of axisTicks(document, "x")) {
     contentLeft = Math.min(
       contentLeft,
-      index * UNITS_PER_CM - axisLabelBoxWidth(label, AXIS_LABEL_FONT_SIZE) / 2,
+      index * squareUnits(document) - axisLabelBoxWidth(label, AXIS_LABEL_FONT_SIZE) / 2,
     );
   }
   for (const { label } of axisTicks(document, "y")) {
@@ -309,8 +320,8 @@ function exportLeftPadding(document: DiagramDocumentV1): number {
     );
   }
 
-  if (sharedOriginLabel(document)) {
-    const slot = originLabelSlot(document);
+  if (sharedOriginLabel(document) && !document.originPosition?.endsWith("right")) {
+    const slot = document.originPosition ? "corner" : originLabelSlot(document);
     const originLabelX =
       slot === "x"
         ? originFromPlotLeft + axisLabelBoxWidth("0", AXIS_LABEL_FONT_SIZE) / 2
@@ -331,7 +342,7 @@ function exportBottomPadding(document: DiagramDocumentV1): number {
   let contentBottom = POINT_MARK_HALF_SIZE + GRID_STROKE_WIDTH / 2;
 
   for (const { index } of axisTicks(document, "y")) {
-    const baselineFromPlotBottom = -index * UNITS_PER_CM + AXIS_LABEL_FONT_SIZE * 0.34;
+    const baselineFromPlotBottom = -index * squareUnits(document) + AXIS_LABEL_FONT_SIZE * 0.34;
     const knockoutBottom =
       baselineFromPlotBottom -
       AXIS_LABEL_FONT_SIZE * 0.82 +
@@ -339,7 +350,7 @@ function exportBottomPadding(document: DiagramDocumentV1): number {
     contentBottom = Math.max(contentBottom, knockoutBottom);
   }
 
-  const originFromPlotBottom = -document.axes.y.negativeSquares * UNITS_PER_CM;
+  const originFromPlotBottom = -document.axes.y.negativeSquares * squareUnits(document);
   const dropped = xNumberDrop(document) !== AXIS_LABEL_FONT_SIZE * 1.08;
   const xLabelBottom =
     originFromPlotBottom + AXIS_LABEL_FONT_SIZE * (dropped ? 1.62 : 1.3);
@@ -362,31 +373,37 @@ function exportRightPadding(document: DiagramDocumentV1): number {
   for (const { index, label } of axisTicks(document, "x"))
     extent = Math.max(
       extent,
-      (index - total) * UNITS_PER_CM + axisLabelBoxWidth(label, AXIS_LABEL_FONT_SIZE) / 2,
+      (index - total) * squareUnits(document) + axisLabelBoxWidth(label, AXIS_LABEL_FONT_SIZE) / 2,
     );
   // A y title above the axis can run past the plot when the axis is near its right edge.
   const y = yAxisTextGeometry(document);
   if (y.above)
     extent = Math.max(
       extent,
-      y.titleLeft + Math.max(...y.title.map((l) => proseWidth(l, AXIS_LABEL_FONT_SIZE))) - total * UNITS_PER_CM,
+      y.titleLeft + Math.max(...y.title.map((l) => proseWidth(l, AXIS_LABEL_FONT_SIZE))) - total * squareUnits(document),
     );
   return Math.max(fixed, Math.ceil(extent + EXPORT_CONTENT_MARGIN));
 }
 
-export function getExportMetrics(document: DiagramDocumentV1): ExportMetrics {
+type Padding = { left: number; right: number; top: number; bottom: number };
+
+function metricsWith(document: DiagramDocumentV1, pad: Padding, caption: boolean): ExportMetrics {
+  const square = squareUnits(document);
   const horizontalSquares =
     document.axes.x.negativeSquares + document.axes.x.positiveSquares;
   const verticalSquares =
     document.axes.y.negativeSquares + document.axes.y.positiveSquares;
-  const leftPadding = exportLeftPadding(document);
-  const bottomPadding = exportBottomPadding(document);
-  const plotRight = leftPadding + horizontalSquares * UNITS_PER_CM;
-  const plotTop = exportTopPadding(document);
-  const plotBottom = plotTop + verticalSquares * UNITS_PER_CM;
+  const plotRight = pad.left + horizontalSquares * square;
+  const plotTop = pad.top;
+  const plotBottom = plotTop + verticalSquares * square;
   // Portable STIX x needs a visible margin beyond its actual ink bounds.
-  const width = plotRight + exportRightPadding(document);
-  const height = plotBottom + bottomPadding;
+  const width = plotRight + pad.right;
+  let height = plotBottom + pad.bottom;
+  let captionBaseline: number | undefined;
+  if (caption) {
+    captionBaseline = height - EXPORT_CONTENT_MARGIN + AXIS_LABEL_FONT_SIZE * 1.1;
+    height = Math.ceil(captionBaseline + AXIS_LABEL_FONT_SIZE * 0.3 + EXPORT_CONTENT_MARGIN);
+  }
   return {
     widthCm: width / UNITS_PER_CM,
     heightCm: height / UNITS_PER_CM,
@@ -395,13 +412,122 @@ export function getExportMetrics(document: DiagramDocumentV1): ExportMetrics {
     layout: {
       width,
       height,
-      plotLeft: leftPadding,
+      plotLeft: pad.left,
       plotTop,
       plotRight,
       plotBottom,
-      square: UNITS_PER_CM,
+      square,
       bounds: getBounds(document),
     },
+    ...(captionBaseline !== undefined ? { captionBaseline } : {}),
+  };
+}
+
+/**
+ * The printed size and plot position. Line labels, free text, vector arrowheads and a caption that
+ * would reach past the edge of the artwork widen it on that side, so nothing is cut off (Nov 2025
+ * 1F Q12). Answer-only labels count on both copies, so the pupil and answers copies match in size.
+ */
+export function getExportMetrics(document: DiagramDocumentV1): ExportMetrics {
+  const pad: Padding = {
+    left: exportLeftPadding(document),
+    right: exportRightPadding(document),
+    top: exportTopPadding(document),
+    bottom: exportBottomPadding(document),
+  };
+  const caption = !!document.caption;
+  const first = metricsWith(document, pad, caption);
+  const boxes = contentBoxes(document, first);
+  if (!boxes.length) return first;
+  const inner = EXPORT_CONTENT_MARGIN;
+  const bottomEdge = first.layout.plotBottom + pad.bottom;
+  const grow = {
+    left: Math.max(0, ...boxes.map((b) => inner - b.l)),
+    right: Math.max(0, ...boxes.map((b) => b.r - (first.width - inner))),
+    top: Math.max(0, ...boxes.map((b) => inner - b.t)),
+    bottom: Math.max(0, ...boxes.filter((b) => !b.caption).map((b) => b.b - (bottomEdge - inner))),
+  };
+  if (!grow.left && !grow.right && !grow.top && !grow.bottom) return first;
+  return metricsWith(document, {
+    left: pad.left + Math.ceil(grow.left),
+    right: pad.right + Math.ceil(grow.right),
+    top: pad.top + Math.ceil(grow.top),
+    bottom: pad.bottom + Math.ceil(grow.bottom),
+  }, caption);
+}
+
+type Box = { l: number; r: number; t: number; b: number; caption?: true };
+
+/** Printed width of a short label in the bundled STIX metrics (markers removed). */
+function labelWidth(text: string, fontSize: number): number {
+  return Array.from(plainText(text)).reduce((sum, c) => sum + glyphAdvance(c), 0) * fontSize;
+}
+
+function textBox(x: number, baseline: number, anchor: "start" | "middle" | "end", width: number, fontSize: number): Box {
+  const l = anchor === "start" ? x : anchor === "middle" ? x - width / 2 : x - width;
+  return { l, r: l + width, t: baseline - fontSize * 0.8, b: baseline + fontSize * 0.25 };
+}
+
+/** Boxes of the things printed beside the grid that the fixed padding does not allow for. */
+function contentBoxes(document: DiagramDocumentV1, metrics: ExportMetrics): Box[] {
+  const { layout } = metrics;
+  const boxes: Box[] = [];
+  for (const o of document.objects) {
+    if (o.kind !== "straight") continue;
+    for (const label of o.labels ?? []) {
+      if (!pointInBounds(label.at, layout.bounds)) continue;
+      const place = pointLabelPlacement(document, o, label, layout);
+      boxes.push(textBox(place.x, place.baseline, place.anchor, labelWidth(label.text, AXIS_LABEL_FONT_SIZE), AXIS_LABEL_FONT_SIZE));
+    }
+    const ends = vectorArrowEnds(o, layout.bounds);
+    if (ends) {
+      const corners = vectorArrowCorners(document, o, ends, layout);
+      boxes.push({ l: Math.min(...corners.map((c) => c.x)), r: Math.max(...corners.map((c) => c.x)), t: Math.min(...corners.map((c) => c.y)), b: Math.max(...corners.map((c) => c.y)) });
+    }
+  }
+  for (const o of document.objects) {
+    if (o.kind !== "point" || !pointInBounds(o.position, layout.bounds)) continue;
+    if (o.name && o.nameSide && !o.namePosition) {
+      const box = nameBox(o.name), c = nameCentre(o, layout, UNITS_PER_CM, document.axes)!;
+      const after = coordinatesWidth(o, UNITS_PER_CM, document.axes);
+      boxes.push({ l: c.x - box.width / 2, r: c.x + box.width / 2 + after, t: c.y - box.height / 2, b: c.y + box.height / 2 });
+    }
+    if (o.coordinates && o.coordinatesSide) {
+      const at = coordinatesAnchor(o, layout, UNITS_PER_CM, document.axes)!;
+      boxes.push(textBox(at.x, at.y + AXIS_LABEL_FONT_SIZE * 0.34, at.anchor, coordinatesWidth(o, UNITS_PER_CM, document.axes, true), AXIS_LABEL_FONT_SIZE));
+    }
+  }
+  for (const text of document.texts ?? []) {
+    const place = graphTextPlacement(text, layout);
+    boxes.push(textBox(place.x, place.baseline, place.anchor, labelWidth(text.text, AXIS_LABEL_FONT_SIZE), AXIS_LABEL_FONT_SIZE));
+  }
+  if (document.caption && metrics.captionBaseline !== undefined)
+    boxes.push({ ...textBox(metrics.width / 2, metrics.captionBaseline, "middle", labelWidth(document.caption, AXIS_LABEL_FONT_SIZE), AXIS_LABEL_FONT_SIZE), caption: true });
+  return boxes;
+}
+
+/** Anchor and baseline of a free text: beside its point on the given side, or centred on it. */
+export function graphTextPlacement(
+  text: GraphText,
+  layout: SvgLayout,
+  fontSize = AXIS_LABEL_FONT_SIZE,
+  gap = POINT_LABEL_GAP,
+): { x: number; baseline: number; anchor: "start" | "middle" | "end" } {
+  const p = coordinateToSvg(text.at, layout);
+  if (!text.side) return { x: p.x, baseline: p.y + fontSize * 0.34, anchor: "middle" };
+  return sidePlacement(p, text.side, fontSize, gap);
+}
+
+/** Anchor and baseline of a text on one side of a point in SVG units. */
+function sidePlacement(p: Coordinate, side: LabelSide, fontSize: number, gap: number) {
+  const left = side.endsWith("left"),
+    right = side.endsWith("right");
+  const above = side.startsWith("above"),
+    below = side.startsWith("below");
+  return {
+    x: left ? p.x - gap : right ? p.x + gap : p.x,
+    baseline: above ? p.y - gap : below ? p.y + gap + fontSize * 0.68 : p.y + fontSize * 0.34,
+    anchor: left ? ("end" as const) : right ? ("start" as const) : ("middle" as const),
   };
 }
 
@@ -539,14 +665,14 @@ function gridMarkup(document: DiagramDocumentV1, layout: SvgLayout): string {
     .join("\n  ");
 }
 
-function originMarkup(document: DiagramDocumentV1, x: number, baseline: number, anchor: "end" | "middle" = "end"): string {
+function originMarkup(document: DiagramDocumentV1, x: number, baseline: number, anchor: "start" | "end" | "middle" = "end"): string {
   if (!sharedOriginLabel(document)) return "";
   if (document.originLabel === "0")
     return axisTickLabelMarkup("0", x, baseline, anchor, true, gridDivisions(document) > 1);
   const label = mathsLetter("O", "italic");
   const tight = gridDivisions(document) > 1;
   const width = axisLabelBoxWidth("O", AXIS_LABEL_FONT_SIZE) - (tight ? AXIS_LABEL_FONT_SIZE * 0.22 : 0);
-  const left = anchor === "middle" ? x - width / 2 : x - width;
+  const left = anchor === "middle" ? x - width / 2 : anchor === "start" ? x : x - width;
   return `<g class="axis-number axis-number-origin"><rect x="${n(left)}" y="${n(baseline - AXIS_LABEL_FONT_SIZE * (tight ? 0.74 : 0.82))}" width="${n(width)}" height="${n(tight ? AXIS_LABEL_FONT_SIZE * 0.82 : axisLabelBoxHeight(AXIS_LABEL_FONT_SIZE))}" rx="${n(AXIS_LABEL_FONT_SIZE * 0.05)}" fill="#ffffff"/><text x="${n(x)}" y="${n(baseline)}" text-anchor="${anchor}">${label}</text></g>`;
 }
 
@@ -654,8 +780,15 @@ function axesMarkup(document: DiagramDocumentV1, layout: SvgLayout): { lines: st
       <text class="axis-name axis-name-y" x="${n(Math.min(origin.x - UNITS_PER_CM * axisNameYGapCentimetres(document), origin.x - headHalfWidthAt(30, yArrowExtension, arrowSize)))}" y="${n(layout.plotTop - 30)}" text-anchor="end" font-family="${svgFontFamily(document)}">${yLetter}</text>`;
   // Edexcel puts the O in the 0's place on the axis that runs both ways (originLabelSlot).
   const slot = originLabelSlot(document);
-  const originLabel =
-    slot === "x"
+  const placed = document.originPosition;
+  const originLabel = placed
+    ? originMarkup(
+        document,
+        placed.endsWith("right") ? origin.x + AXIS_LABEL_FONT_SIZE * 0.38 : originX,
+        placed.startsWith("above") ? origin.y - AXIS_LABEL_FONT_SIZE * 0.3 : xNumberBaseline,
+        placed.endsWith("right") ? "start" : "end",
+      )
+    : slot === "x"
       ? originMarkup(document, origin.x, xNumberBaseline, "middle")
       : slot === "y"
         ? originMarkup(document, yNumberX, origin.y + AXIS_LABEL_FONT_SIZE * 0.34)
@@ -725,15 +858,7 @@ export function pointLabelPlacement(
 ): { x: number; baseline: number; anchor: "start" | "middle" | "end" } {
   const p = coordinateToSvg(label.at, layout);
   const side = label.side ?? defaultLabelSide(document, label.at, line);
-  const left = side.endsWith("left"),
-    right = side.endsWith("right");
-  const above = side.startsWith("above"),
-    below = side.startsWith("below");
-  return {
-    x: left ? p.x - gap : right ? p.x + gap : p.x,
-    baseline: above ? p.y - gap : below ? p.y + gap + fontSize * 0.68 : p.y + fontSize * 0.34,
-    anchor: left ? "end" : right ? "start" : "middle",
-  };
+  return sidePlacement(p, side, fontSize, gap);
 }
 
 function pointLabelsMarkup(document: DiagramDocumentV1, layout: SvgLayout, objects: StraightObject[]): string {
@@ -742,7 +867,7 @@ function pointLabelsMarkup(document: DiagramDocumentV1, layout: SvgLayout, objec
       .filter((label) => label.at.x >= layout.bounds.xMin - 1e-9 && label.at.x <= layout.bounds.xMax + 1e-9 && label.at.y >= layout.bounds.yMin - 1e-9 && label.at.y <= layout.bounds.yMax + 1e-9)
       .map((label) => {
         const place = pointLabelPlacement(document, object, label, layout);
-        return halo(`<text x="${n(place.x)}" y="${n(place.baseline)}" text-anchor="${place.anchor}">${escapeXml(label.text)}</text>`);
+        return halo(`<text x="${n(place.x)}" y="${n(place.baseline)}" text-anchor="${place.anchor}">${escapeXml(richText(label.text))}</text>`);
       }),
   );
   return marks.join("");
@@ -801,9 +926,17 @@ function autoNameCentre(object: Named, layout: SvgLayout, unitsPerCm: number, ax
     const p = coordinateToSvg(object.position, layout);
     const dx = 0.18 * unitsPerCm + total / 2;
     const dy = 0.16 * unitsPerCm + box.height / 2;
-    const right = p.x + dx + total / 2 <= layout.plotRight;
-    const up = p.y - dy - box.height / 2 >= layout.plotTop;
-    centre = { x: (right ? p.x + dx : p.x - dx) - total / 2 + box.width / 2, y: up ? p.y - dy : p.y + dy };
+    if (object.nameSide) {
+      // A chosen side: the name (and any coordinates after it) sits on that side of the cross.
+      const side = object.nameSide;
+      const x = side.endsWith("left") ? p.x - dx : side.endsWith("right") ? p.x + dx : p.x;
+      const y = side.startsWith("above") ? p.y - dy : side.startsWith("below") ? p.y + dy : p.y;
+      centre = { x: x - total / 2 + box.width / 2, y };
+    } else {
+      const right = p.x + dx + total / 2 <= layout.plotRight;
+      const up = p.y - dy - box.height / 2 >= layout.plotTop;
+      centre = { x: (right ? p.x + dx : p.x - dx) - total / 2 + box.width / 2, y: up ? p.y - dy : p.y + dy };
+    }
   } else if (object.kind === "polygon") {
     centre = coordinateToSvg(polygonCentroid(object.vertices), layout);
   } else if (object.kind === "circle") {
@@ -850,6 +983,9 @@ export function nameCentre(object: GraphObject, layout: SvgLayout, unitsPerCm = 
     : autoNameCentre(object as Named, layout, unitsPerCm, axes);
   // Printed coordinates follow the name, so they must fit inside the plot too.
   const after = object.kind === "point" ? coordinatesWidth(object, unitsPerCm, axes) : 0;
+  // A side the teacher chose is kept, even past the grid's edge (the artwork widens to hold it):
+  // pulling it back inside would print it on the cross (mock 7 2F Q16).
+  if (object.kind === "point" && object.nameSide && !object.namePosition) return centre;
   return {
     x: Math.min(layout.plotRight - box.width / 2 - after, Math.max(layout.plotLeft + box.width / 2, centre.x)),
     y: Math.min(layout.plotBottom - box.height / 2, Math.max(layout.plotTop + box.height / 2, centre.y)),
@@ -864,8 +1000,10 @@ export function coordinatesText(document: DiagramDocumentV1, object: PointObject
   return `(${formatAxisValue(object.position.x, document.axes.x)}, ${formatAxisValue(object.position.y, document.axes.y)})`;
 }
 /** Width reserved after the name for the coordinates: the wider of the blank and the values. */
-function coordinatesWidth(object: GraphObject, unitsPerCm: number, axes?: Axes): number {
+function coordinatesWidth(object: GraphObject, unitsPerCm: number, axes?: Axes, apart = false): number {
   if (object.kind !== "point" || !object.coordinates) return 0;
+  // Coordinates on their own side of the cross do not follow the name.
+  if (object.coordinatesSide && !apart) return 0;
   const fontSize = AXIS_LABEL_FONT_SIZE * (unitsPerCm / UNITS_PER_CM);
   const width = (text: string) => Array.from(text).reduce((sum, c) => sum + glyphAdvance(c) * fontSize, 0);
   const values = `(${formatAxisValue(object.position.x, axes?.x ?? {})}, ${formatAxisValue(object.position.y, axes?.y ?? {})})`;
@@ -878,9 +1016,21 @@ export function coordinatesAnchor(
   layout: SvgLayout,
   unitsPerCm = UNITS_PER_CM,
   axes?: Axes,
-): (Coordinate & { anchor: "start" | "end" }) | null {
+): (Coordinate & { anchor: "start" | "middle" | "end" }) | null {
   if (!object.coordinates) return null;
   const fontSize = AXIS_LABEL_FONT_SIZE * (unitsPerCm / UNITS_PER_CM);
+  if (object.coordinatesSide) {
+    // Apart from the name, on the chosen side of the cross.
+    const side = object.coordinatesSide;
+    const height = fontSize * 1.2;
+    const p = coordinateToSvg(object.position, layout);
+    const gapX = 0.18 * unitsPerCm, gapY = 0.16 * unitsPerCm;
+    const anchor = side.endsWith("left") ? ("end" as const) : side.endsWith("right") ? ("start" as const) : ("middle" as const);
+    const x = anchor === "end" ? p.x - gapX : anchor === "start" ? p.x + gapX : p.x;
+    // Like a chosen name side, the coordinates stay on their side past the grid's edge.
+    const y = side.startsWith("above") ? p.y - gapY - height / 2 : side.startsWith("below") ? p.y + gapY + height / 2 : p.y;
+    return { x, y, anchor };
+  }
   if (object.name) {
     const centre = nameCentre(object, layout, unitsPerCm, axes)!;
     // Exam papers write A(2, 3) with no space; the name box carries a little side padding.
@@ -906,7 +1056,7 @@ function coordinatesMarkup(document: DiagramDocumentV1, layout: SvgLayout, view:
     // Saved answers print in the answer colour on the answers copy only.
     const answer = (object.coordinates === "blank" && view === "answer") || object.answerOnly;
     return [
-      `<g class="point-coordinates${answer ? ` point-coordinates-answer" fill="${GRAPH_ANSWER_COLOUR}` : ""}" data-object-id="${escapeXml(object.id)}">${halo(`<text x="${n(at.x)}" y="${n(at.y + AXIS_LABEL_FONT_SIZE * 0.34)}"${at.anchor === "end" ? ' text-anchor="end"' : ""} font-size="${n(AXIS_LABEL_FONT_SIZE)}">${escapeXml(text)}</text>`)}</g>`,
+      `<g class="point-coordinates${answer ? ` point-coordinates-answer" fill="${GRAPH_ANSWER_COLOUR}` : ""}" data-object-id="${escapeXml(object.id)}">${halo(`<text x="${n(at.x)}" y="${n(at.y + AXIS_LABEL_FONT_SIZE * 0.34)}"${at.anchor !== "start" ? ` text-anchor="${at.anchor}"` : ""} font-size="${n(AXIS_LABEL_FONT_SIZE)}">${escapeXml(text)}</text>`)}</g>`,
     ];
   });
   if (!marks.length) return "";
@@ -1034,6 +1184,15 @@ export function readingMarkup(document: DiagramDocumentV1, object: ReadingObject
   return `<g class="graph-reading" data-object-id="${escapeXml(object.id)}">${parts.join("")}</g>`;
 }
 
+/** The corners of a vector's arrowhead in SVG units. */
+function vectorArrowCorners(document: DiagramDocumentV1, object: StraightObject, ends: [Coordinate, Coordinate], layout: SvgLayout, unitsPerCm = UNITS_PER_CM): Coordinate[] {
+  const scale = document.lines === "bold" ? BOLD_LINE_FACTOR : 1;
+  const length = pointsToDiagramUnits(VECTOR_ARROWHEAD_POINTS.length, unitsPerCm) * scale;
+  const half = pointsToDiagramUnits(VECTOR_ARROWHEAD_POINTS.halfWidth, unitsPerCm) * scale;
+  const a = coordinateToSvg(ends[0], layout), b = coordinateToSvg(ends[1], layout);
+  return arrowheadCorners(a, b, arrowTip(a, b, object.arrow ?? "end", length), length, half);
+}
+
 /** A vector's filled arrowhead, at the end or centred on the middle, scaled with bold lines. */
 export function vectorArrowMarkup(document: DiagramDocumentV1, object: StraightObject, ends: [Coordinate, Coordinate], layout: SvgLayout, unitsPerCm = UNITS_PER_CM): string {
   const scale = document.lines === "bold" ? BOLD_LINE_FACTOR : 1;
@@ -1122,6 +1281,8 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
   // Axis breaks go under every plotted line, pupil and answer layers alike, so the white cut never covers another
   // line where it crosses. Answer-only steps reach here only in the answers view (documentForView drops them).
   const breaks: string[] = [];
+  const heads: string[] = [];
+  const answerHeads: string[] = [];
   for (const object of document.objects) {
     const [straightOut, pointsOut, labelsOut] = object.answerOnly
       ? [answerStraight, answerPoints, answerLabels]
@@ -1210,7 +1371,14 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
         `<line x1="${n(start.x)}" y1="${n(start.y)}" x2="${n(end.x)}" y2="${n(end.y)}"${dash}/>`,
       );
       const arrowEnds = vectorArrowEnds(object, layout.bounds);
-      if (arrowEnds) straightOut.push(vectorArrowMarkup(document, object, arrowEnds, layout));
+      if (arrowEnds) {
+        // A head that reaches past the grid's edge (a vector along the edge) is drawn outside the
+        // plot clip, so it prints whole; every other head stays where it always was.
+        const bleed = plotClipBleed(document.lines);
+        const corners = vectorArrowCorners(document, object, arrowEnds, layout);
+        const past = corners.some((c) => c.x < layout.plotLeft - bleed || c.x > layout.plotRight + bleed || c.y < layout.plotTop - bleed || c.y > layout.plotBottom + bleed);
+        (past ? (object.answerOnly ? answerHeads : heads) : straightOut).push(vectorArrowMarkup(document, object, arrowEnds, layout));
+      }
     }
     if (object.gradientTriangle) {
       const triangle = gradientTriangleMarkup(document, object, layout, view);
@@ -1236,7 +1404,8 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
     <g class="graph-answers" stroke="${GRAPH_ANSWER_COLOUR}" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${answerShapes.join("")}${answerStraight.join("")}</g>`
         : ""
     }`;
-  const marks = `
+  const marks = `${heads.length || answerHeads.length ? `
+    <g class="vector-arrows-unclipped">${heads.join("")}${answerHeads.join("")}</g>` : ""}
     <g stroke="#202224" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none">${points.join("")}</g>
     <g fill="#202224" font-family="${svgFontFamily(document)}" font-size="${n(EQUATION_FONT_SIZE)}" font-style="italic">${labels.join("")}</g>${
       pupilLabels
@@ -1347,14 +1516,48 @@ function boldInk(markup: string, lines: DiagramDocumentV1["lines"]): string {
     .join("");
 }
 
+/** Free text: upright, italic or bold, with any *italic* or **bold** runs; answer-only text only
+ * on the answers copy, in the answer colour. */
+function textsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: GraphView): string {
+  const texts = (document.texts ?? []).filter((t) => view === "answer" || !t.answerOnly);
+  if (!texts.length) return "";
+  const marks = texts.map((t) => {
+    const place = graphTextPlacement(t, layout);
+    const text = halo(`<text x="${n(place.x)}" y="${n(place.baseline)}" text-anchor="${place.anchor}">${escapeXml(richText(t.text, t.style))}</text>`);
+    return t.answerOnly ? `<g class="graph-text graph-text-answer" fill="${GRAPH_ANSWER_COLOUR}">${text}</g>` : `<g class="graph-text">${text}</g>`;
+  });
+  return `
+    <g class="graph-texts" fill="#202224" font-family="${svgFontFamily(document)}" font-size="${n(AXIS_LABEL_FONT_SIZE)}">${marks.join("")}</g>`;
+}
+
+/** The caption, centred under the graph. */
+function captionMarkup(document: DiagramDocumentV1, metrics: ExportMetrics): string {
+  if (!document.caption || metrics.captionBaseline === undefined) return "";
+  return `
+    <text class="graph-caption" x="${n(metrics.width / 2)}" y="${n(metrics.captionBaseline)}" text-anchor="middle" fill="#202224" font-family="${svgFontFamily(document)}" font-size="${n(AXIS_LABEL_FONT_SIZE)}">${escapeXml(richText(document.caption))}</text>`;
+}
+
+/** halos: false takes the white boxes from behind the axis numbers. */
+function withoutNumberBoxes(labels: string, document: DiagramDocumentV1): string {
+  if (document.halos !== false) return labels;
+  return labels.replace(/(<g class="axis-number[^"]*">)<rect [^>]*fill="#ffffff"\/>/g, "$1");
+}
+
+/** halos: false takes the white outlines from behind every text. */
+function withoutHalos(svg: string, document: DiagramDocumentV1): string {
+  if (document.halos !== false) return svg;
+  return svg.replace(/<text aria-hidden="true" fill="#ffffff" stroke="#ffffff"[^>]*>.*?<\/text>/g, "");
+}
+
 export function renderDiagramSvg(document: DiagramDocumentV1, view: GraphView = "pupil"): string {
-  document = documentForView(document, view);
+  // Both copies take their size from the whole drawing, answers included, so they match.
   const metrics = getExportMetrics(document);
+  document = documentForView(document, view);
   const { layout } = metrics;
   const axes = axesMarkup(document, layout);
   const objects = objectsMarkup(document, layout, view);
   const bleed = plotClipBleed(document.lines);
-  return `<?xml version="1.0" encoding="UTF-8"?>
+  return withoutHalos(`<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${n(metrics.widthCm)}cm" height="${n(metrics.heightCm)}cm" viewBox="0 0 ${n(metrics.width)} ${n(metrics.height)}" role="img" aria-labelledby="diagram-title diagram-desc">
   <title id="diagram-title">Coordinate graph</title>
   <desc id="diagram-desc">${gridDescription(document)} containing ${document.objects.length} plotted object${document.objects.length === 1 ? "" : "s"}.</desc>
@@ -1362,10 +1565,10 @@ export function renderDiagramSvg(document: DiagramDocumentV1, view: GraphView = 
   <defs><clipPath id="plot-clip"><rect x="${n(layout.plotLeft - bleed)}" y="${n(layout.plotTop - bleed)}" width="${n(layout.plotRight - layout.plotLeft + 2 * bleed)}" height="${n(layout.plotBottom - layout.plotTop + 2 * bleed)}"/></clipPath><clipPath id="plot-fill-clip"><rect x="${n(layout.plotLeft)}" y="${n(layout.plotTop)}" width="${n(layout.plotRight - layout.plotLeft)}" height="${n(layout.plotBottom - layout.plotTop)}"/></clipPath></defs>
   ${regionsMarkup(document, layout)}${objects.fills}${gridMarkup(document, layout)}
   ${boldInk(axes.lines, document.lines)}
-  ${shadeLabelKnockouts(axes.labels, document, layout)}
+  ${shadeLabelKnockouts(withoutNumberBoxes(axes.labels, document), document, layout)}
   ${boldInk(objects.lines, document.lines)}
-  ${boldInk(objects.marks, document.lines)}${coordinatesMarkup(document, layout, view)}
-</svg>`;
+  ${boldInk(objects.marks, document.lines)}${coordinatesMarkup(document, layout, view)}${textsMarkup(document, layout, view)}${captionMarkup(document, metrics)}
+</svg>`, document);
 }
 
 /** Gradient-triangle labels that would print on the axis numbers wherever they go (U76). */

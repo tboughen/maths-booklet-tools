@@ -457,7 +457,8 @@ export function isAxisConfig(value: unknown): value is AxisConfig {
     (candidate.labelEvery === undefined ||
       (Number.isInteger(candidate.labelEvery) &&
         candidate.labelEvery >= 1 &&
-        candidate.labelEvery <= 10)) &&
+        candidate.labelEvery <= 26)) &&
+    (candidate.numbersHidden === undefined || candidate.numbersHidden === true) &&
     (candidate.format === undefined ||
       candidate.format === "number" ||
       candidate.format === "time") &&
@@ -468,4 +469,23 @@ export function isAxisConfig(value: unknown): value is AxisConfig {
     (candidate.titleAbove === undefined || candidate.titleAbove === true) &&
     (candidate.name === undefined || (typeof candidate.name === "string" && /^[a-zA-Z]$/.test(candidate.name)))
   );
+}
+
+/** Printed size limits of one grid square, in millimetres (squareMm). */
+export const SQUARE_MM_LIMITS = { min: 4, max: 20 } as const;
+
+/** True for a square size the renderer accepts: 4 to 20 mm, to 0.1 mm. */
+export function isSquareMm(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= SQUARE_MM_LIMITS.min &&
+    value <= SQUARE_MM_LIMITS.max &&
+    Math.abs(value * 10 - Math.round(value * 10)) < 1e-9
+  );
+}
+
+/** Export units (100 a centimetre) in one grid square: 100 unless squareMm says otherwise. */
+export function squareUnits(document: Pick<DiagramDocumentV1, "squareMm">): number {
+  return (document.squareMm ?? 10) * 10;
 }

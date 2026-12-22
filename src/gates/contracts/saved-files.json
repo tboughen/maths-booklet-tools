@@ -7132,7 +7132,11 @@
                     "description": "Number every nth 1 cm line from the origin. Omit for every line (every second line at 0.5 a square).",
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 10
+                    "maximum": 26
+                  },
+                  "numbersHidden": {
+                    "type": "boolean",
+                    "const": true
                   },
                   "format": {
                     "description": "time reads values as minutes after midnight and prints 12 00, 12 30. Default number.",
@@ -7148,7 +7152,7 @@
                     "pattern": "^[a-zA-Z]$"
                   },
                   "title": {
-                    "description": "Axis title in words with its unit in brackets, such as \"Distance from home (km)\" or \"Time of day\". Replaces the italic x or y.",
+                    "description": "Axis title in words with its unit in brackets, such as \"Distance from home (km)\". Replaces the italic x or y. \\n breaks the line (\"Frequency\\ndensity\"); *t* prints t italic (\"Time (*t* seconds)\").",
                     "type": "string",
                     "maxLength": 60
                   },
@@ -7192,7 +7196,11 @@
                     "description": "Number every nth 1 cm line from the origin. Omit for every line (every second line at 0.5 a square).",
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 10
+                    "maximum": 26
+                  },
+                  "numbersHidden": {
+                    "type": "boolean",
+                    "const": true
                   },
                   "format": {
                     "description": "time reads values as minutes after midnight and prints 12 00, 12 30. Default number.",
@@ -7208,7 +7216,7 @@
                     "pattern": "^[a-zA-Z]$"
                   },
                   "title": {
-                    "description": "Axis title in words with its unit in brackets, such as \"Distance from home (km)\" or \"Time of day\". Replaces the italic x or y.",
+                    "description": "Axis title in words with its unit in brackets, such as \"Distance from home (km)\". Replaces the italic x or y. \\n breaks the line (\"Frequency\\ndensity\"); *t* prints t italic (\"Time (*t* seconds)\").",
                     "type": "string",
                     "maxLength": 60
                   },
@@ -7282,6 +7290,14 @@
                       "type": "string",
                       "pattern": "^[A-Z]′?[0-9]{0,2}$"
                     },
+                    "nameStyle": {
+                      "type": "string",
+                      "enum": [
+                        "bold",
+                        "italic",
+                        "upright"
+                      ]
+                    },
                     "namePosition": {
                       "type": "object",
                       "properties": {
@@ -7351,6 +7367,14 @@
                       "type": "string",
                       "pattern": "^[A-Z]′?[0-9]{0,2}$"
                     },
+                    "nameStyle": {
+                      "type": "string",
+                      "enum": [
+                        "bold",
+                        "italic",
+                        "upright"
+                      ]
+                    },
                     "namePosition": {
                       "type": "object",
                       "properties": {
@@ -7376,6 +7400,32 @@
                       "enum": [
                         "show",
                         "blank"
+                      ]
+                    },
+                    "nameSide": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right",
+                        "above",
+                        "below",
+                        "above-left",
+                        "above-right",
+                        "below-left",
+                        "below-right"
+                      ]
+                    },
+                    "coordinatesSide": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right",
+                        "above",
+                        "below",
+                        "above-left",
+                        "above-right",
+                        "below-left",
+                        "below-right"
                       ]
                     },
                     "answerOnly": {
@@ -7484,6 +7534,14 @@
                       "type": "string",
                       "pattern": "^[A-Z]′?[0-9]{0,2}$"
                     },
+                    "nameStyle": {
+                      "type": "string",
+                      "enum": [
+                        "bold",
+                        "italic",
+                        "upright"
+                      ]
+                    },
                     "namePosition": {
                       "type": "object",
                       "properties": {
@@ -7538,7 +7596,7 @@
                           "text": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 16
+                            "maxLength": 60
                           },
                           "side": {
                             "type": "string",
@@ -7643,6 +7701,14 @@
                       "type": "string",
                       "pattern": "^[A-Z]′?[0-9]{0,2}$"
                     },
+                    "nameStyle": {
+                      "type": "string",
+                      "enum": [
+                        "bold",
+                        "italic",
+                        "upright"
+                      ]
+                    },
                     "namePosition": {
                       "type": "object",
                       "properties": {
@@ -7726,6 +7792,14 @@
                     "name": {
                       "type": "string",
                       "pattern": "^[A-Z]′?[0-9]{0,2}$"
+                    },
+                    "nameStyle": {
+                      "type": "string",
+                      "enum": [
+                        "bold",
+                        "italic",
+                        "upright"
+                      ]
                     },
                     "namePosition": {
                       "type": "object",
@@ -7932,6 +8006,14 @@
                       "type": "string",
                       "pattern": "^[A-Z]′?[0-9]{0,2}$"
                     },
+                    "nameStyle": {
+                      "type": "string",
+                      "enum": [
+                        "bold",
+                        "italic",
+                        "upright"
+                      ]
+                    },
                     "namePosition": {
                       "type": "object",
                       "properties": {
@@ -8009,6 +8091,14 @@
                     "name": {
                       "type": "string",
                       "pattern": "^[A-Z]′?[0-9]{0,2}$"
+                    },
+                    "nameStyle": {
+                      "type": "string",
+                      "enum": [
+                        "bold",
+                        "italic",
+                        "upright"
+                      ]
                     },
                     "namePosition": {
                       "type": "object",
@@ -8132,6 +8222,94 @@
           "lines": {
             "type": "string",
             "const": "bold"
+          },
+          "originPosition": {
+            "type": "string",
+            "enum": [
+              "below-left",
+              "below-right",
+              "above-left",
+              "above-right"
+            ],
+            "description": "Origin mark beside the crossing; default Edexcel placement."
+          },
+          "squareMm": {
+            "type": "number",
+            "description": "Grid square in mm, default 10."
+          },
+          "halos": {
+            "type": "boolean",
+            "const": false
+          },
+          "texts": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": -1000000,
+                      "maximum": 1000000
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": -1000000,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right",
+                    "above",
+                    "below",
+                    "above-left",
+                    "above-right",
+                    "below-left",
+                    "below-right"
+                  ]
+                },
+                "style": {
+                  "type": "string",
+                  "enum": [
+                    "italic",
+                    "bold"
+                  ]
+                },
+                "answerOnly": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": [
+                "at",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "One line under the graph."
           }
         },
         "required": [
