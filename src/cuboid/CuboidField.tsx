@@ -48,10 +48,10 @@ export function CuboidField({
             onApplied?.();
             e.currentTarget.blur();
           }
-          if (e.key === "Escape") {
-            onCancelled?.();
-            e.currentTarget.blur();
-          }
+          if (e.key === "Escape" && onCancelled) {
+            e.preventDefault();
+            onCancelled();
+          } else if (e.key === "Escape") e.currentTarget.blur();
         }}
       />
       {field.message && (

@@ -357,13 +357,15 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     value: string | number,
     onApply: (v: string) => void,
     floating = false,
+    inBox = floating,
   ) {
     return (
       <Field
         key={`${inputEpoch}-${s.id}-${labelKey}-${label}`}
         controlRef={floating ? inlineField : undefined}
         onApplied={floating ? closeEditor : undefined}
-        onCancelled={floating ? closeEditor : undefined}
+        // Escape puts the value back and closes a box beside the drawing, with focus back on its label.
+        onCancelled={inBox ? cancelEditor : undefined}
         label={label}
         value={value}
         onApply={onApply}
@@ -418,6 +420,10 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     setInline(null);
     setBoxAnchor(null);
   }
+  function cancelEditor() {
+    if (boxAnchor?.isConnected) boxAnchor.focus({ preventScroll: true });
+    closeEditor();
+  }
   /** The live options box beside a label: what it says, what pupils see, and what it shows. Each change is one undo step. */
   function labelBox(k: Target["key"]) {
     const sees = seesOf(s, k),
@@ -444,9 +450,9 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     return (
       <div className="cb-box">
         {edge && shows === "value"
-          ? field(`Edit ${k}`, s.dimensions[k as (typeof axes)[number]], (v) => changeShape((x) => setDimension(x, k as (typeof axes)[number], v)))
+          ? field(`Edit ${k}`, s.dimensions[k as (typeof axes)[number]], (v) => changeShape((x) => setDimension(x, k as (typeof axes)[number], v)), false, true)
           : // A face area is worked out from the dimensions; typing over it makes it the label's own text.
-            field(`Edit ${k === "area" ? "face area" : k}`, shows === "text" ? (k === "area" ? a.area.text : l.text) : computed, (v) => typeText(v))}
+            field(`Edit ${k === "area" ? "face area" : k}`, shows === "text" ? (k === "area" ? a.area.text : l.text) : computed, (v) => typeText(v), false, true)}
         <VisibilitySwitch name="What pupils see" caption="What pupils see" value={sees} disabled={blocked} onChange={(v) => setSees(s.id, [k], v, `${name} label`)} />
         <label>
           Shows{" "}
