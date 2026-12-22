@@ -48,7 +48,8 @@ for (const tool of [...copies, ...previews])
       return;
     }
     await expect(chip).toContainText("Teacher view: answers showing");
-    await expect(chip).toContainText("Downloads show the answers too.");
+    // Venn's Download menu offers the Pupil and Answers copies, so only Copy follows the switch.
+    await expect(chip).toContainText(tool === "venn" ? "Copy shows the answers too. Download offers either copy." : "Downloads show the answers too.");
     await expect(chip).toHaveCSS("pointer-events", "none");
     // The label lies over the top corner of the stage and moves nothing.
     await expect.poll(async () => (await stage.boundingBox())!.y).toBeGreaterThanOrEqual(before.y);

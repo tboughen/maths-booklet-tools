@@ -32,8 +32,11 @@ const COPY_GROUPS: Record<CopyGroup, { title: string; text: string }> = {
   answers: { title: "Answers copy", text: "Each pupil space filled with its saved answer in red." },
   both: { title: "Both", text: "" },
 };
-/** Under the copies: what the copy buttons copy, and that every tool offers the same three. */
-export const COPY_MENU_NOTE = "Copy image and Copy for Word copy what the screen shows. Every tool offers these three choices.";
+/**
+ * Under the copies (shown only in a tool that offers Pupil, Answers and Both): what the copy buttons copy. The graph's
+ * copy buttons always copy the pupil copy, so the note says so rather than promising the screen's view.
+ */
+export const COPY_MENU_NOTE = "Copy image and Copy for Word copy the copy on screen (the graph always copies the pupil copy).";
 /** The File menu item whose success shows a short "Saved to file" check (improvement list U42). */
 export const SAVE_EDITABLE_LABEL = "Save editable file";
 export const SAVED_NOTE = "Saved to file";

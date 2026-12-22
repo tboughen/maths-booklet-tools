@@ -120,7 +120,7 @@ import { LiveField } from "./LiveField";
 import { singleSetNote } from "../../packages/chart-core/src/shared";
 import "../probability-tree/probability-tree.css";
 import { commonVisibility, togglePupilSpace, type Visibility } from "../editor-kit/visibility";
-import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, runLiveEdit, exampleStep, isNoticeStep } from "../editor-kit";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:charts:v1");
 type Doc = Envelope["document"];
@@ -467,7 +467,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const [scaleDraftError, setScaleDraftError] = useState<string | null>(null);
-  const undoNote = useUndoNote(),
+  const undoNote = useUndoNote(documentHistory.history),
     quick = useQuickTip(),
     tip = quick.tip,
     coarse = useCoarsePointer();
@@ -475,8 +475,6 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   const [axisAuto, setAxisAuto] = useState(true);
   const axisAutoRef = useRef(true);
   axisAutoRef.current = axisAuto;
-  /** The field whose typing made the last undo step (see fieldTyping). */
-  const lastTyped = useRef<string | null>(null);
   const [startId, setStartId] = useState<string | null>(() => (canonical(startup.e) === canonical(fresh()) ? "dual" : null));
   const [kindsOpen, setKindsOpen] = useState(false);
   const [typedData, setTypedData] = useState("");
@@ -587,11 +585,11 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
       valid = structuredClone(valid);
       valid.document.axis = { ...valid.document.axis, ...grow };
     }
-    // One field's typing is one undo step.
+    // One field's typing is one undo step: the shared history merges a typing run's changes (and drops a run typed
+    // back to where it began), and Undo during the run ends it.
     const typed = fieldTyping.key;
-    if (typed && typed === lastTyped.current) documentHistory.replace(valid);
+    if (typed) runLiveEdit(typed, () => documentHistory.commit(valid, label));
     else documentHistory.commit(valid, label);
-    lastTyped.current = typed;
     setMessage("");
   }
   /** A change typed in an options box or the Type the data box: returns an error in teacher words, or null. */
@@ -629,7 +627,8 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     setSelected(null);
     setView("pupil");
     setTypedData("");
-    undoNote.say(said);
+    // An example or Start again gets the toolbar's own notice with Undo (one notice, not two).
+    if (!isNoticeStep(label)) undoNote.say(said);
   }
   /** Text pasted into the data table from a spreadsheet: spread from the cell it was pasted in (one undo step). */
   function pasteTable(row: number, col: number, text: string) {
@@ -887,7 +886,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                   active={active}
                   disabled={blocked}
                   onUse={(resource, title) => {
-                    applyNow(resource, stepName(`Open ${title}?`), `${title} loaded`);
+                    applyNow(resource, exampleStep(title), `${title} loaded`);
                     setStartId(null);
                     startedAs.current = null;
                   }}
@@ -1003,7 +1002,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                   title: shape.title,
                   svg: () => renderSvg(shape.make()),
                   use: () => {
-                    applyNow(shape.make(), `open ${shape.title.toLowerCase()}`, `${shape.title} loaded`);
+                    applyNow(shape.make(), exampleStep(shape.title), `${shape.title} loaded`);
                     setStartId(id);
                     startedAs.current = null;
                   },

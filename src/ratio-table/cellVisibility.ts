@@ -29,3 +29,18 @@ export function withCellVisibility(c: RatioCell, v: Visibility): RatioCell | str
 }
 /** The value a cell keeps, whatever pupils see. */
 export const cellValue = (c: RatioCell) => (c.kind === "number" || c.kind === "hidden" || c.kind === "empty" ? (c.value ?? "") : "");
+/**
+ * The cell after the teacher types `value` into it, read from the cell as it was when the visit to the field began
+ * (`start`), never from the live cell: clearing a hidden answer on the way to retyping it must not turn it into a
+ * printed number. A hidden answer stays hidden, a left-out value stays left out, and a value typed on an answer
+ * line becomes its hidden answer. Nothing is calculated.
+ */
+export function typedCell(start: RatioCell, value: string): RatioCell {
+  if (value) {
+    if (start.kind === "hidden") return { ...start, value };
+    if (start.kind === "empty" && start.value) return { kind: "empty", value };
+    if (start.kind === "answer-line") return { kind: "hidden", value, line: true };
+    return { kind: "number", value };
+  }
+  return { kind: start.kind === "answer-line" || (start.kind === "hidden" && start.line) ? "answer-line" : "empty" };
+}

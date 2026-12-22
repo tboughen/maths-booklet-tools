@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { ArrowDown, Eye, Grid3X3, Trash2 } from "lucide-react";
 import { FoldCard } from "../site/CardHelp";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
@@ -157,6 +157,8 @@ export function RatioInspector({
           ...(step?.side ? { side: step.side } : {}),
         }
       : null;
+  // The arrow as it was when the teacher came into its factor field (see RatioCanvas `visitStart`).
+  const factorVisit = useRef<typeof transition>(undefined);
   function setStep(
     update: Partial<NonNullable<typeof transition>>,
     safe = false,
@@ -543,7 +545,12 @@ export function RatioInspector({
                   }
                   value={transition.factor}
                   allowEmpty
-                  onPupilSpace={() => setStep({ factor: "" })}
+                  // A hidden operation is already a pupil space: "?" keeps its saved factor, as a cell keeps its value.
+                  onVisitStart={() => (factorVisit.current = transition)}
+                  onPupilSpace={() => {
+                    const start = factorVisit.current ?? transition;
+                    setStep({ factor: start.hidden ? start.factor : "" });
+                  }}
                   onPending={onPending}
                   onCommit={(factor) => setStep({ factor })}
                 />

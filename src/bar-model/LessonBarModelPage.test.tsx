@@ -129,6 +129,20 @@ it("Type the maths draws structure and labels only; the pink button alone saves 
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(JSON.stringify(saved())).not.toContain("£12");
 });
+it("the pink button goes once the drawn model changes, and drawing is named as its own undo step", async () => {
+  open();
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Type the maths" }), "share £60 in the ratio 3:2");
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute("title", expect.stringContaining("Undo draw from typed maths"));
+  expect(screen.getByRole("button", { name: "Make each part a pupil space" })).toBeTruthy();
+  // Any change to the model it drew takes the button away: old answers never go into a changed model.
+  await user.click(screen.getByRole("button", { name: "One more part in Bar 1" }));
+  expect(screen.queryByRole("button", { name: "Make each part a pupil space" })).toBeNull();
+  // Undo back to the drawn model offers it again.
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getByRole("button", { name: "Make each part a pupil space" })).toBeTruthy();
+});
 it("a bracket is edited in the box beside it: live text, what pupils see, and remove", async () => {
   open(v.fresh("equal-sections", 4));
   const user = userEvent.setup();

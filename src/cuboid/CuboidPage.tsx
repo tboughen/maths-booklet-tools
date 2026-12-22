@@ -587,9 +587,9 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                 // No answers copy of its own yet: the menu offers the same three choices and says it matches.
                 answers: {
                   note: "Cuboids keeps no separate answers yet, so it matches the pupil copy.",
-                  svg: { action: () => downloadImage(e, "svg"), disabled: blocked || !!issue, success: "Answers SVG download started." },
-                  png: { action: () => downloadImage(e, "png"), disabled: blocked || !!issue, success: "Answers PNG download started." },
-                  pdf: { action: () => downloadImage(e, "pdf"), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                  svg: { action: () => downloadImage(e, "svg", true), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", true), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", true), disabled: blocked || !!issue, success: "Answers PDF download started." },
                 },
                 save: {
                   action: () => downloadEditable(e),
@@ -623,10 +623,10 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
               ids={START_FROM}
               current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
               disabled={blocked}
-              onUse={(resource, _title, id) => {
+              onUse={(resource, title, id) => {
                 try {
                   closeEditor();
-                  commit(resource, "use example");
+                  commit(resource, exampleStep(title));
                   setSelected(resource.document.shapes[0].id);
                   setStartedFrom({ id, e: resource });
                 } catch (err) {

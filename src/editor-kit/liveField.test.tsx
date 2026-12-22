@@ -127,3 +127,58 @@ describe("useLiveField", () => {
     expect(runLiveEdit("a", () => runLiveEdit("b", () => 1))).toBe(1);
   });
 });
+
+type Cell = { kind: "hidden" | "number" | "empty"; value?: string };
+/** A cell that keeps a hidden answer: typing is read from the cell as the visit began (onVisitStart). */
+function CellProbe() {
+  const doc = useDocumentHistory<Cell>({ kind: "hidden", value: "15" }, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  const [start, setStart] = useState<Cell | null>(null);
+  const field = useLiveField({
+    id: "cell",
+    value: doc.present.value ?? "",
+    onVisitStart: () => setStart(doc.present),
+    apply: (text) => {
+      const from = start ?? doc.present;
+      doc.commit(text ? (from.kind === "hidden" ? { kind: "hidden", value: text } : { kind: "number", value: text }) : { kind: "empty" }, "cell");
+    },
+  });
+  return (
+    <div>
+      <input aria-label="cell" {...field.inputProps} />
+      <output data-testid="cell">{JSON.stringify(doc.present)}</output>
+      <output data-testid="steps">{doc.history.past.length}</output>
+      <button onClick={doc.undo}>Undo</button>
+    </div>
+  );
+}
+
+describe("live fields keep the state the visit began with", () => {
+  it("retyping a cleared hidden answer keeps it hidden, and Escape puts back the exact cell with no step", () => {
+    render(<CellProbe />);
+    const box = screen.getByLabelText("cell");
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "" } });
+    expect(screen.getByTestId("cell").textContent).toBe('{"kind":"empty"}');
+    fireEvent.change(box, { target: { value: "18" } });
+    expect(screen.getByTestId("cell").textContent).toBe('{"kind":"hidden","value":"18"}');
+    expect(screen.getByTestId("steps").textContent).toBe("1");
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.getByTestId("cell").textContent).toBe('{"kind":"hidden","value":"15"}');
+    expect(screen.getByTestId("steps").textContent).toBe("0");
+  });
+
+  it("Undo while the field has focus ends the run: the next keystroke is a new step", () => {
+    render(<Probe />);
+    const box = screen.getByLabelText("max");
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "7" } });
+    fireEvent.click(screen.getByText("Undo"));
+    expect(screen.getByTestId("present").textContent).toBe("5");
+    fireEvent.change(box, { target: { value: "8" } });
+    expect(screen.getByTestId("present").textContent).toBe("8");
+    expect(screen.getByTestId("steps").textContent).toBe("1");
+    fireEvent.click(screen.getByText("Undo"));
+    expect(screen.getByTestId("present").textContent).toBe("5");
+  });
+});

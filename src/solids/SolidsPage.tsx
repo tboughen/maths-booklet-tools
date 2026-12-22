@@ -55,7 +55,7 @@ import {
 } from "../../packages/solid-core/src";
 import { LINK_PREFIX, parseSolidsLink, solidsLink } from "./links";
 import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
-import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
 import "../area/area.css";
@@ -1074,7 +1074,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               disabled={blocked}
               onUse={(resource, title, id) => {
                 // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's diagram back.
-                if (commit(resource, `use ${title.toLowerCase()}`)) {
+                if (commit(resource, exampleStep(title))) {
                   setStartedFrom({ id, text: canonical(validate(resource)) });
                   setSelected(null);
                   setMessage(`${title} · Undo puts yours back.`);

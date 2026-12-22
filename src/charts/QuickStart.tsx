@@ -3,7 +3,8 @@
  * tool folder, so the shared shell (src/site) is untouched; the lead can move them into the shell later.
  *
  * - `StartFrom`: a strip of real example previews under the toolbar; one click opens one (one undo step).
- * - `UndoNote`: "Example loaded · Undo" in place of a confirm dialog for an undoable step. HOOK: the shell's shared
+ * - `UndoNote`: what happened and Undo, in place of a confirm dialog for an undoable step; it belongs to that one step
+ *   (an example uses the toolbar notice instead). HOOK: the shell's shared
  *   undo toast replaces this when it lands.
  * - `useLiveTyping`: fields apply as they are typed, and one field's typing is one undo step.
  * - `svgThumb`: an SVG as an <img> data address, so many previews never share ids.

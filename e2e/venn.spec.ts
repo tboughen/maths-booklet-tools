@@ -479,9 +479,11 @@ test("source preset opens at once with Undo beside it, worked version and undo",
   await article
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  const note = page.locator(".qs-undo-note");
+  // An example gets the toolbar's own notice with Undo.
+  const note = page.locator(".editor-reset-notice");
+  await expect(note).toContainText("Example loaded:");
   await expect(note).toContainText("November 2018");
-  await note.getByRole("button", { name: "Undo this step" }).click();
+  await note.getByRole("button", { name: "Undo loading the example" }).click();
   expect((await saved(page)).document.regions[1].text).toBe("4");
   await showExamples(page);
   await article

@@ -49,7 +49,7 @@ import {
   type Region,
 } from "../../packages/venn-core/src";
 import { EditorToolbar } from "../site/EditorToolbar";
-import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, isNoticeStep } from "../editor-kit";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
@@ -67,6 +67,7 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { STARTER_STATEMENT, drawStatement, sortIntoRegions, starterVenn } from "../../packages/venn-core/src/typeTheMaths";
 import { StartFrom, UndoNote } from "../charts/QuickStart";
+import { answersCopyNote } from "../site/pupilSpaces";
 import { useLiveTyping, useUndoNote } from "../charts/quickStartHooks";
 import { LiveField } from "../charts/LiveField";
 import { VennTypeCard } from "./VennTypeCard";
@@ -182,7 +183,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const typing = useLiveTyping(documentHistory),
-    undoNote = useUndoNote(),
+    undoNote = useUndoNote(documentHistory.history),
     quick = useQuickTip(),
     tip = quick.tip;
   // The Type the maths text is the editor's, not the file's: a new diagram shows the statement it was drawn from.
@@ -244,7 +245,10 @@ export default function VennPage({ active = true }: { active?: boolean }) {
   const out = lastGood.current[view],
     bothOut = lastGood.current.both,
     outShown = out ? forView(out, view) : displayed,
-    exportOff = blocked || !out;
+    exportOff = blocked || !out,
+    // Each copy from its own last good diagram (change 2), for the Download menu's Pupil and Answers copies.
+    pupilOut = lastGood.current.pupil ? forView(lastGood.current.pupil, "pupil") : null,
+    answerOut = lastGood.current.answer ? forView(lastGood.current.answer, "answer") : null;
   const nested = d.sets === 2 && arrangement(e).includes("inside");
   function labelName(index: number) {
     if (index === 0) return "universe";
@@ -265,6 +269,13 @@ export default function VennPage({ active = true }: { active?: boolean }) {
       activeMasks(e).filter((m) => pupilSees(d.regions[m].visibility) === "hidden").length +
       d.labels.slice(0, d.sets + 1).filter((l) => pupilSees(l.visibility) === "hidden").length,
     seenSummary = spaceCount === 0 ? "No pupil spaces" : `${spaceCount} pupil ${spaceCount === 1 ? "space" : "spaces"}`;
+  // Pupil spaces with a saved answer (text kept under a hidden region or label), for the answers copy's note.
+  const tally = {
+    spaces: spaceCount,
+    answered:
+      activeMasks(e).filter((m) => pupilSees(d.regions[m].visibility) === "hidden" && d.regions[m].text.trim() !== "").length +
+      d.labels.slice(0, d.sets + 1).filter((l) => pupilSees(l.visibility) === "hidden" && l.text.trim() !== "").length,
+  };
   function commit(next: Envelope, label?: string) {
     if (recovery !== null) return;
     const valid = validate(next);
@@ -297,7 +308,8 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     commit(next, label);
     setSelected(null);
     setView("pupil");
-    undoNote.say(said);
+    // An example or Start again gets the toolbar's own notice with Undo (one notice, not two).
+    if (!isNoticeStep(label)) undoNote.say(said);
   }
   function patch(update: (n: Envelope["document"]) => void, label?: string) {
     if (blocked) return;
@@ -592,7 +604,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   active={active}
                   disabled={blocked}
                   onUse={(resource, title) => {
-                    applyNow(resource, stepName(`Open ${title}?`), `${title} loaded`);
+                    applyNow(resource, exampleStep(title), `${title} loaded`);
                     setStatement("");
                     setStartId(null);
                     startedAs.current = null;
@@ -602,6 +614,8 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               }
               answers={
                 <AnswerCopyToggle
+                  // Download offers the Pupil and Answers copies whatever the screen shows; Copy copies the screen.
+                  note="Copy shows the answers too. Download offers either copy."
                   checked={view === "answer"}
                   disabled={blocked}
                   onChange={(checked) => setView(checked ? "answer" : "pupil")}
@@ -653,20 +667,15 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(bothOut ?? e), disabled: blocked || !bothOut, success: "Pupil and answers ZIP download started." },
-                svg: {
-                  action: () => downloadImage(outShown, "svg", answers),
-                  disabled: exportOff,
-                  success: "SVG download started.",
-                },
-                png: {
-                  action: () => downloadImage(outShown, "png", answers),
-                  disabled: exportOff,
-                  success: "PNG download started.",
-                },
-                pdf: {
-                  action: () => downloadImage(outShown, "pdf", answers),
-                  disabled: exportOff,
-                  success: "PDF download started.",
+                // The plain items are the pupil copy and the answers group the answers copy, whatever the screen shows.
+                svg: { action: () => downloadImage(pupilOut!, "svg"), disabled: blocked || !pupilOut, success: "SVG download started." },
+                png: { action: () => downloadImage(pupilOut!, "png"), disabled: blocked || !pupilOut, success: "PNG download started." },
+                pdf: { action: () => downloadImage(pupilOut!, "pdf"), disabled: blocked || !pupilOut, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(answerOut!, "svg", true), disabled: blocked || !answerOut, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(answerOut!, "png", true), disabled: blocked || !answerOut, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(answerOut!, "pdf", true), disabled: blocked || !answerOut, success: "Answers PDF download started." },
                 },
                 save: {
                   action: () => downloadEditable(e),
@@ -712,7 +721,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 title: x.title,
                 svg: () => renderSvg(x.make()),
                 use: () => {
-                  applyNow(x.make(), `open ${x.title.toLowerCase()}`, `${x.title} loaded`);
+                  applyNow(x.make(), exampleStep(x.title), `${x.title} loaded`);
                   setStatement(x.statement);
                   setStartId(x.id);
                   startedAs.current = null;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { fieldTyping } from "./fieldTyping";
+import { cancelLiveEdit } from "../editor-kit/liveField";
 
 /**
  * A chart field that applies as it is typed (campaign change 2, 22 Dec 2026): each change is drawn at once, and the
@@ -90,7 +91,9 @@ export function DraftField({
           ev.stopPropagation();
           const back = before.current;
           setDraft(back);
-          if (back !== draft) onCommit(back);
+          // The history drops this typing's step, putting back the exact chart (an axis that grew to fit shrinks back);
+          // with no step to drop, the old text is applied again.
+          if (!cancelLiveEdit(session.current) && back !== draft) onCommit(back);
           end();
         }
       }}

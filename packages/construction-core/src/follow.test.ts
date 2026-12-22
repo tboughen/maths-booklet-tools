@@ -93,4 +93,12 @@ describe("labels that disagree with the true-size drawing (GEO-27)", () => {
     if (ab.type === "segment") ab.label = c.label("8 cm", "hidden");
     expect(c.drawnMismatches(e)).toEqual([]);
   });
+  it("never quotes a point name left as a pupil space", () => {
+    const e = c.create();
+    const ab = e.document.objects.find((o) => o.id === "AB")!;
+    if (ab.type === "segment") ab.label = c.label("8 cm");
+    const b = e.document.points.find((p) => p.label.text === "B")!;
+    b.label = c.label("B", "hidden");
+    expect(c.drawnMismatches(e)).toEqual(["A line is labelled 8 cm but drawn 7 cm long."]);
+  });
 });

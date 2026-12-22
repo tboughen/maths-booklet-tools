@@ -747,11 +747,11 @@ export default function RatioTablePage({
               ids={START_FROM}
               current={startedFrom.id && JSON.stringify(startedFrom.envelope) === JSON.stringify(envelope) ? startedFrom.id : null}
               disabled={!!recovery}
-              onUse={(resource, _title, id) => {
+              onUse={(resource, title, id) => {
                 const next = houseRatio(resource);
                 setSelection(null);
                 setBoxAnchor(null);
-                commit(next, "use example");
+                commit(next, exampleStep(title));
                 setStartedFrom({ id, envelope: next });
               }}
             />

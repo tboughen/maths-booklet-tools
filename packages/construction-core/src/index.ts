@@ -1402,7 +1402,11 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
         o.role !== "given" ? [] : o.type === "north" && o.at === at ? [o.length * 10] : o.type === "bearing" && o.northLine && o.from === at ? [ownNorth(o)] : [],
       ),
     );
-  const named = (ref: string) => pointById(d, ref)?.label.text.trim() || ref;
+  // Only a point name pupils see is quoted: a name left as a pupil space is never shown in a note.
+  const named = (ref: string) => {
+    const l = pointById(d, ref)?.label;
+    return (l?.show === "show" && l.text.trim()) || "a point";
+  };
   const out: { id: string; what: string; arms: [number, number]; ownNorth?: boolean; north?: boolean }[] = [];
   // A size printed beside the angle ("64°", "070°") is given, not measured.
   const sized = (l: { text: string; show: string }) => l.show === "show" && /\d/.test(l.text);
@@ -1459,7 +1463,11 @@ export function drawnMismatches(e: Envelope): string[] {
   const d = e.document;
   if (d.notAccurate) return [];
   const out: string[] = [];
-  const name = (ref: string) => pointById(d, ref)?.label.text.trim() || "";
+  // Only a point name pupils see is quoted (a name left as a pupil space is never shown).
+  const name = (ref: string) => {
+    const l = pointById(d, ref)?.label;
+    return l?.show === "show" ? l.text.trim() : "";
+  };
   for (const o of d.objects) {
     if (o.role !== "given" || !("label" in o) || o.label.show !== "show") continue;
     const t = o.label.text.trim();
@@ -1467,7 +1475,7 @@ export function drawnMismatches(e: Envelope): string[] {
       const m = /^(\d+(?:\.\d+)?)\s*cm$/i.exec(t);
       if (!m) continue;
       const drawn = dist(requirePoint(d, o.from), requirePoint(d, o.to));
-      if (Math.abs(drawn - Number(m[1])) > 0.05) out.push(`${name(o.from)}${name(o.to) ? name(o.to) : ""} is labelled ${t} but drawn ${round(drawn, 1)} cm long.`);
+      if (Math.abs(drawn - Number(m[1])) > 0.05) out.push(`${name(o.from) && name(o.to) ? `${name(o.from)}${name(o.to)}` : "A line"} is labelled ${t} but drawn ${round(drawn, 1)} cm long.`);
     }
     if (o.type === "angle" && o.style === "arc") {
       const m = /^(\d+(?:\.\d+)?)\s*°$/.exec(t);

@@ -993,11 +993,11 @@ export default function NumberLinePage({
               ids={START_FROM}
               current={startedFrom.id && canonical(startedFrom.envelope) === canonical(history.present) ? startedFrom.id : null}
               disabled={blocked}
-              onUse={(resource, _title, id) => {
+              onUse={(resource, title, id) => {
                 setSelection(null);
                 setMode("select");
                 setFirst(null);
-                commit(resource, "use example");
+                commit(resource, exampleStep(title));
                 setStartedFrom({ id, envelope: resource });
               }}
             />

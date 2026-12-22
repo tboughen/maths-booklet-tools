@@ -77,6 +77,14 @@ export function pushHistory<T>(history: History<T>, next: T, options: PushOption
   return { past: past.slice(drop), present: next, future: [], done: done.slice(drop), undone: [], pushes, resetStep: reset ? pushes : undefined, ...(options.merge ? { merge: options.merge } : {}) };
 }
 
+/**
+ * Cancel the live typing session `merge` (Escape): its step is dropped without being kept for redo, so the
+ * document is exactly what it was before the session. Any other history is returned unchanged.
+ */
+export function cancelMerge<T>(history: History<T>, merge: string): History<T> {
+  return history.merge === merge && history.past.length ? undoToStart(history) : history;
+}
+
 /** Drop the latest step without keeping it for redo (a typing session that ended where it began). */
 function undoToStart<T>(history: History<T>): History<T> {
   const done = labels(history.done, history.past.length, "end");

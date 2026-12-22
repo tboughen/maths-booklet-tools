@@ -89,7 +89,7 @@ import { movePointWithConstructions } from "../../packages/construction-core/src
 import { PointActions } from "../construction/PointActions";
 import { constructionName } from "../construction/constructionNames";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
-import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
 import "../construction/construction.css";
@@ -737,7 +737,7 @@ export default function MapPage({ active = true }: { active?: boolean }) {
               disabled={blocked}
               onUse={(resource, title, id) => {
                 // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's diagram back.
-                if (commit(resource, `use ${title.toLowerCase()}`)) {
+                if (commit(resource, exampleStep(title))) {
                   setStartedFrom({ id, text: canonical(validate(resource)) });
                   setSelected(null);
                   setMessage(`${title} · Undo puts yours back.`);

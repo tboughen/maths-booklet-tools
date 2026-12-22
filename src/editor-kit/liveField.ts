@@ -31,6 +31,25 @@ export function runLiveEdit<T>(key: string, change: () => T): T {
   }
 }
 
+/**
+ * How Escape takes a visit back: the history that recorded a session's step registers how to drop it, so Escape
+ * puts back the exact document the visit began with (a hidden answer stays hidden), rather than re-applying the
+ * old text through the field, which could read it differently.
+ */
+const cancellers = new Map<string, () => boolean>();
+/** Called by the shared history: `cancel` drops the session's step and says whether it did. */
+export function registerLiveEditCancel(key: string, cancel: () => boolean) {
+  cancellers.set(key, cancel);
+  return () => {
+    if (cancellers.get(key) === cancel) cancellers.delete(key);
+  };
+}
+/** Drop the step a typing session recorded, if it is still the latest step. Returns false when there is none. */
+export function cancelLiveEdit(key: string) {
+  const cancel = cancellers.get(key);
+  return cancel ? cancel() : false;
+}
+
 /** A field's unfinished text. `error` is set when the text cannot be used; `shown` once the teacher has paused. */
 export interface LiveDraft {
   text: string;
@@ -59,14 +78,19 @@ export interface LiveFieldOptions {
   store?: LiveDraftStore;
   /** Changing it drops the draft of a field that is not being typed in (a group applied together). */
   resetKey?: unknown;
+  /**
+   * A new visit begins (focus, or Enter on a usable value). A field whose typing depends on what the diagram held
+   * before the visit (a hidden answer retyped stays hidden) reads it here, not from the live diagram.
+   */
+  onVisitStart?: () => void;
 }
 
 /** The live field behaviour, for any text input. Spread `inputProps` on the input; show `message` under it. */
-export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOptions) {
+export function useLiveField({ id, value, apply, store, resetKey, onVisitStart }: LiveFieldOptions) {
   const [own, setOwn] = useState<LiveDraft | undefined>();
   const draft = store ? store.get(id) : own;
-  const latest = useRef({ draft, store, apply, value });
-  latest.current = { draft, store, apply, value };
+  const latest = useRef({ draft, store, apply, value, onVisitStart });
+  latest.current = { draft, store, apply, value, onVisitStart };
   const put = useCallback(
     (next: LiveDraft | undefined) => {
       latest.current.draft = next;
@@ -127,7 +151,10 @@ export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOpt
   const restore = useCallback(() => {
     window.clearTimeout(timer.current);
     const before = start.current;
-    if (key.current && before !== null && before !== latest.current.value) {
+    // The history drops the visit's step, putting back the exact document the visit began with.
+    if (key.current && cancelLiveEdit(key.current)) {
+      /* Done. */
+    } else if (key.current && before !== null && before !== latest.current.value) {
       try {
         // In the same session, so the history drops the visit's step rather than adding one.
         runLiveEdit(key.current, () => latest.current.apply(before));
@@ -160,6 +187,7 @@ export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOpt
         if (!latest.current.draft?.error) {
           key.current = null;
           start.current = latest.current.value;
+          latest.current.onVisitStart?.();
         }
       },
       onChange: (event: ChangeEvent<HTMLInputElement>) => change(event.target.value),
@@ -176,6 +204,7 @@ export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOpt
           if (!latest.current.draft?.error) {
             key.current = null;
             start.current = latest.current.value;
+            latest.current.onVisitStart?.();
           }
         }
         if (event.key === "Escape" && latest.current.draft) {

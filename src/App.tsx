@@ -129,11 +129,6 @@ export default function App({ active = true }: { active?: boolean }) {
   } = useDocumentHistory<GraphDocument>(startup.document, {
     equals: sameDocument,
   });
-  const [pendingReset, setPendingReset] = useState(false);
-  // Stable, so the dialog's focus effect runs once rather than on every render.
-  const cancelReset = useCallback(() => setPendingReset(false), []);
-  const [pendingExample, setPendingExample] =
-    useState<DiagramDocumentV1 | null>(null);
   const [pendingTravel, setPendingTravel] =
     useState<DiagramDocumentV1 | null>(null);
   // A link to the distance–time and speed–time mode (?mode=travel) opens its dialog, whether the
@@ -659,18 +654,9 @@ export default function App({ active = true }: { active?: boolean }) {
     setEditingEquationId(null);
   }
 
+  /** Start again happens at once; the toolbar's notice offers Undo (USE-55, ALG-19). */
   function resetDiagram() {
     if (locked()) return;
-    const meaningfulDocument = { ...document, selectedObjectId: null };
-    // The same in-page confirmation as every other editor; nothing to confirm for an untouched graph.
-    // Start again happens at once; the toolbar's notice offers Undo (USE-55, ALG-19).
-    void meaningfulDocument;
-    confirmReset();
-  }
-
-  function confirmReset() {
-    if (locked()) return;
-    setPendingReset(false);
     commit(newBrowserGraph(), "reset diagram");
     setTool("select");
     setEquationOpen(false);
@@ -816,9 +802,9 @@ export default function App({ active = true }: { active?: boolean }) {
                 ids={START_FROM}
                 current={nowExample}
                 disabled={blocked}
-                onUse={(resource, _title, id) => {
+                onUse={(resource, title, id) => {
                   const next = { ...resource, selectedObjectId: null };
-                  commit(next, "use example");
+                  commit(next, exampleStep(title));
                   setStartedFrom({ id, document: next });
                   setTool("select");
                   setEquationOpen(false);
@@ -1065,38 +1051,6 @@ export default function App({ active = true }: { active?: boolean }) {
           </aside>
         </section>
       </main>
-
-      {active && pendingReset && (
-        <RatioDialog
-          title="Reset the diagram?"
-          confirmLabel="Reset diagram"
-          onCancel={cancelReset}
-          disabled={blocked}
-          onConfirm={confirmReset}
-        >
-          This clears the grid settings and all objects. You can undo it.
-        </RatioDialog>
-      )}
-
-      {active && pendingExample && (
-        <RatioDialog
-          title="Replace with this graph example?"
-          confirmLabel="Replace graph"
-          onCancel={() => setPendingExample(null)}
-          disabled={blocked}
-          onConfirm={() => {
-            if (locked()) return;
-            commit({ ...pendingExample, selectedObjectId: null }, "replace with example");
-            setPendingExample(null);
-            setTool("select");
-            setEquationOpen(false);
-            setEditingEquationId(null);
-          }}
-        >
-          Your current graph stays unchanged until you confirm. Replacing it is
-          undoable.
-        </RatioDialog>
-      )}
 
       {active && travelOpen && (
         <TravelGraphDialog

@@ -19,6 +19,7 @@ export function NumberInput({
   allowEmpty = false,
   onFocus,
   onEnter,
+  onVisitStart,
   disabled = false,
 }: {
   value: string;
@@ -32,12 +33,15 @@ export function NumberInput({
   onFocus?: () => void;
   /** Runs after Enter on a usable value (for example, to move to the next row). */
   onEnter?: () => void;
+  /** A new visit to the field begins: read here what the diagram held before the teacher started typing. */
+  onVisitStart?: () => void;
   disabled?: boolean;
 }) {
   const id = useId();
   const field = useLiveField({
     id: `${id}-${inputKey}`,
     value,
+    onVisitStart,
     apply: (text) => {
       if (isPupilMark(text) && onPupilSpace) return onPupilSpace();
       if (allowEmpty && !text.trim()) return onCommit("");

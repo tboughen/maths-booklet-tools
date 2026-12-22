@@ -192,11 +192,17 @@ test("caption choices, nested label edits, view export and editable-file present
   await page
     .getByRole("button", { name: "File", exact: true })
     .click();
+  // The answers copy comes from the Download menu's Answers group; the plain item stays the pupil copy.
   const svg = readFileSync(
-    await download(page, "Download SVG", "answer-view.svg"),
+    await download(page, "Download answers SVG", "answer-view.svg"),
     "utf8",
   );
   expect(svg).toContain(">10</text>");
+  const pupilSvg = readFileSync(
+    await download(page, "Download SVG", "pupil-view.svg"),
+    "utf8",
+  );
+  expect(pupilSvg).not.toContain(">10</text>");
   const file = await download(
     page,
     "Save editable file",
@@ -625,8 +631,8 @@ test("combined Examples has plain shapes then teaching, all six verified source 
   await card
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  // An example opens at once, with Undo beside it.
-  await page.locator(".qs-undo-note").getByRole("button", { name: "Undo this step" }).click();
+  // An example opens at once, with the toolbar's notice and its Undo.
+  await page.locator(".editor-reset-notice").getByRole("button", { name: "Undo loading the example" }).click();
   expect(await saved(page)).toEqual(create());
   await showExamples(page);
   await card

@@ -44,7 +44,7 @@ import { FoldCard } from "../site/CardHelp";
 import { Eye } from "lucide-react";
 import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import "../site/settings-kit.css";
-import { handleUndoKeys, useDocumentHistory, type History as DocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName } from "../editor-kit";
+import { handleUndoKeys, useDocumentHistory, type History as DocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 export type History = DocumentHistory<c.Envelope>;
 type LabelTarget =
@@ -227,7 +227,7 @@ export default function LessonBarModelPage({
   const [shapeBox, setShapeBox] = useState<ShapeBox | null>(null),
     [shapeError, setShapeError] = useState(""),
     // The last Type the maths reading drawn, for its summary and the explicit work-it-out button.
-    [reading, setReading] = useState<{ reading: Reading; typed: string } | null>(null),
+    [reading, setReading] = useState<{ reading: Reading; typed: string; drawn: string } | null>(null),
     // Parts of one bar dragged across: the bar and the first and current part.
     drag = useRef<{ barId: string; from: number; to: number; moved: boolean } | null>(null),
     [dragRange, setDragRange] = useState<{ barId: string; ids: string[] } | null>(null);
@@ -644,12 +644,14 @@ export default function LessonBarModelPage({
    * An example, a worked version or Start again replaces the model as one undoable step, with no
    * confirm: the message says so and Undo puts the model back (NUM-11, campaign change 1).
    */
-  function replace(envelope: c.Envelope, title: string, worked = false) {
+  function replace(envelope: c.Envelope, title: string, worked = false, label?: string) {
     if (guard.current) return;
     forgetLabelStates();
     setLabelBox(null);
     setShapeBox(null);
-    commit(envelope, worked ? "use worked version" : title ? `open “${title}”` : "start again");
+    // A typed reading belongs to the model it drew: a new model never takes its answers.
+    setReading(null);
+    commit(envelope, label ?? (worked ? "use worked version" : title ? exampleStep(title) : "start again"));
     setSelectedBar(envelope.document.bars[0].id);
     setSelectedParts([]);
     setMessage(`${worked ? "Worked version" : title ? `“${title}”` : "A new model"} opened · Undo puts back your model`);
@@ -657,13 +659,17 @@ export default function LessonBarModelPage({
   /** Type the maths: draw what was read, structure and labels only, as one undoable step. */
   function drawReading(r: Reading, typed: string) {
     if (guard.current) return;
-    replace(houseModel(structuredClone(r.envelope)), "");
-    setReading({ reading: r, typed });
+    const drawn = houseModel(structuredClone(r.envelope));
+    replace(drawn, "", false, "draw from typed maths");
+    setReading({ reading: r, typed, drawn: JSON.stringify(c.validate(drawn).document) });
     setMessage(`Drew “${typed}” · bars and labels only · Undo puts back your model`);
   }
+  // The work-out button is offered only while the model is still exactly the one the typed maths drew: any edit,
+  // another model, a file or Start again takes it away, so old answers never go into a changed model.
+  const readingCurrent = !!reading && reading.drawn === JSON.stringify(d);
   const workOutResult = useMemo(
-    () => (reading?.reading.workOut ? workOutAnswers(e, reading.reading.workOut) : null),
-    [e, reading],
+    () => (readingCurrent && reading?.reading.workOut ? workOutAnswers(e, reading.reading.workOut) : null),
+    [e, reading, readingCurrent],
   );
   const labelDraft =
     draft?.kind === "label"
@@ -1158,7 +1164,7 @@ export default function LessonBarModelPage({
             <div>
             <TypeTheMaths
               disabled={blocked}
-              drawn={reading?.reading.summary ?? ""}
+              drawn={readingCurrent ? (reading?.reading.summary ?? "") : ""}
               workOut={reading?.reading.workOut && workOutResult ? reading.reading.workOut : null}
               onDraw={drawReading}
               onWorkOut={() => {
