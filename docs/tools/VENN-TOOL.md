@@ -131,6 +131,16 @@ Optional document fields for faithful copies of exam Venn diagrams; absent, noth
 The connector takes all three in the create spec; `set_layout` takes `outsidePlace` and
 `thirdLabel`, and `set_print` takes `boxAspect`; `null` returns each to the standard layout.
 
+Batch 2 (22 December 2026):
+
+- `labelAngles` ([A, B, C], each degrees anticlockwise from the right or null): puts a set's label on
+  its loop at that angle (November 2018 2H Q1, label at the top of the loop: 90). null keeps the
+  standard place; angles for sets the diagram does not have are refused, and dropping the third set
+  drops C's. `set_layout` takes it; `null` for the whole list clears it.
+- `memberStyle: "spread"`: a members region prints its items spaced out without commas (November 2025
+  3F Q23). Commas are the default and are never saved; `set_layout` takes `memberStyle`.
+- Ellipses (November 2023 2H Q21) were already possible: `shape: "ovals"`.
+
 ## Bounds and errors
 
 Print width 8..16 cm; text size 10..14 pt (house minimum 10 pt). UI offers integer widths/sizes. `lines: "normal" | "bold"` (optional, absent = normal) prints every stroke 1.5 times as thick; `set_print` and the create spec accept it. New diagrams start from the house style chosen on the booklet tools page.
