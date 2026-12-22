@@ -41,3 +41,13 @@ Four generic examples preserve scaffold/explicit-worked distinctions. Six source
 The All tools card uses the real renderer and its editable sample is `docs/cuboid-examples/card-preview.json`. The creation brief and review evidence are in the workspace's `reports/mathsdock-cuboids-plan-2026-10-14` and `reports/mathsdock-cuboids-preview-2026-10-14` folders.
 
 The website release follows the existing checked publication workflow. Release receipts and live verification belong in `reports/mathsdock-cuboids-publish-2026-10-15` in the parent workspace. No MCP/tool-definition deployment is included. Reconcile newer production changes before subsequent releases.
+
+## Exam options, 22 December 2026
+
+- `heightSide: "right"` (optional, on a shape) puts the height label beside the middle of the right-hand upright edge,
+  outside the cuboid: the back-right edge when the depth goes right, as June 2019 2H Q4 and June 2023 2F Q14 print it.
+  Absent keeps the label on the left. Arrow and layer views ignore it. The connector takes it in a shape spec and in
+  `set_presentation`.
+- Face and edge labels already take `x` and `y` nudges of up to 8 mm each (`labels.front.x`, for example), which
+  covers moving a face label off the middle of its face (November 2018 3H Q8).
+
