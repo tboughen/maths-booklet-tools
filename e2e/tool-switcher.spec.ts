@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 // The tool switcher (docs/tools/APP-HOUSE-STYLE.md): a diagram tool's name opens search,
 // favourite tools and every tool by strand. It must work with the keyboard alone.
 import { test, expect, type Page } from "@playwright/test";
@@ -78,6 +79,9 @@ test("keys pressed in the open switcher never reach the diagram behind it", asyn
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  // From a blank graph (the opening example has a line), with the rarer tools unfolded.
+  await startBlank(page);
+  await page.locator(".md-fold-toggle").filter({ hasText: "More options" }).click();
   await page.getByRole("button", { name: "Add shape", exact: true }).click();
   await expect(page.locator(".graph-canvas .graph-polygon")).toHaveCount(1);
   await expect.poll(async () => (await shape())?.vertices?.length).toBeGreaterThan(2);

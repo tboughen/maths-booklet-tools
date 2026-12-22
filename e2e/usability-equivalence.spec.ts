@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { switchTool } from "./tool-switcher";
 import { test, expect, type Page } from "./release-fixtures";
 import { readFile } from "node:fs/promises";
@@ -60,6 +61,8 @@ test("notation and direct interval drawing produce equal real pupil exports", as
   page,
 }) => {
   await page.goto("/tools/number-line");
+  // From a blank line: the opening example already has a drawing.
+  await startBlank(page);
   await page.getByRole("button", { name: "Interval", exact: true }).click();
   await page.getByRole("button", { name: "Tick -3", exact: true }).click();
   await page.getByRole("button", { name: "Tick 1", exact: true }).click();

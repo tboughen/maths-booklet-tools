@@ -199,6 +199,22 @@ div.ratio-label {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
+.ratio-heading-more {
+  display: grid;
+  gap: 8px;
+}
+.ratio-heading-more:not([open]) > summary {
+  margin: 0;
+}
+.ratio-heading-more > summary {
+  cursor: pointer;
+  min-height: 32px;
+  line-height: 32px;
+  color: var(--md-ink-2);
+  font-size: var(--md-text-xs);
+  font-weight: 500;
+}
+
 .ratio-message,
 .ratio-recovery {
   border: 1px solid #cbd7e5;

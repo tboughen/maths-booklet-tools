@@ -1135,6 +1135,8 @@ test("a hidden answer stays out of the pupil export, prints in the answers expor
   await page
     .getByRole("button", { name: "Edit headings", exact: true })
     .click();
+  // The arrow, italic and hidden choices are folded under each heading.
+  await page.locator(".md-options-box .ratio-heading-more").nth(1).locator("summary").click();
   await page
     .getByLabel("Column 2 heading arrow", { exact: true })
     .selectOption("down");

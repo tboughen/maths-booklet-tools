@@ -72,49 +72,63 @@ export function RatioInspector({
           onFocus={() => onSelect(selection)}
           onCommit={(text) => change(headingFromText(heading, text))}
         />
-        <label className="ratio-label">
-          Heading arrow
-          <select
-            aria-label={`Column ${column + 1} heading arrow`}
-            disabled={pendingInputs}
-            value={heading.direction}
-            onChange={(event) =>
-              change(
-                {
-                  direction: event.target
-                    .value as RatioDocument["headings"][number]["direction"],
-                },
-                true,
-              )
+        {/* The rarer heading choices fold away so the box stays small beside the table (campaign change 3).
+            A heading hidden from pupils opens with them showing; an arrow already shows at the end of the heading text. */}
+        <details
+          className="ratio-heading-more"
+          ref={(el) => {
+            // Set once when the box opens, then left to the teacher (unticking a choice never snaps it shut).
+            if (el && !el.dataset.ready) {
+              el.dataset.ready = "1";
+              el.open = heading.hidden === true;
             }
-          >
-            <option value="none">None</option>
-            <option value="right">Right →</option>
-            <option value="up">Up ↑</option>
-            <option value="down">Down ↓</option>
-          </select>
-        </label>
-        <p className="panel-note">
-          You can also type →, ↑ or ↓ at the end of the heading.
-        </p>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={heading.italic}
-            disabled={pendingInputs}
-            onChange={(event) => change({ italic: event.target.checked }, true)}
-          />
-          Italic maths heading
-        </label>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={heading.hidden === true}
-            disabled={pendingInputs}
-            onChange={(event) => change({ hidden: event.target.checked || undefined }, true)}
-          />
-          Hidden heading (answers copy only)
-        </label>
+          }}
+        >
+          <summary>Arrow, italic, hidden</summary>
+          <label className="ratio-label">
+            Heading arrow
+            <select
+              aria-label={`Column ${column + 1} heading arrow`}
+              disabled={pendingInputs}
+              value={heading.direction}
+              onChange={(event) =>
+                change(
+                  {
+                    direction: event.target
+                      .value as RatioDocument["headings"][number]["direction"],
+                  },
+                  true,
+                )
+              }
+            >
+              <option value="none">None</option>
+              <option value="right">Right →</option>
+              <option value="up">Up ↑</option>
+              <option value="down">Down ↓</option>
+            </select>
+          </label>
+          <p className="panel-note">
+            You can also type →, ↑ or ↓ at the end of the heading.
+          </p>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={heading.italic}
+              disabled={pendingInputs}
+              onChange={(event) => change({ italic: event.target.checked }, true)}
+            />
+            Italic maths heading
+          </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={heading.hidden === true}
+              disabled={pendingInputs}
+              onChange={(event) => change({ hidden: event.target.checked || undefined }, true)}
+            />
+            Hidden heading (answers copy only)
+          </label>
+        </details>
       </div>
     );
   }
