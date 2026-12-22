@@ -142,11 +142,21 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
             continue  # blank page or the closing company notice
         heads = []
         for w in words:
-            if w[4] == 'Question' and w[0] < 120 and {'Scheme', 'Marks'} <= {x[4] for x in words if abs(x[1] - w[1]) < 4}:
-                below = sorted([x for x in words if w[3] < x[1] < w[3] + 40 and x[0] < w[2] + 20],
+            row = [x for x in words if abs(x[1] - w[1]) < 4]
+            if w[4] in ('Question', 'Qu', 'Qu.') and w[0] < 120 and \
+                    {'Scheme', 'Marks', 'Mark'} & {x[4] for x in row} and \
+                    not [x for x in row if x[0] < w[0] - 2]:
+                # the number is beside 'Qu' on the header row, or first in the question column under it
+                beside = [x for x in row if w[2] < x[0] < w[2] + 30]
+                below = sorted([x for x in words if w[3] - 2 < x[1] < w[3] + 40 and x[0] < w[0] + 45],
                                key=lambda x: (x[1], x[0]))
-                m = QLABEL.match(below[0][4]) if below else None
-                heads.append((w[1], int(m.group(1)) if m else None))
+                m = None
+                for cand in beside[:1] + below[:1]:
+                    m = m or QLABEL.match(cand[4])
+                n = int(m.group(1)) if m else None
+                if n is not None and current is not None and n not in (current, current + 1):
+                    n = None  # a number in the scheme text, not a new question
+                heads.append((w[1], n))
         cuts = [(0, current)] + heads
         for k, (y0, n) in enumerate(cuts):
             n = n if n is not None else current
