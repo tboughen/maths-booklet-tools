@@ -141,3 +141,16 @@ describe("money connector adapter", () => {
     expect(io.create({ spec: { example: "how-much", total: { word: "Altogether" } } }).document.total?.value).toEqual(e.document.total!.value);
   });
 });
+
+describe("the picture's words in the pupil copy (review USE-01)", () => {
+  const label = (e: m.Envelope) => m.renderSvg(e).match(/aria-label="([^"]*)"/)![1];
+  it("never name a coin or note the pupil names on its line", () => {
+    const e = m.create();
+    expect(label(e)).toBe("Money: a round coin to name, a round coin to name, a round coin to name, a round coin to name");
+    const hidden = m.validate({ ...e, document: { ...e.document, items: e.document.items.map((i) => (i.type === "coin" ? { ...i, label: m.value(i.coin, "hidden") } : i)) } });
+    expect(label(hidden)).not.toMatch(/\dp/);
+    // Coins with no line to write on (a total question) are named, as the picture shows them.
+    const given = m.validate({ ...e, document: { ...e.document, items: e.document.items.map((i) => ({ ...i, label: m.value("", "omit") })) } });
+    expect(label(given)).toBe("Money: 1p coin, 2p coin, 5p coin, 10p coin");
+  });
+});
