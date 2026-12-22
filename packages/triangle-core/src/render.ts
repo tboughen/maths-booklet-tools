@@ -77,16 +77,28 @@ function superText(text: string) {
     '<tspan baseline-shift="super" font-size="72%">$1</tspan>',
   );
 }
-function textSvg(text: string, c: Point, size = FONT, italic = false) {
+/** Units that stay upright after a number even though they are one letter (5 m, 3 g, 2 l). */
+const UNIT_LETTERS = new Set(["m", "g", "l"]);
+/** Maths text with single letters italic and words, numbers and units upright: "x cm" prints x italic, cm upright. */
+function mathsText(text: string) {
+  return (text.match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [])
+    .map((part, i, all) => {
+      const before = all.slice(0, i).join("").trimEnd(),
+        letter = /^[A-Za-z]$/.test(part) && !(UNIT_LETTERS.has(part) && /\d$/.test(before));
+      return letter ? `<tspan font-style="italic">${escapeXml(part)}</tspan>` : superText(part);
+    })
+    .join("");
+}
+function textSvg(text: string, c: Point, size = FONT, italic = false, letters = false) {
   const q = text.match(/^([+-]?\d+)\s*\/\s*([+-]?\d+)(.*)$/);
   if (q) {
     const width =
         Math.max(measure(q[1], size * 0.85), measure(q[2], size * 0.85)) + 0.8,
       total = width + measure(q[3], size),
       x = c.x - total / 2 + width / 2;
-    return `<g><text x="${f(x)}" y="${f(c.y - size * 0.27)}" font-size="${f(size * 0.85)}" text-anchor="middle">${escapeXml(q[1])}</text><line x1="${f(x - width / 2)}" x2="${f(x + width / 2)}" y1="${f(c.y)}" y2="${f(c.y)}" stroke-width=".2" stroke="#111"/><text x="${f(x)}" y="${f(c.y + size * 0.85)}" font-size="${f(size * 0.85)}" text-anchor="middle">${escapeXml(q[2])}</text><text x="${f(x + width / 2)}" y="${f(c.y + size * 0.32)}" font-size="${f(size)}">${escapeXml(q[3])}</text></g>`;
+    return `<g><text x="${f(x)}" y="${f(c.y - size * 0.27)}" font-size="${f(size * 0.85)}" text-anchor="middle">${escapeXml(q[1])}</text><line x1="${f(x - width / 2)}" x2="${f(x + width / 2)}" y1="${f(c.y)}" y2="${f(c.y)}" stroke-width=".2" stroke="#111"/><text x="${f(x)}" y="${f(c.y + size * 0.85)}" font-size="${f(size * 0.85)}" text-anchor="middle">${escapeXml(q[2])}</text><text x="${f(x + width / 2)}" y="${f(c.y + size * 0.32)}" font-size="${f(size)}">${letters ? mathsText(q[3]) : escapeXml(q[3])}</text></g>`;
   }
-  return `<text x="${f(c.x)}" y="${f(c.y + size * 0.32)}" text-anchor="middle" font-size="${f(size)}"${italic ? ' font-style="italic"' : ""}>${superText(text)}</text>`;
+  return `<text x="${f(c.x)}" y="${f(c.y + size * 0.32)}" text-anchor="middle" font-size="${f(size)}"${italic ? ' font-style="italic"' : ""}>${letters && !italic ? mathsText(text) : superText(text)}</text>`;
 }
 function intersectsLine(r: Rect, a: Point, b: Point) {
   // Liang–Barsky against the text rectangle. No test against the whole SVG box.
@@ -189,7 +201,7 @@ export function layout(e: Envelope, showAnswers = false): Metrics {
         boxes.push(r);
         bounds.push({ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h });
         labels.push(
-          `<g data-triangle-label="${escapeXml(ref)}"${revealed ? ` fill="${TRIANGLE_ANSWER_COLOUR}"` : ""}><rect x="${f(r.x)}" y="${f(r.y)}" width="${f(r.w)}" height="${f(r.h)}" fill="white" stroke="none"/>${textSvg(text, c, size, italic)}</g>`,
+          `<g data-triangle-label="${escapeXml(ref)}"${revealed ? ` fill="${TRIANGLE_ANSWER_COLOUR}"` : ""}><rect x="${f(r.x)}" y="${f(r.y)}" width="${f(r.w)}" height="${f(r.h)}" fill="white" stroke="none"/>${textSvg(text, c, size, italic, d.labelLetters === "italic")}</g>`,
         );
       }
       anchors.push({

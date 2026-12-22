@@ -124,6 +124,12 @@ export const documentSchema = z
       .string()
       .regex(/^1MA1_[A-Z0-9_]+$/)
       .nullable(),
+    /** Letters in side, angle, height and area labels print italic (x, 2y + 1), numbers and units such as cm
+     * upright, as exam papers print them. Upright is the default and is never saved. */
+    labelLetters: z
+      .enum(["upright", "italic"])
+      .transform((v) => (v === "italic" ? v : undefined))
+      .optional(),
   })
   .strict();
 export const envelopeSchema = z
