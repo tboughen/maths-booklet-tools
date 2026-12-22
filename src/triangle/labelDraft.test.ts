@@ -161,13 +161,15 @@ describe("what pupils see of untouched labels (audit GEO-01)", () => {
     ab.label = { ...ab.label, state: "answer-line" };
     expect(spaces(e).sort()).toEqual([`a:${a.id}`, `a:${b.id}`, `e:${ab.id}`].sort());
   });
-  it("a teacher's Pupil space choice on an untouched blank reads as a pupil space, and Leave out saves hidden", () => {
+  it("a teacher's Pupil space choice on an untouched blank saves an answer line, and Leave out saves hidden", () => {
     forgetLabelStates();
     const e = starter(),
       a = e.document.angles.find((v) => v.mark === "none")!,
       ref = `a:${a.id}`;
-    expect(stateFor(ref, a.label, "hidden", a.mark)).toBe("blank");
-    expect(seesAt(e, ref)).toBe("hidden");
+    // Saved, so it outlives this session and Undo reverses it (GEO-01 follow-up).
+    expect(stateFor(ref, a.label, "hidden", a.mark)).toBe("answer-line");
+    forgetLabelStates();
+    expect(seesOfLabel({ ...a.label, state: "answer-line" }, ref, a.mark)).toBe("hidden");
     forgetLabelStates();
     expect(stateFor(ref, a.label, "omit", a.mark)).toBe("hidden");
     expect(seesOfLabel(a.label)).toBe("hidden");

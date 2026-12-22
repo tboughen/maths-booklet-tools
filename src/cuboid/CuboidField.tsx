@@ -1,11 +1,11 @@
-import {
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type Ref,
-} from "react";
+import { useEffect, useId, useImperativeHandle, useRef, type Ref } from "react";
+import { useLiveField } from "../editor-kit/liveField";
 export type FieldHandle = { apply: () => boolean; cancel: () => void };
+/**
+ * A cuboid setting that applies as it is typed (campaign change 2, GEO-15): "7 cm" is read as 7 when the unit
+ * matches. Text that cannot be drawn stays with its reason under it; the drawing keeps its last good version and
+ * nothing else is locked. `pending` reports only text that cannot be used.
+ */
 export function CuboidField({
   label,
   value,
@@ -25,75 +25,38 @@ export function CuboidField({
   onApplied?: () => void;
   onCancelled?: () => void;
 }) {
-  const [draft, setDraft] = useState(String(value)),
-    [error, setError] = useState("");
-  const committed = useRef(String(value)),
-    skipBlur = useRef(false);
-  useEffect(() => {
-    committed.current = String(value);
-    setDraft(String(value));
-    setError("");
-    pending(label, false);
-  }, [value, label, pending]);
-  function apply() {
-    if (draft === committed.current && !error) return true;
-    try {
-      onApply(draft);
-      setError("");
-      pending(label, false);
-      return true;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      pending(label, true);
-      return false;
-    }
-  }
-  function cancel() {
-    skipBlur.current = true;
-    setDraft(committed.current);
-    setError("");
-    pending(label, false);
-  }
-  useImperativeHandle(controlRef, () => ({ apply, cancel }));
+  const field = useLiveField({ id: useId(), value: String(value), apply: onApply });
+  const invalid = field.invalid;
+  const report = useRef(pending);
+  report.current = pending;
+  useEffect(() => report.current(label, invalid), [label, invalid]);
+  useEffect(() => () => report.current(label, false), [label]);
+  useImperativeHandle(controlRef, () => ({ apply: () => !field.invalid, cancel: field.restore }));
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
     <label className="cb-field">
       {label}
       <input
         aria-label={label}
-        value={draft}
         disabled={disabled}
-        aria-invalid={!!error}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          pending(label, true);
-        }}
-        onBlur={() => {
-          // Floating edits commit only through Apply/Enter, so Cancel also
-          // discards a valid draft when focus moves to its button.
-          if (controlRef) return;
-          if (skipBlur.current) {
-            skipBlur.current = false;
-            return;
-          }
-          apply();
-        }}
+        {...inputProps}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            // A refused value keeps the focus, so Escape can put it back (audit GEO-15).
-            if (!apply()) return;
+          const wasInvalid = field.invalid;
+          onKeyDown(e);
+          // Enter on a usable value closes a box beside the drawing; a refused value keeps the focus (GEO-15).
+          if (e.key === "Enter" && !wasInvalid) {
             onApplied?.();
             e.currentTarget.blur();
           }
-          if (e.key === "Escape") {
-            cancel();
-            onCancelled?.();
-            e.currentTarget.blur();
-          }
+          if (e.key === "Escape" && onCancelled) {
+            e.preventDefault();
+            onCancelled();
+          } else if (e.key === "Escape") e.currentTarget.blur();
         }}
       />
-      {error && (
-        <span className="cb-error" role="alert">
-          {error}
+      {field.message && (
+        <span id={field.errorId} className="cb-error" role="alert">
+          {field.message} <small className="cb-error-keep">The drawing keeps the last good value; Escape puts it back.</small>
         </span>
       )}
     </label>

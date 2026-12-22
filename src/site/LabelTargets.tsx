@@ -12,6 +12,7 @@
 import { useEffect, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { togglePupilSpace, visibilityWords, type Visibility } from "../editor-kit/visibility";
 import type { QuickTipState, useQuickTip } from "./labelTargetHooks";
+import { pupilSpaceGhost } from "./pupilSpaces";
 
 
 /** Keeps its draft while typing; Enter or leaving applies; Escape undoes typing, and with nothing typed passes on. */
@@ -108,6 +109,7 @@ export function LabelHit({
   onOpen,
   onVisibility,
   className,
+  answered,
 }: {
   /** "probability for Red, Blue": the button's name is "Edit <what>". */
   what: string;
@@ -128,14 +130,19 @@ export function LabelHit({
   onVisibility: (v: Visibility) => void;
   /** A tool's own shape for the target, such as a rounded line. */
   className?: string;
+  /** A pupil space has a saved answer (by default: its text is not empty). False draws its ghost in amber, for "Add one". */
+  answered?: boolean;
 }) {
   const words = visibilityWords(state);
+  // Every pupil space wears the teacher-only ghost in the editor, whichever copy the screen shows.
+  const ghost = pupilSpaceGhost(state === "hidden", answered ?? text.trim() !== "");
   return (
     <button
       type="button"
       data-options-anchor=""
-      className={`pt-hit ${selected ? "pt-selected" : ""} ${pupilView && state === "hidden" ? "pt-hidden-answer" : ""} ${state === "omit" ? "pt-omitted" : ""} ${className ?? ""}`}
-      aria-label={`Edit ${what}${words ? `, ${words}` : ""}`}
+      className={`pt-hit ${selected ? "pt-selected" : ""} ${pupilView && state === "hidden" ? "pt-hidden-answer" : ""} ${state === "omit" ? "pt-omitted" : ""} ${ghost.className} ${className ?? ""}`}
+      data-missing-answer={ghost["data-missing-answer"]}
+      aria-label={`Edit ${what}${words ? `, ${words}` : ""}${ghost["data-missing-answer"] !== undefined ? ", no answer saved" : ""}`}
       aria-haspopup="dialog"
       aria-expanded={selected && boxOpen}
       aria-describedby={tipShown ? tipId : undefined}

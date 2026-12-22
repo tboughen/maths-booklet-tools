@@ -25,7 +25,7 @@ not-accurate note) plus its own parts:
 ## Exam parity
 
 Measured from the bank (survey of 66 GM8.04-13 parts, 9 Dec 2026): frame and north lines 0.75 pt, coastline about
-0.75 pt, bold crosses 1.25 pt with 3.8 mm arms, plain crosses 0.5 pt with 2.9 mm arms, north lines 20-27 mm. Text is
+0.75 pt, bold crosses 1.25 pt with 3.8 mm arms, plain crosses 0.5 pt with 2.9 mm arms, north lines 20-27 mm (the starting map draws 3 cm north lines, the Exam level minimum for measuring a bearing; 22 Dec 2026). Text is
 STIX Two at 11 pt; single letters are italic, place names upright. Only two real coastline maps appear in the 2017-2026
 papers (Nov 2017 2F Q9, Mock set 2 3H Q11); lakes, rivers and roads are included for older-style and textbook
 questions.
@@ -44,6 +44,12 @@ answer features, hidden feature names and the hidden scale value. Nothing is mea
 writes a length or bearing only when pressed.
 
 ## Editor
+
+Maps share the Constructions editor behaviour from 22 December 2026 (see
+[Constructions](CONSTRUCTION-TOOL.md#editor-campaign-22-december-2026)): constructions follow a dragged place, places
+are named by label, double-click adds a place, a place's box offers Join, Perpendicular bisector, Bearing (reusing a
+north line already at the place, and drawing A to B) and a circle of a typed radius. Cards: Map features, Scale,
+"On the map" and a folded "More options" (lines and marks, constructions, regions, drawing).
 
 Map features: add a feature, choose it to show its control points on the map (drag, or arrow keys; Shift for 1 cm),
 add or remove a point, name it, move its name, change roughness, mark it as an answer, delete it. Scale: wording,

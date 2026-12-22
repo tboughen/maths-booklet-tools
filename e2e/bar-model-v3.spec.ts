@@ -3,6 +3,22 @@ import { readFile } from "node:fs/promises";
 import * as c from "../packages/bar-model-core/src/versioned";
 import * as v from "../packages/bar-model-core/src/v3";
 import { verifyPrintBytes } from "../packages/graph-core/src/png-bytes";
+import { lessonExample } from "../packages/bar-model-core/src/examples";
+// These checks use settings under the folded "More options" card (22 Dec 2026), so it starts open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mathsdock:fold:bar-model:More options", "open"));
+});
+async function openModel(page: Page, e: c.Envelope) {
+  await page.getByLabel("Open bar model file").setInputFiles({
+    name: "model.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(c.canonical(e)),
+  });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Open bar model", exact: true })
+    .click();
+}
 
 async function saved(page: Page) {
   await page.getByRole("button", { name: "File", exact: true }).click();
@@ -17,6 +33,7 @@ test("new bar models stack working fractions and preserve explicit literal slash
 }) => {
   await page.goto("/tools/bar-model");
   expect((await saved(page)).schemaVersion).toBe(3);
+  await openModel(page, v.fresh());
   await page
     .getByRole("button", { name: "Add calculation line", exact: true })
     .click();
@@ -96,12 +113,7 @@ test("v3 SVG PNG and both real clipboard routes retain native writing geometry a
 }, info) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/tools/bar-model");
-  await page
-    .getByRole("button", { name: "Pupil model R5", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Open bar model", exact: true })
-    .click();
+  await openModel(page, lessonExample("R5"));
   const e = v.validate(await saved(page)),
     g = v.layout(e),
     before = c.canonical(e);
@@ -237,7 +249,7 @@ for (const width of [320, 375, 768, 1440])
   }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/tools/bar-model");
-    await page.getByRole("button", { name: "Worked R4", exact: true }).click();
+    await openModel(page, lessonExample("R4", true));
     await page
       .getByRole("button", { name: "Edit calculation line 1", exact: true })
       .click();
@@ -282,14 +294,14 @@ test("inspector headings, text fields and section buttons use the shared editor 
     const s = getComputedStyle(h);
     return [s.fontSize, s.fontWeight, s.lineHeight, s.color].join(" ");
   };
-  // Ratio tables moved to folding cards (22 Nov 2026); the triangle's Selected object card keeps the shared heading.
-  await page.goto("/tools/triangle");
+  // Bar model moved to folding cards (22 Dec 2026): its card headings match another tool's folding cards.
+  await page.goto("/tools/area");
   const shared = await page
-    .locator(".booklet-editor .tr-panel > h2")
+    .locator(".md-fold-head h2")
     .first()
     .evaluate(font);
   await page.goto("/tools/bar-model");
-  const headings = page.locator(".bm-settings h2");
+  const headings = page.locator(".md-fold-head h2");
   await expect(headings.first()).toBeVisible();
   for (const h of await headings.all())
     expect(await h.evaluate(font)).toBe(shared);

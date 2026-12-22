@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { switchTool } from "./tool-switcher";
 import { test, expect, type Page } from "./release-fixtures";
 import { readFile } from "node:fs/promises";
@@ -9,56 +10,57 @@ const tools = [
     "maths-booklet-tools:graph-envelope:v1",
     ".graph-canvas",
     ".graph-stage",
-    "Replace graph",
+    null,
   ],
   [
     "ratio-table",
     "maths-booklet-tools:ratio-table-envelope:v1",
     ".ratio-paper",
     ".ratio-stage",
-    "Replace table",
+    null,
   ],
   [
     "value-table-graph",
     "mathsdock:value-table-graph:v1",
     ".vg-paper",
     ".vg-scroll",
-    "Continue",
+    null,
   ],
   [
     "cuboids",
     "maths-booklet-tools:cuboids:v1",
     "[data-testid=cuboid-resource]",
     ".cb-scroll",
-    "Use these cuboids",
+    null,
   ],
   [
     "number-line",
     "maths-booklet-tools:number-line:v1",
     "[data-testid=number-line-resource]",
     ".nl-scroll",
-    "Open resource",
+    null,
   ],
   [
     "venn",
     "maths-booklet-tools:venn:v1",
     "[data-testid=venn-resource]",
     ".vn-scroll",
-    "Use this diagram",
+    // Venn loads an example at once with Undo, like every tool on the shared undo toast (campaign change 2).
+    null,
   ],
   [
     "triangle",
     "maths-booklet-tools:triangle:v1",
     ".tr-resource",
     ".tr-scroll",
-    "Use this diagram",
+    null,
   ],
   [
     "expanding-factorising",
     "maths-booklet-tools:algebra-grid:v1",
     ".ag-resource",
     ".ag-scroll",
-    "Apply replacement",
+    null,
   ],
 ] as const;
 const saved = (page: Page, key: string) =>
@@ -157,10 +159,10 @@ for (const [tool, key, resource, stage, confirm] of tools) {
     const card =
       tool === "value-table-graph"
         ? gallery.locator('[data-example-id="quadratic-1MA1_NOV_2018_3H_Q3"]')
-        : // Plain shapes come first and use "Use this shape", so take the first exam-style card.
+        : // Plain shapes come first, so take the first exam-style card (it has a worked version).
           gallery
             .locator("article")
-            .filter({ has: page.getByRole("button", { name: "Use this example" }) })
+            .filter({ has: page.getByRole("button", { name: "Use worked version" }) })
             .first();
     await expect
       .poll(() =>
@@ -176,21 +178,26 @@ for (const [tool, key, resource, stage, confirm] of tools) {
         name: "Use this example",
       })
       .click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Cancel", exact: true })
-      .click();
-    expect(await saved(page, key)).toBe(before);
-    await launch.click();
-    await card
-      .getByRole("button", {
-        name: "Use this example",
-      })
-      .click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: confirm, exact: true })
-      .click();
+    if (confirm) {
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      expect(await saved(page, key)).toBe(before);
+      await launch.click();
+      await card
+        .getByRole("button", {
+          name: "Use this example",
+        })
+        .click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: confirm, exact: true })
+        .click();
+    } else {
+      // Undo, not "Are you sure?" (USE-55): the example loads at once with a notice offering Undo.
+      await expect(page.locator(".editor-reset-notice")).toContainText("Example loaded:");
+    }
     await expect.poll(() => saved(page, key)).not.toBe(before);
     const scaffold = await saved(page, key);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -239,15 +246,18 @@ test("number-line quick input preserves teaching state, offers an explicit widen
   page,
 }) => {
   await page.goto("/tools/number-line");
+  // From a blank line: the opening example already has a drawing.
+  await startBlank(page);
   const key = "maths-booklet-tools:number-line:v1";
   await expect.poll(() => saved(page, key)).not.toBeNull();
   const original = await saved(page, key);
   await page
     .getByRole("textbox", { name: "Inequality or value", exact: true })
     .fill("-3 < x <= 1");
+  // Nothing locks while the input is being typed (campaign change 2): copies use the current diagram.
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await page
     .getByRole("button", { name: "Apply drawing", exact: true })
     .click();
@@ -298,6 +308,7 @@ test("invalid notation survives tool navigation; Escape restores exports and mod
   page,
 }) => {
   await page.goto("/tools/number-line");
+  await startBlank(page);
   const field = page.getByRole("textbox", {
     name: "Inequality or value",
     exact: true,
@@ -308,10 +319,12 @@ test("invalid notation survives tool navigation; Escape restores exports and mod
   await switchTool(page, "Triangles");
   await switchTool(page, "Number lines");
   await expect(field).toHaveValue("x != 2");
+  // An unusable draft locks nothing (campaign change 2): copies use the last good line.
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await field.press("Escape");
+  await expect(field).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
   ).toBeEnabled();
@@ -333,6 +346,8 @@ test("typed straight-line input edits existing models, rejects nonlinear drafts 
   page,
 }) => {
   await page.goto("/tools/graph");
+  // From a blank graph: the opening example already has a line.
+  await startBlank(page);
   const key = "maths-booklet-tools:graph-envelope:v1";
   await expect.poll(() => saved(page, key)).not.toBeNull();
   const before = await saved(page, key);
@@ -349,9 +364,10 @@ test("typed straight-line input edits existing models, rejects nonlinear drafts 
   await field.fill("y=x^2");
   await field.press("Enter");
   await expect(page.getByRole("alert")).toContainText("not supported");
+  // An unusable draft locks nothing (campaign change 2): copies use the last good graph.
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await field.fill("y = 1/2x - 2");
   await field.press("Enter");
   await expect
@@ -367,6 +383,7 @@ test("number-line: on a blank line, Widen the line to fit draws and widens in on
   page,
 }) => {
   await page.goto("/tools/number-line");
+  await startBlank(page);
   const key = "maths-booklet-tools:number-line:v1";
   await expect.poll(() => saved(page, key)).not.toBeNull();
   const original = await saved(page, key);

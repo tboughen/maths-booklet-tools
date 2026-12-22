@@ -18,7 +18,8 @@ import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -56,14 +57,15 @@ import {
 } from "../../packages/calculator-core/src";
 import { LINK_PREFIX, calculatorLink, parseCalculatorLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
-import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import "../site/settings-kit.css";
 import "./calculator-display.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { Calculator, Eye, Keyboard, Ruler } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:calculator-display:v1");
-const STATE_NAMES: Record<State, string> = { shown: "Shown", hidden: "Pupils fill it (answer saved)", blank: "Blank for pupils (nothing saved)" };
+// One wording for what pupils see in every tool (NUM-24): Show and Pupil space, saying whether an answer is saved.
+const STATE_NAMES: Record<State, string> = { shown: "Show", hidden: "Pupil space (answer saved)", blank: "Pupil space (no answer)" };
 const FORMAT_NAMES: Record<Format, string> = { standard: "Standard form (3.2 × 10⁵)", decimal: "Decimal (320000)", e: "E notation (3.2E5)" };
 const WIDTHS = [40, 50, 60, 70, 80, 90, 100, 120];
 const isMinus = (s: string) => s.replace(/−/g, "-");
@@ -245,6 +247,14 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   function replace(next: Envelope, title: string, explanation = "This replaces the current diagram. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
   }
+  /** Loads a whole resource at once: an example, Start again, or a confirmed file or link. Undo brings the work back (USE-55). */
+  function accept(p: NonNullable<typeof pending>, label = stepName(p.title)) {
+    if (busy || recovery !== null) return;
+    consumeLink();
+    commit(p.e, label);
+    setPending(null);
+    setView("pupil");
+  }
   // Autosave with protection for another tab's newer draft.
   useEffect(() => {
     if (recovery !== null) return;
@@ -333,6 +343,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   /** One undoable change to the document. */
   const change = (label: string, update: (x: CalculatorDocument) => void) => commit(() => setDocument(e, (x) => void update(x)), label);
   const parts = partsOf(e);
+  const tally = countPupilSpaces(parts, (x) => x.part.state === "hidden", (x) => !!x.part.text.trim());
   const partName = (id: string) => parts.find((x) => x.id === id)?.name ?? id;
   /** One click on a part: shown, or left for pupils to fill (the answers copy prints it). A blank has nothing to show. */
   function togglePart(id: string) {
@@ -359,7 +370,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   const sequence = d.keys.every((k) => k.key !== "") ? d.keys.map((k) => k.key).join(" ") : "";
   const stateSelect = (id: string, state: State, allowBlank = true) => (
     <label>
-      Pupils see
+      What pupils see
       <select aria-label={`${partName(id)}: pupils see`} value={state} disabled={blocked} onChange={(ev) => setState(id, ev.target.value as State)}>
         {(["shown", "hidden", ...(allowBlank ? ["blank"] : [])] as State[]).map((s) => (
           <option key={s} value={s}>
@@ -479,7 +490,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
             </select>
           </label>
           <label>
-            Pupils see
+            What pupils see
             <select
               aria-label={`Key ${j + 1}: pupils see`}
               value={k.state}
@@ -529,7 +540,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                     examples={calculatorGallery}
                     active={active}
                     disabled={blocked}
-                    onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                    onUse={(resource, title) => accept({ e: resource, title, explanation: "" }, exampleStep(title))}
                     onWorked={(resource) => commit(resource, "use worked version")}
                   />
                 }
@@ -542,7 +553,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 redoLabel={redoStepName(history)}
                 resetStep={history.resetStep}
                 active={active}
-                onReset={() => replace(fresh(), "Reset the diagram?")}
+                onReset={() => accept({ e: fresh(), title: "Reset the diagram?", explanation: "" })}
                 resetDisabled={blocked}
                 exportDisabled={blocked || !!issue}
                 menuDisabled={blocked}
@@ -565,9 +576,15 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                   about: titleNote.item,
                   worked: worked.item,
                   both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                  svg: { action: () => downloadImage(displayed, "svg", view === "answer"), disabled: blocked || !!issue, success: "SVG download started." },
-                  png: { action: () => downloadImage(displayed, "png", view === "answer"), disabled: blocked || !!issue, success: "PNG download started." },
-                  pdf: { action: () => downloadImage(displayed, "pdf", view === "answer"), disabled: blocked || !!issue, success: "PDF download started." },
+                  svg: { action: () => downloadImage(e, "svg"), disabled: blocked || !!issue, success: "SVG download started." },
+                  png: { action: () => downloadImage(e, "png"), disabled: blocked || !!issue, success: "PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf"), disabled: blocked || !!issue, success: "PDF download started." },
+                  answers: {
+                    note: answersCopyNote(tally),
+                    svg: { action: () => downloadImage(forView(e, "answer", true), "svg", true), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                    png: { action: () => downloadImage(forView(e, "answer", true), "png", true), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                    pdf: { action: () => downloadImage(forView(e, "answer", true), "pdf", true), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                  },
                   save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                   open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                   link: { action: () => navigator.clipboard.writeText(calculatorLink(e, location.href)), disabled: blocked, success: "Editable link copied." },
@@ -594,12 +611,12 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                       const found = parts.find((x) => x.id === h.id);
                       if (!found) return null;
                       const shownText = found.id.startsWith("key") && found.part.text ? keyText(found.part.text as KeyId) : found.part.text;
-                      const words = `${found.name}${shownText ? ` ${shownText}` : ""}: ${found.part.state === "shown" ? "shown" : found.part.state === "hidden" ? "pupils fill it" : "blank"}`;
+                      const words = `${found.name}${shownText ? ` ${shownText}` : ""}: ${found.part.state === "shown" ? "shown" : found.part.state === "hidden" ? "pupil space" : "pupil space, no answer"}`;
                       return (
                         <button
                           key={h.id}
                           type="button"
-                          className="calculator-hit"
+                          {...(({ className, ...ghost }) => ({ ...ghost, className: `calculator-hit ${className}` }))(pupilSpaceGhost(found.part.state === "hidden", !!found.part.text.trim()))}
                           aria-label={words}
                           aria-pressed={found.part.state !== "shown"}
                           disabled={blocked}
@@ -615,7 +632,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 zoom={zoom}
                 onZoom={setZoom}
                 scale={fitted.scale}
-                size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+                size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
                 status={shownMessage}
                 hint={<EditorHint tool="calculator-display">Click a line, number, power or key to leave it for pupils to fill.</EditorHint>}
               ></EditorFoot>
@@ -640,7 +657,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 icon={Eye}
                 defaultOpen
                 summary={hidden === 0 ? "Everything shows" : `${hidden} part${hidden === 1 ? "" : "s"} for pupils`}
-                help={<p className="pt-note">A part for pupils prints as a dashed box. "Pupils fill it" saves the answer, printed in red only on the answers copy; "Blank" saves nothing. A shown 0 is a value.</p>}
+                help={<p className="pt-note">A part for pupils prints as a dashed box. "Pupil space (answer saved)" prints the answer in red only on the answers copy; "Pupil space (no answer)" saves nothing. A shown 0 is a value.</p>}
               >
                 {parts.map((x) => (
                   <div key={x.id} className="pt-fields">
@@ -764,13 +781,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 consumeLink();
                 setPending(null);
               }}
-              onConfirm={() => {
-                if (busy || recovery !== null) return;
-                consumeLink();
-                commit(pending.e, stepName(pending.title));
-                setPending(null);
-                setView("pupil");
-              }}
+              onConfirm={() => accept(pending)}
             >
               <p>{pending.explanation}</p>
               <div className="ratio-import-preview" dangerouslySetInnerHTML={{ __html: renderSvg(pending.e) }} />

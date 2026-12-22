@@ -52,7 +52,8 @@ Nothing is ever calculated or filled in.
 
 The drawing never has to match the numbers, so "Diagram NOT accurately drawn" stays honest. Labels sit just beyond
 the arc on the angle's bisector, or off it but still inside the angle when a line (such as a diagonal) cuts through
-the middle; a label with no clear space is an export issue. Small angles get a wider arc. Parallel-line arrows sit
+the middle; a label with no clear space is an export issue. Small angles get a wider arc. Neighbouring arc-marked angles that share a
+ray step their arcs out by 2.5 mm each (`arcRadii`), so adjacent arcs never merge into one (GEO-06, 22 December 2026). Parallel-line arrows sit
 at the same place on every line, away from the crossings. Labels print at 11 pt STIX Two (house minimum 10 pt), the
 caption at 10 pt.
 

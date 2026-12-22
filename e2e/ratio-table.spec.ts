@@ -58,6 +58,8 @@ async function seed(page: Page, raw = JSON.stringify(scaffold)) {
   await page.addInitScript(
     ({ key, raw, graphKey, graph }) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
+      // These tests use the rarer settings, folded under "More options" by default.
+      localStorage.setItem("mathsdock:fold:ratio-table:More options", "open");
       if (!localStorage.getItem(graphKey))
         localStorage.setItem(graphKey, graph);
     },
@@ -155,7 +157,7 @@ test("pupil blank stays blank; explicit fill confirms existing values and undo r
     page.getByLabel("Show arrows", { exact: true }),
   ).not.toBeChecked();
 });
-test("invalid input cannot export or overwrite the saved value; Escape recovers cleanly", async ({
+test("invalid input never overwrites the saved value, exports keep the last good table; Escape recovers cleanly", async ({
   page,
 }) => {
   await seed(page);
@@ -164,9 +166,10 @@ test("invalid input cannot export or overwrite the saved value; Escape recovers 
   await value.fill("1/0");
   await value.press("Enter");
   await expect(value).toHaveAttribute("aria-invalid", "true");
+  // Nothing locks: Copy uses the last good table.
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   expect((await stored(page)).document.rows[0].cells[0].value).toBe("3");
   await value.press("Escape");
   await expect(value).toHaveValue("3");
@@ -181,7 +184,7 @@ test("invalid input cannot export or overwrite the saved value; Escape recovers 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(value).toHaveValue("3");
 });
-test("long headings cannot leave a stale export enabled", async ({ page }) => {
+test("a too-long heading is never exported: the table keeps its last good heading", async ({ page }) => {
   await seed(page);
   await page.goto("/tools/ratio-table");
   await page
@@ -192,9 +195,10 @@ test("long headings cannot leave a stale export enabled", async ({ page }) => {
   await heading.fill("Temperature (degC)");
   await heading.press("Enter");
   await expect(heading).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByTestId("ratio-preview")).not.toContainText("Temperature (degC)");
   await expect(
     page.getByRole("button", { name: "File", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await heading.press("Escape");
   await expect(heading).toHaveValue("x →");
   await expect(
@@ -540,10 +544,10 @@ test("GUI row selection adds one shared operation and keyboard entry preserves i
   await expect(cell).toHaveAttribute("aria-invalid", "true");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await expect(
     page.getByRole("button", { name: "Add arrow", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await cell.focus();
   await cell.press("Escape");
   await expect(cell).toHaveValue("4");
@@ -646,7 +650,7 @@ test("three-column image and editable exports survive reopening without editor d
   }
 });
 
-test("arrow factors edit directly, synchronize every copy and retain invalid drafts without filling values", async ({
+test("arrow factors start unset, edit directly, synchronize every copy and retain invalid drafts without filling values", async ({
   page,
 }, testInfo) => {
   await seed(page, JSON.stringify(simple));
@@ -666,12 +670,10 @@ test("arrow factors edit directly, synchronize every copy and retain invalid dra
       .locator(".ratio-inline-factor input")
       .nth(column)
       .scrollIntoViewIfNeeded();
-    const bounds = await page
-      .locator(".ratio-operation")
-      .nth(column)
-      .locator("text")
-      .last()
-      .boundingBox();
+    // A printed number, or the answer line of an arrow whose number is not set yet (NUM-15).
+    const operation = page.locator(".ratio-operation").nth(column);
+    const printed = (await operation.locator("text").count()) ? operation.locator("text").last() : operation;
+    const bounds = await printed.boundingBox();
     expect(bounds).not.toBeNull();
     await page.mouse.click(
       bounds!.x + bounds!.width / 2,
@@ -725,8 +727,9 @@ test("arrow factors edit directly, synchronize every copy and retain invalid dra
     page.getByLabel("Row 1 scaling factor", { exact: true }),
   ).toHaveValue("4");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(left).toHaveValue("2");
-  await expect(right).toHaveValue("2");
+  // A new arrow's number starts unset: a pupil space, never a guessed ×2.
+  await expect(left).toHaveValue("");
+  await expect(right).toHaveValue("");
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await clickPrintedFactor(1);
   await expect(right).toBeFocused();
@@ -741,10 +744,11 @@ test("arrow factors edit directly, synchronize every copy and retain invalid dra
   await right.fill("0");
   await right.press("Enter");
   await expect(right).toHaveAttribute("aria-invalid", "true");
-  await expect(left).toBeDisabled();
+  // The other copies keep the last good number and nothing locks.
+  await expect(left).toHaveValue("4");
   await expect(
     page.getByLabel("Row 1 scaling factor", { exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   expect((await stored(page)).document.transitions[0].factor).toBe("4");
   await clickAway(page);
   await expect(
@@ -787,7 +791,7 @@ test("arrow factors edit directly, synchronize every copy and retain invalid dra
   await expect(middle).toHaveValue("1/0");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await middle.press("Escape");
   await clickAway(page);
   await page.screenshot({
@@ -999,7 +1003,7 @@ test("clicking away clears cell, heading, scaling and arrow-creation highlights 
   await expect(factor).toHaveAttribute("aria-invalid", "true");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await factor.focus();
   await factor.press("Escape");
   await page
@@ -1100,6 +1104,9 @@ test("a hidden answer stays out of the pupil export, prints in the answers expor
   const preview = page.getByTestId("ratio-preview");
   await expect(preview.locator(".ratio-hidden-answer")).toHaveCount(0);
   await expect(preview).not.toHaveAttribute("aria-label", /2 over 3/);
+  // Close the cell's box first: with the Start from strip open it sits over the toolbar.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".md-options-box")).toHaveCount(0);
   await page
     .getByLabel("Teacher preview: show answers", { exact: true })
     .check();
@@ -1128,6 +1135,8 @@ test("a hidden answer stays out of the pupil export, prints in the answers expor
   await page
     .getByRole("button", { name: "Edit headings", exact: true })
     .click();
+  // The arrow, italic and hidden choices are folded under each heading.
+  await page.locator(".md-options-box .ratio-heading-more").nth(1).locator("summary").click();
   await page
     .getByLabel("Column 2 heading arrow", { exact: true })
     .selectOption("down");
@@ -1168,4 +1177,22 @@ test("double-click a cell for a pupil space, leave every value out in one step, 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(first).toEqual({ kind: "number", value: "4" });
+});
+test("typing ? in a cell makes a pupil space with no answer saved, and nothing locks (NUM-13)", async ({ page }) => {
+  await seed(page, JSON.stringify(simple));
+  await page.goto("/tools/ratio-table");
+  const cell = page.getByLabel("Row 2 x value", { exact: true });
+  await cell.click();
+  await cell.fill("?");
+  await cell.press("Tab");
+  await expect
+    .poll(async () => (await stored(page)).document.rows[1].cells[0])
+    .toEqual({ kind: "answer-line" });
+  await expect(cell).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("button", { name: "Copy for Word", exact: true })).toBeEnabled();
+  // One undo step puts the 1 back.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect
+    .poll(async () => (await stored(page)).document.rows[1].cells[0])
+    .toEqual({ kind: "number", value: "1" });
 });

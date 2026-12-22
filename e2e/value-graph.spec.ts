@@ -31,9 +31,16 @@ test("direct equation and axis editing retain snapshots and have one control loc
   await page
     .getByRole("button", { name: "Edit equation", exact: true })
     .click();
+  // Clicking the equation puts the cursor in its one field, in "Equation and table"; it applies as typed.
   const equation = page.getByRole("textbox", { name: "Equation", exact: true });
+  await expect(equation).toBeFocused();
   await equation.fill("y = 1/2x² − .25x + 3/2");
-  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await equation.press("Enter");
+  await expect.poll(async () => (await stored(page)).document.equation).toEqual({
+    a: "1/2",
+    b: "-1/4",
+    c: "3/2",
+  });
   expect((await stored(page)).document.equation).toEqual({
     a: "1/2",
     b: "-1/4",
@@ -206,6 +213,16 @@ test("local line and layout controls remain reachable on a 320px screen", async 
 const stored = (page: Page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), key);
 async function open(page: Page) {
+  // The tool opens on a plain straight-line example when nothing is saved; these tests start
+  // from the standard quadratic table instead (the first-open example has its own test).
+  await page.addInitScript(
+    ({ key, raw }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
+      // These tests use the rarer graph tools, folded under "More options" by default.
+      localStorage.setItem("mathsdock:fold:value-graph:More options", "open");
+    },
+    { key, raw: JSON.stringify(defaultEnvelope()) },
+  );
   await page.goto("/tools/value-table-graph");
   await expect(
     page.getByRole("heading", {
@@ -286,7 +303,7 @@ test("zero and answer lines survive direct editing, undo, navigation and reload"
   await page.reload();
   expect((await stored(page)).document.columns[1].y.value).toBe("0");
 });
-test("invalid input survives navigation, blocks export and cancels without changing the equation", async ({
+test("invalid input survives navigation, exports keep the last good graph, and Escape leaves the equation unchanged", async ({
   page,
 }) => {
   await open(page);
@@ -302,7 +319,7 @@ test("invalid input survives navigation, blocks export and cancels without chang
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await switchTool(page, "Graph tool");
   await switchTool(page, "Plotting quadratics");
   await expect(field).toHaveValue("1/0");
@@ -461,7 +478,7 @@ test("newer valid draft is not overwritten and worked copies use separate storag
   expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe(
     "newer external data",
   );
-  await expect(page.getByRole("status")).toContainText("newer resource");
+  await expect(page.getByRole("status").filter({ hasText: "newer resource" })).toHaveCount(1);
   const pupil = await context.newPage();
   await open(pupil); // The preserved external draft is intentionally invalid.
   await pupil.close();

@@ -13,7 +13,8 @@ for (const width of [1440, 1024, 900, 375, 320]) {
         "Add one square at the positive end of the x-axis",
       ],
       ["ratio-table", "Edit headings", "Add column"],
-      ["value-table-graph", "Graph options", "Add column"],
+      // The rarer graph tools are folded under "More options"; Table settings stays in view.
+      ["value-table-graph", "Table settings", "Add column"],
     ]) {
       await page.goto(`/?tool=${tool}`);
       const current = page.locator(".site-page:not([hidden])");
@@ -117,48 +118,31 @@ test("quadratic specialist settings preserve direct editing and pupil blanks", a
   await page
     .getByRole("button", { name: "Table settings", exact: true })
     .click();
+  // The table's card opens in the settings with the cursor in its first x-value field.
   await expect(
     page
-      .getByRole("complementary")
-      .getByRole("textbox", { name: "Range start", exact: true }),
+      .locator(".vg-inspector-editor")
+      .getByRole("textbox", { name: "x from", exact: true }),
   ).toBeFocused();
   await page.getByRole("button", { name: /^Close (editor|options)$/ }).click();
-  await page
-    .getByRole("button", { name: "Edit equation", exact: true })
-    .click();
+  // The equation is typed in its own card, applied as it is typed; pupil blanks and curves are kept.
+  const stored = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("mathsdock:value-table-graph:v1")!));
+  await expect.poll(async () => (await stored())?.document).toBeTruthy();
+  const before = (await stored()).document;
+  const blanks = (doc: { columns: { y: { kind: string } }[] }) => doc.columns.filter((c) => c.y.kind === "blank").length;
   const equation = page.getByRole("textbox", { name: "Equation", exact: true });
   await equation.fill("y = x² + 1");
   await equation.press("Enter");
-  const saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("mathsdock:value-table-graph:v1")!),
-  );
-  expect(
-    saved.document.columns.filter(
-      (c: { y: { kind: string } }) => c.y.kind === "blank",
-    ),
-  ).toHaveLength(5);
-  expect(saved.document.graph.curves).toHaveLength(0);
-  await page.getByRole("button", { name: /^Close (editor|options)$/ }).click();
+  await expect.poll(async () => (await stored()).document.equation.c).toBe("1");
+  const after = (await stored()).document;
+  expect(blanks(after)).toBe(blanks(before));
+  expect(after.graph.curves).toHaveLength(before.graph.curves.length);
+  await page.locator(".editor-stage").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Control+z");
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          JSON.parse(localStorage.getItem("mathsdock:value-table-graph:v1")!)
-            .document.equation.c,
-      ),
-    )
-    .toBe("-6");
+  await expect.poll(async () => (await stored()).document.equation.c).toBe(before.equation.c);
   await page.keyboard.press("Control+y");
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          JSON.parse(localStorage.getItem("mathsdock:value-table-graph:v1")!)
-            .document.equation.c,
-      ),
-    )
-    .toBe("1");
+  await expect.poll(async () => (await stored()).document.equation.c).toBe("1");
 });
 
 const editors = [

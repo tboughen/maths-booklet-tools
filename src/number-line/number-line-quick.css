@@ -1,0 +1,15 @@
+/* Campaign 2026-12 editor rules, loaded with the page to keep the first-load CSS budget. */
+/* A new scale that works once the drawing comes off the line (NUM-02). */
+.nl-scale-offer {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #5c3b00;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.nl-scale-offer button {
+  margin-top: 6px;
+  display: block;
+}

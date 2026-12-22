@@ -10,11 +10,13 @@ import { aboutOf } from "../../packages/envelope-core/src/about";
 import { pathLink, readPage } from "../site/routes";
 import { useResourceFit } from "../site/useResourceFit";
 import { NotationPanel } from "./NotationPanel";
+import { notationSummary } from "./notation";
 import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
 import { FoldCard } from "../site/CardHelp";
-import { Eye } from "lucide-react";
+import { Eye, SlidersHorizontal } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { numberLineGallery } from "../examples/galleryCatalogue";
@@ -27,9 +29,11 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote } from "../site/pupilSpaces";
 import { formatResourceSize } from "../site/resourceSizeFormat";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLiveField } from "../editor-kit/liveField";
 import {
   create,
   validate,
@@ -61,16 +65,18 @@ import {
   type Operation,
   type Secondary,
   type LineDocument,
+  revealedAnswers,
 } from "../../packages/number-line-core/src";
 import { EditorToolbar } from "../site/EditorToolbar";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { RatioDialog as ResourceDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
-import { copyWord, downloadImage, printPng } from "./export";
+import { copyWord, downloadBoth, downloadImage, printPng } from "./export";
 import "./number-line.css";
+import "./number-line-quick.css";
 import "../site/settings-kit.css";
 import { nearestTick, TAP_REACH } from "./hitTest";
-import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, operationLabel } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, operationLabel } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 const STORAGE = copyStorageKey("maths-booklet-tools:number-line:v1");
 /** A new number line starts from the house style's lines (U111); its text is always 11 pt. */
@@ -79,9 +85,20 @@ function fresh() {
   if (housePreference().lines === "bold") e.document.lines = "bold";
   return e;
 }
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "number-line-plain-interval";
+const START_FROM = [FIRST_EXAMPLE, "number-line-plain-inequality", "number-line-plain-zero-to-ten", "number-line-plain-negative-ten-to-ten", "number-line-plain-quarters", "number-line-plain-error-interval"];
 function initial() {
-  const start = openDraft({ key: STORAGE, parse: parseFile, fresh, recoveryMessage: "The saved number line needs recovery. Download its original data before starting afresh." });
-  return { envelope: start.document, recovery: start.recovery, error: start.message };
+  let example: string | null = null;
+  // Nothing saved on this device: open on a finished plain example rather than a blank line.
+  const first = () => {
+    const plain = numberLineGallery.find((e) => e.id === FIRST_EXAMPLE);
+    if (!plain) return fresh();
+    example = FIRST_EXAMPLE;
+    return plain.make(false);
+  };
+  const start = openDraft({ key: STORAGE, parse: parseFile, fresh: first, recoveryMessage: "The saved number line needs recovery. Download its original data before starting afresh." });
+  return { envelope: start.document, recovery: start.recovery, error: start.message, example };
 }
 type Selection =
   | "axis-min"
@@ -104,6 +121,7 @@ function Field({
   type = "text",
   onDraft,
   resetKey,
+  quiet = false,
 }: {
   label: string;
   value: string | number;
@@ -114,72 +132,27 @@ function Field({
   onDraft?: (draft: string | null) => void;
   /** Changing it clears the draft, as a new saved value does: a group of fields applied together. */
   resetKey?: number;
+  /** Hide the field's own message while a note for the whole group explains it (the scale offer). */
+  quiet?: boolean;
 }) {
-  const [draft, setDraft] = useState(String(value)),
-    [error, setError] = useState("");
-  const committed = useRef(String(value)),
-    skipBlur = useRef(false);
+  const field = useLiveField({ id: useId(), value: String(value), apply: onApply, resetKey });
+  // Only text that cannot be drawn is reported: a field never locks the page (campaign change 2).
+  const invalid = field.invalid,
+    draftText = field.invalid ? (field.draft?.text ?? null) : null;
+  const report = useRef({ pending, onDraft });
+  report.current = { pending, onDraft };
   useEffect(() => {
-    committed.current = String(value);
-    setDraft(String(value));
-    setError("");
-    pending(label, false);
-    onDraft?.(null);
-    // onDraft is a fresh closure each render; the reset follows the saved value only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, label, pending, resetKey]);
-  function applyDraft() {
-    if (draft === committed.current && !error) return;
-    try {
-      onApply(draft);
-      // Enter applies and then blurs: the blur must not apply the same text again over the new line.
-      committed.current = draft;
-      setError("");
-      pending(label, false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      pending(label, true);
-    }
-  }
+    report.current.pending(label, invalid);
+    report.current.onDraft?.(draftText);
+  }, [label, invalid, draftText]);
+  useEffect(() => () => report.current.pending(label, false), [label]);
   return (
     <label className="nl-field">
       {label}
-      <input
-        aria-label={label}
-        type={type}
-        value={draft}
-        aria-invalid={!!error}
-        data-pending={draft !== committed.current || !!error}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          pending(label, true);
-          onDraft?.(e.target.value);
-        }}
-        onBlur={() => {
-          if (skipBlur.current) {
-            skipBlur.current = false;
-            return;
-          }
-          applyDraft();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            applyDraft();
-            e.currentTarget.blur();
-          }
-          if (e.key === "Escape") {
-            skipBlur.current = true;
-            setDraft(committed.current);
-            setError("");
-            pending(label, false);
-            onDraft?.(null);
-            e.currentTarget.blur();
-          }
-        }}
-      />
-      {error && (
-        <span className="nl-error" role="alert">
-          {error}
+      <input aria-label={label} type={type} data-pending={invalid} {...field.inputProps} {...(quiet && field.message ? { "aria-describedby": "nl-scale-offer" } : {})} />
+      {field.message && !quiet && (
+        <span id={field.errorId} className="nl-error" role="alert">
+          {field.message} <small className="nl-error-keep">The line keeps its last good value; Escape puts it back.</small>
         </span>
       )}
     </label>
@@ -200,6 +173,7 @@ export default function NumberLinePage({
   active?: boolean;
 }) {
   const [startup] = useState(initial);
+  const [startedFrom, setStartedFrom] = useState(() => ({ id: startup.example as string | null, envelope: startup.envelope }));
   const documentHistory = useDocumentHistory<Envelope>(startup.envelope, { equals: (a, b) => canonical(a) === canonical(b) }),
     history = documentHistory.history;
   const [message, setMessage] = useState(startup.error),
@@ -232,6 +206,8 @@ export default function NumberLinePage({
   const suppressClick = useRef<string | null>(null);
   const scaleDrafts = useRef<Partial<Record<ScaleKey, string>>>({}),
     [scaleVersion, setScaleVersion] = useState(0);
+  // A new scale that works once the drawing comes off the line (NUM-02): offered beside the Scale fields.
+  const [offLine, setOffLine] = useState<{ axis: Partial<Record<ScaleKey, string>>; drawing: string } | null>(null);
   current.current = history.present;
   // Mirrors the pending fields at once: a field's blur and the box's close come in the same press.
   const dirtyNow = useRef(new Set<string>()),
@@ -252,7 +228,8 @@ export default function NumberLinePage({
   );
   const d = history.present.document,
     m = metrics(d),
-    blocked = busy || !!recovery || dirty.size > 0;
+    // Fields apply as typed (campaign change 2): an unfinished field never locks the page.
+    blocked = busy || !!recovery;
   const fitted = useResourceFit(
     (m.width * 96) / 25.4,
     (m.height * 96) / 25.4,
@@ -329,7 +306,7 @@ export default function NumberLinePage({
   function replacement(envelope: Envelope, title: string) {
     if (blocked) {
       setMessage(
-        "Apply or cancel unfinished input before replacing this number line.",
+        "Wait for the copy to finish, or deal with the protected data, before replacing this number line.",
       );
       return;
     }
@@ -414,9 +391,7 @@ export default function NumberLinePage({
     const details = event.currentTarget;
     if (!details.open && details.querySelector('[data-pending="true"]')) {
       details.open = true;
-      setMessage(
-        "Apply or cancel unfinished input before closing these settings.",
-      );
+      setMessage("A value here can't be drawn yet: change it, or press Escape in it to put it back.");
       details.querySelector<HTMLElement>('[data-pending="true"]')?.focus();
     }
   }
@@ -440,9 +415,48 @@ export default function NumberLinePage({
    * drafts, so typing a new scale field by field is checked as a whole, not against the old saved line.
    */
   function scale(key: ScaleKey, v: string) {
-    change([{ op: "set_axis", axis: { ...scaleDrafts.current, [key]: v } }]);
+    const next = { ...scaleDrafts.current, [key]: v };
+    try {
+      change([{ op: "set_axis", axis: next }]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const document = current.current.document;
+      // The scale itself is fine but the drawing is off it: offer to take the drawing off, never do it unasked.
+      if (/within the visible range/.test(message) && document.solution) {
+        try {
+          apply(current.current, [{ op: "set_solution", solution: null }, { op: "set_axis", axis: { ...document.axis, ...next } }]);
+          const drawing = notationSummary(document.solution, document.axis.variable);
+          setOffLine({ axis: next, drawing });
+          throw Error(`${drawing} is off this line. Type a range that includes it, or use the button under Scale.`);
+        } catch (inner) {
+          if (inner instanceof Error && inner.message.includes("is off this line")) throw inner;
+        }
+      }
+      setOffLine(null);
+      throw error;
+    }
+    setOffLine(null);
     scaleDrafts.current = {};
     setScaleVersion((n) => n + 1);
+  }
+  /** Takes the drawing off the line and uses the typed scale, as one undo step. */
+  function useOffLineScale() {
+    if (!offLine || blocked) return;
+    const document = current.current.document;
+    try {
+      commit(
+        apply(current.current, [
+          { op: "set_solution", solution: null },
+          { op: "set_axis", axis: { ...document.axis, ...offLine.axis } },
+        ]),
+        "new scale",
+      );
+      setOffLine(null);
+      scaleDrafts.current = {};
+      setScaleVersion((n) => n + 1);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
   }
   function axis(
     key: "minimum" | "maximum" | "step" | "labelEvery" | "variable",
@@ -499,6 +513,16 @@ export default function NumberLinePage({
   const numbered = ticks(d).filter((v) => labelled(d, v)),
     secondNumbered = d.secondary ? secondaryTicks(d).filter((_, i) => labelled(d, ticks(d)[i])) : [],
     nlSpaces = numbered.filter((v) => tickSees(v) === "hidden").length + secondNumbered.filter((v) => secondarySees(v) === "hidden").length;
+  // The status line also counts a hidden solution and a hidden saved answer: the answers copy shows both.
+  const nlHidden = (() => {
+    try {
+      const r = revealedAnswers(history.present);
+      return (r.solution ? 1 : 0) + (r.answer ? 1 : 0);
+    } catch {
+      return 0;
+    }
+  })();
+  const nlTally = { spaces: nlSpaces + nlHidden, answered: nlSpaces + nlHidden };
   function toggleTick(v: string) {
     setTickSees([v], togglePupilSpace(tickSees(v)), `tick ${v}`);
   }
@@ -773,6 +797,7 @@ export default function NumberLinePage({
       onApply={(v) => scale(key, v)}
       pending={inputPending}
       resetKey={scaleVersion}
+      quiet={!!offLine}
       onDraft={(v) => {
         if (v === null) delete scaleDrafts.current[key];
         else scaleDrafts.current[key] = v;
@@ -851,9 +876,12 @@ export default function NumberLinePage({
                   examples={numberLineGallery}
                   active={active}
                   disabled={blocked || !!pending}
-                  onUse={(resource, title) =>
-                    replacement(resource, `Open ${title}?`)
-                  }
+                  onUse={(resource, title) => {
+                    // Loads at once; the toolbar's notice offers Undo (USE-55).
+                    if (blocked) return;
+                    commit(resource, exampleStep(title));
+                    setSelection(null);
+                  }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -865,7 +893,11 @@ export default function NumberLinePage({
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replacement(fresh(), "Reset this number line?")}
+              onReset={() => {
+                if (blocked) return;
+                commit(fresh(), stepName("Reset this number line?"));
+                setSelection(null);
+              }}
               resetDisabled={blocked}
               exportDisabled={blocked}
               busy={busy}
@@ -886,13 +918,6 @@ export default function NumberLinePage({
               menuOpen={menu}
               onMenuChange={setMenu}
             />
-            {dirty.size > 0 && !busy && !recovery && (
-              <p role="status" className="resource-feedback nl-pending-note">
-                Apply or cancel your change to{" "}
-                {[...dirty].map((name) => `“${name}”`).join(" and ")} to copy,
-                save, reset or undo.
-              </p>
-            )}
             <EditorDownloadMenu
               wordHelp
               id="number-line-downloads"
@@ -919,6 +944,14 @@ export default function NumberLinePage({
                   disabled: blocked,
                   success: "PDF download started.",
                 },
+                // Answer-line ticks print their values in red; a hidden solution and saved answer show too.
+                answers: {
+                  note: answersCopyNote(nlTally),
+                  svg: { action: () => downloadImage(history.present, "svg", true), disabled: blocked, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(history.present, "png", true), disabled: blocked, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(history.present, "pdf", true), disabled: blocked, success: "Answers PDF download started." },
+                },
+                both: { action: () => downloadBoth(history.present), disabled: blocked, success: "Pupil and answers ZIP download started." },
                 save: {
                   action: () =>
                     downloadBlob(
@@ -955,6 +988,20 @@ export default function NumberLinePage({
             />
             {titleNote.dialog}
             {worked.dialog}
+            <StartFromStrip
+              tool="number-line"
+              examples={numberLineGallery}
+              ids={START_FROM}
+              current={startedFrom.id && canonical(startedFrom.envelope) === canonical(history.present) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                setSelection(null);
+                setMode("select");
+                setFirst(null);
+                commit(resource, exampleStep(title));
+                setStartedFrom({ id, envelope: resource });
+              }}
+            />
             <div
               className="nl-scroll editor-stage"
               ref={fitted.ref}
@@ -1140,7 +1187,7 @@ export default function NumberLinePage({
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={m.widthCm} height={m.heightCm} />}
+              size={<CopyStatus teacher={false} count={nlTally} width={m.widthCm} height={m.heightCm} />}
               status={message}
               hint={
                 <EditorHint
@@ -1515,11 +1562,19 @@ export default function NumberLinePage({
                 {scaleField("Last tick", "maximum")}
                 {scaleField("Tick step", "step")}
               </div>
+              {offLine && (
+                <p id="nl-scale-offer" className="nl-scale-offer" role="status">
+                  {offLine.drawing} is off a {offLine.axis.minimum ?? d.axis.minimum} to {offLine.axis.maximum ?? d.axis.maximum} line.{" "}
+                  <button type="button" disabled={blocked} onClick={useOffLineScale}>
+                    Take the drawing off and use this scale
+                  </button>
+                </p>
+              )}
             </section>
             </div>
             <div>
-            <section className="panel-card" aria-label="Second scale">
-              <h2>Second scale</h2>
+            {/* A double number line is a rarer task: folded under one line until it is used (campaign change 3). */}
+            <FoldCard tool="number-line" title="Second scale" icon={SlidersHorizontal} defaultOpen={!!d.secondary} summary={d.secondary ? `${d.secondary.minimum} to ${d.secondary.maximum}${d.secondary.unit ? ` ${d.secondary.unit}` : ""} above the line` : "None · for a double number line or percentage bar"}>
               {d.secondary ? (
                 <div className="nl-settings-body">
                   <div className="nl-scale-fields">
@@ -1602,7 +1657,7 @@ export default function NumberLinePage({
                   {s && <p>Remove the drawn inequality or points first: a second scale uses the space above the line.</p>}
                 </div>
               )}
-            </section>
+            </FoldCard>
             </div>
             {/* Last in the settings, and under the first column where there are two: the second scale can be long. */}
             <div>

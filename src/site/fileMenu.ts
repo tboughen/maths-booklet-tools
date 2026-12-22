@@ -9,12 +9,17 @@ export type FileMenuItem = Omit<DownloadAction, "label" | "separator" | "descrip
  * editable file, its link and its notes.
  */
 export function diagramFileMenu(items: {
+  /** The pupil copy (or, in a tool that has no answers copy yet, the copy on screen). */
   svg: FileMenuItem;
   png: FileMenuItem;
   /** The diagram on an A4 or A3 PDF page at actual size (U32). */
   pdf?: FileMenuItem;
-  /** Teacher copies with hidden answers printed, for tools that offer them. */
-  answers?: { svg: FileMenuItem; png: FileMenuItem };
+  /**
+   * The answers copy: every pupil space filled with its saved answer in red #cc0000 (campaign change 1, USE-16/17).
+   * With it the menu asks "Which copy?": Pupil copy, Answers copy and Both, and the items above are the pupil copy
+   * whatever the screen shows. `note` says when it would match the pupil copy (`answersCopyNote`).
+   */
+  answers?: { svg: FileMenuItem; png: FileMenuItem; pdf?: FileMenuItem; note?: string };
   /** Pupil and answers SVG and PNG in one ZIP (U28), whatever the editor is showing. */
   both?: FileMenuItem;
   /** "Title and note…" (U34): from `useTitleNote`. */
@@ -25,20 +30,27 @@ export function diagramFileMenu(items: {
   open: FileMenuItem;
   link: FileMenuItem;
 }): DownloadAction[] {
-  const download: DownloadAction[] = [
-    { ...items.svg, label: "Download SVG" },
-    { ...items.png, label: "Download PNG (600 ppi)" },
-    ...(items.pdf ? [{ ...items.pdf, label: "Download PDF (actual size)" }] : []),
-    ...(items.answers
-      ? [
-          { ...items.answers.svg, label: "Download answers SVG", description: "Hidden answers printed in the answer colour." },
-          { ...items.answers.png, label: "Download answers PNG (600 ppi)" },
-        ]
-      : []),
-    ...(items.both
-      ? [{ ...items.both, label: "Download pupil and answers (ZIP)", description: "SVG and PNG of both copies. The view on screen does not change." }]
-      : []),
-  ];
+  const copies = !!items.answers;
+  const download: DownloadAction[] = copies
+    ? [
+        { ...items.svg, label: "Download SVG", short: "SVG", group: "pupil" },
+        { ...items.png, label: "Download PNG (600 ppi)", short: "PNG", group: "pupil" },
+        ...(items.pdf ? [{ ...items.pdf, label: "Download PDF (actual size)", short: "PDF", group: "pupil" as const }] : []),
+        { ...items.answers!.svg, label: "Download answers SVG", short: "SVG", group: "answers", description: items.answers!.note },
+        { ...items.answers!.png, label: "Download answers PNG (600 ppi)", short: "PNG", group: "answers" },
+        ...(items.answers!.pdf ? [{ ...items.answers!.pdf, label: "Download answers PDF (actual size)", short: "PDF", group: "answers" as const }] : []),
+        ...(items.both
+          ? [{ ...items.both, label: "Download pupil and answers (ZIP)", short: "Both (ZIP)", group: "both" as const, description: "Pupil and answers copies, each as SVG and PNG." }]
+          : []),
+      ]
+    : [
+        { ...items.svg, label: "Download SVG" },
+        { ...items.png, label: "Download PNG (600 ppi)" },
+        ...(items.pdf ? [{ ...items.pdf, label: "Download PDF (actual size)" }] : []),
+        ...(items.both
+          ? [{ ...items.both, label: "Download pupil and answers (ZIP)", description: "SVG and PNG of both copies. The view on screen does not change." }]
+          : []),
+      ];
   return [
     ...download.map((item) => ({ ...item, menu: "download" as const })),
     { ...items.about, label: "Title and note…", description: "Saved in the file, never printed.", separator: true },

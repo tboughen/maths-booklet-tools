@@ -6,6 +6,9 @@ import { test, expect } from "@playwright/test";
 // The ratio table shows its switch only once a table has hidden answers (e2e/ratio-table.spec.ts).
 const copies = ["venn", "charts", "probability-tree", "frequency-tree", "construction", "map", "elevations", "two-way-table", "sample-space", "factor-tree", "function-machine", "bubble-method", "probability-objects", "money", "early-number", "fraction-shapes", "patterns", "calculator-display", "measures", "algebra-tiles", "nets", "written-method", "angles", "area", "figures", "solids"];
 const previews = ["expanding-factorising", "triangle"];
+// Tools on the honest answer model show the copy in the status line under the preview instead
+// of the corner label, and download either copy from the Download menu (APP-HOUSE-STYLE.md).
+const chipTools = ["venn", "charts", "construction", "map", "elevations", "solids"];
 const PINK = "rgb(176, 18, 91)";
 
 for (const tool of [...copies, ...previews])
@@ -15,7 +18,8 @@ for (const tool of [...copies, ...previews])
     const shown = page.locator(".site-page:not([hidden])");
     const stage = shown.locator(".editor-card > .editor-stage");
     await expect(stage).toBeVisible();
-    const name = copies.includes(tool) ? "Teacher copy: show answers" : "Teacher preview: show answers";
+    const name = "Teacher copy: show answers";
+    const statusTool = !chipTools.includes(tool);
     const input = shown.getByRole("checkbox", { name, exact: true });
     const label = shown.locator(".editor-toolbar .editor-view-actions label.answer-switch");
     await expect(label).toHaveText("Show answers");
@@ -30,10 +34,22 @@ for (const tool of [...copies, ...previews])
     const before = (await stage.boundingBox())!;
 
     await input.check();
-    await expect(chip).toContainText("Teacher view: answers showing");
-    await expect(chip).toContainText(copies.includes(tool) ? "Downloads show the answers too." : "Screen only: downloads keep the pupil version.");
     await expect(label.locator(".answer-switch-track")).toHaveCSS("background-color", PINK);
     await expect(label).toHaveCSS("color", PINK);
+    if (statusTool) {
+      const status = shown.getByTestId("copy-status");
+      await expect(status).toContainText("Teacher copy · answers showing");
+      await expect(chip).toBeHidden();
+      await input.focus();
+      await page.keyboard.press("Space");
+      await expect(input).not.toBeChecked();
+      await expect(status).toContainText("Pupil copy");
+      expect((await stage.boundingBox())!.height).toBe(before.height);
+      return;
+    }
+    await expect(chip).toContainText("Teacher view: answers showing");
+    // Venn's Download menu offers the Pupil and Answers copies, so only Copy follows the switch.
+    await expect(chip).toContainText(tool === "venn" ? "Copy shows the answers too. Download offers either copy." : "Downloads show the answers too.");
     await expect(chip).toHaveCSS("pointer-events", "none");
     // The label lies over the top corner of the stage and moves nothing.
     await expect.poll(async () => (await stage.boundingBox())!.y).toBeGreaterThanOrEqual(before.y);

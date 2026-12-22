@@ -11,7 +11,7 @@ import type { RatioEnvelope } from "../../packages/ratio-table-core/src/schema";
 export const RATIO_STORAGE_KEY = copyStorageKey(
   "maths-booklet-tools:ratio-table-envelope:v1",
 );
-export function loadRatioRecovery(): {
+export function loadRatioRecovery(fresh: () => RatioEnvelope = () => houseRatio(starterRatioTable())): {
   envelope: RatioEnvelope;
   recovery: string | null;
   error: string | null;
@@ -19,7 +19,7 @@ export function loadRatioRecovery(): {
   try {
     const raw = localStorage.getItem(RATIO_STORAGE_KEY);
     if (!raw)
-      return { envelope: houseRatio(starterRatioTable()), recovery: null, error: null };
+      return { envelope: fresh(), recovery: null, error: null };
     try {
       return { envelope: parseRatioFile(raw), recovery: null, error: null };
     } catch {

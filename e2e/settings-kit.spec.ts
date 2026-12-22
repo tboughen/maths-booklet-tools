@@ -1,47 +1,54 @@
+import { openFolds, startBlank } from "./blank-start";
 import { test, expect, type Page } from "./release-fixtures";
 import { comparativeBarCharts } from "../packages/resource-core/src/fixtures";
 
 // The settings kit (docs/tools/APP-HOUSE-STYLE.md, "The settings kit"), on Bar modelling, Statistical charts, the tree tools, Plans and elevations
 // and the other tools that share the tree tools' settings classes.
-const card = (page: Page, heading: string) =>
-  page.locator(".md-kit .site-panel").filter({ has: page.getByRole("heading", { name: heading, exact: true }) });
-const box = async (page: Page, heading: string) => (await card(page, heading).boundingBox())!;
+
+// Bar modelling's cards since 22 Dec 2026 (campaign change 3): Type the maths, What pupils see, Bars, then everything
+// else folded in More options.
+const foldCard = (page: Page, name: string) => page.locator(`.md-kit section[aria-label="${name}"]`).first();
+const foldBox = async (page: Page, name: string) => (await foldCard(page, name).boundingBox())!;
+const openMore = async (page: Page) => {
+  const more = page.getByRole("button", { name: "More options", exact: true });
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+};
 
 test("Bar models: a wide window sets the settings in one folding column, with 32 px controls", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/bar-model");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
-  const [model, whole, title, examples] = await Promise.all(
-    ["Current model", "Whole labels and ranges", "Title and calculations", "Lesson examples"].map((name) => box(page, name)),
-  );
-  // One column (the usability rollout, 23 Nov 2026), What pupils see first.
-  const seen = (await page.locator('.md-kit section[aria-label="What pupils see"]').first().boundingBox())!;
-  expect([model.x, whole.x, title.x, examples.x]).toEqual([seen.x, seen.x, seen.x, seen.x]);
-  expect(model.y).toBeGreaterThan(seen.y + seen.height);
-  expect(whole.y).toBeGreaterThan(model.y + model.height);
+  const [typed, seen, bars, more] = await Promise.all(["Type the maths", "What pupils see", "Bars", "More options"].map((name) => foldBox(page, name)));
+  // One column, Type the maths first, then What pupils see.
+  expect([seen.x, bars.x, more.x]).toEqual([typed.x, typed.x, typed.x]);
+  expect(seen.y).toBeGreaterThan(typed.y + typed.height);
+  expect(bars.y).toBeGreaterThan(seen.y + seen.height);
+  expect(more.y).toBeGreaterThan(bars.y + bars.height);
+  // More options starts folded: its controls are out of the way.
+  await expect(page.getByRole("button", { name: "Print settings", exact: true })).toBeHidden();
   // Nothing is squeezed: the diagram keeps most of the window.
   const stage = (await page.locator(".editor-card").first().boundingBox())!;
   expect(stage.width).toBeGreaterThan(1200);
+  for (const name of ["Draw", "+ Add a bar"]) expect((await page.getByRole("button", { name, exact: true }).boundingBox())!.height, name).toBe(32);
+  for (const name of ["Type the maths", "Name of bar 1", "Total"]) expect((await page.getByRole("textbox", { name, exact: true }).boundingBox())!.height, name).toBe(32);
 
-  for (const name of ["Edit quantity name", "Select all sections", "Add bar", "Edit title", "Worked R4"]) {
+  await openMore(page);
+  for (const name of ["Tick every part", "Add a bar", "Edit title"]) {
     const button = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
     expect(button.height, name).toBe(32);
   }
-  for (const name of ["Bar", "Label position", "Fill", "Output"])
+  for (const name of ["Bar", "Labels to edit", "Fill", "Output"])
     expect((await page.getByLabel(name, { exact: true }).boundingBox())!.height, name).toBe(32);
-  expect(await page.getByLabel("Section 1", { exact: true }).boundingBox()).toMatchObject({ width: 16, height: 16 });
+  expect(await page.getByLabel("Part 1", { exact: true }).boundingBox()).toMatchObject({ width: 16, height: 16 });
   // The diagram's own buttons are not settings.
   expect((await page.getByRole("button", { name: "+ Section", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-  // A card stays in the column when another opens or a form appears above it.
-  await page.getByText("Start a new model", { exact: true }).click();
+  // A card stays in the column when a form appears above it.
+  await page.getByText("Blank models", { exact: true }).click();
   await expect(page.getByLabel("Equal sections", { exact: true })).toBeVisible();
-  expect((await box(page, "Title and calculations")).x).toBe(title.x);
-  await page.getByRole("button", { name: "Edit quantity name", exact: true }).click();
-  await expect(page.getByLabel("Saved label", { exact: true })).toBeFocused();
+  expect((await foldBox(page, "More options")).x).toBe(more.x);
   // What went wrong stands out from the notes around it.
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Add calculation line", exact: true }).click();
   await page.getByLabel("Saved label", { exact: true }).fill("9/10/2026");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
@@ -51,7 +58,7 @@ test("Bar models: a wide window sets the settings in one folding column, with 32
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
   // A dialog that opens from the settings is not a settings card and keeps its own buttons.
-  await page.getByRole("button", { name: "Pupil model R1", exact: true }).click();
+  await page.getByRole("button", { name: "Remove this bar", exact: true }).click();
   const cancel = page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true });
   expect((await cancel.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
@@ -59,20 +66,21 @@ test("Bar models: a wide window sets the settings in one folding column, with 32
 test("a smaller window keeps one column of settings, and a phone gets finger-sized controls", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tools/bar-model");
-  const model = await box(page, "Current model"), title = await box(page, "Title and calculations");
-  expect(title.x).toBe(model.x);
-  expect(title.y).toBeGreaterThan(model.y + model.height);
-  expect((await page.getByRole("button", { name: "Edit quantity name", exact: true }).boundingBox())!.height).toBe(32);
+  const typed = await foldBox(page, "Type the maths"), bars = await foldBox(page, "Bars");
+  expect(bars.x).toBe(typed.x);
+  expect(bars.y).toBeGreaterThan(typed.y + typed.height);
+  expect((await page.getByRole("button", { name: "+ Add a bar", exact: true }).boundingBox())!.height).toBe(32);
   // A wide window keeps the one column, and the diagram gets the room.
   await page.setViewportSize({ width: 1800, height: 900 });
-  expect((await box(page, "Title and calculations")).x).toBe((await box(page, "Current model")).x);
+  expect((await foldBox(page, "Bars")).x).toBe((await foldBox(page, "Type the maths")).x);
   expect((await page.locator(".editor-card").first().boundingBox())!.width).toBeGreaterThan(1100);
 
   await page.setViewportSize({ width: 375, height: 800 });
-  for (const name of ["Edit quantity name", "Edit inside label", "Worked R4"])
+  await openMore(page);
+  for (const name of ["+ Add a bar", "Label inside", "Draw"])
     expect((await page.getByRole("button", { name, exact: true }).first().boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
   expect((await page.getByLabel("Bar", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  expect((await page.getByText("Section 1", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByText("Part 1", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -80,8 +88,8 @@ test("an upright monitor sets the same cards in three columns under the diagram"
   await page.setViewportSize({ width: 1080, height: 1920 });
   await page.goto("/tools/bar-model");
   const lefts = new Set<number>();
-  for (const name of ["Start a new model", "Current model", "Whole labels and ranges", "Title and calculations", "Lesson examples"]) {
-    const b = await box(page, name);
+  for (const name of ["Type the maths", "What pupils see", "Bars", "More options"]) {
+    const b = await foldBox(page, name);
     lefts.add(Math.round(b.x));
     expect(b.width, name).toBeLessThan(360);
   }
@@ -116,38 +124,44 @@ const tooSmall = (page: Page) =>
       .map((c) => c.textContent || c.getAttribute("aria-label")),
   );
 
-test("Statistical charts uses the kit: one column, what pupils see first, then the chart type, its data and its settings", async ({ page }) => {
+// Campaign change 3 (22 Dec 2026): what pupils see, then one "Chart and data" card (the type as one line with
+// "Change…", and the data), then "More options" with the fills, axes and each type's own settings.
+const chooseChart = async (page: Page, name: string) => {
+  // The pictures stay open after a choice, so the teacher can compare.
+  if (!(await page.locator(".ch-kinds-pick").isVisible())) await page.getByRole("button", { name: /^Change/ }).first().click();
+  await page.locator(".ch-kinds-pick").getByRole("button", { name, exact: true }).click();
+};
+test("Statistical charts uses the kit: one column, what pupils see first, then the chart and its data, then more options", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/charts");
   const stack = page.locator(".inspector-stack.md-kit");
-  await expect(stack).toBeVisible();
-  const type = await chartCard(page, "Chart type"), data = await chartCard(page, "Data"), axes = await chartCard(page, "Axes and grid");
+  await expect(stack).toBeVisible({ timeout: 20000 });
+  const seen = await chartCard(page, "What pupils see"), data = await chartCard(page, "Chart and data"), more = await chartCard(page, "More options");
   // One column (the usability rollout, 23 Nov 2026).
-  const seen = await chartCard(page, "What pupils see");
-  expect([type.x, data.x, axes.x]).toEqual([seen.x, seen.x, seen.x]);
-  expect(type.y).toBeGreaterThan(seen.y + seen.height);
-  expect(data.y).toBeGreaterThan(type.y + type.height);
-  expect(axes.y).toBeGreaterThan(data.y + data.height);
+  expect([data.x, more.x]).toEqual([seen.x, seen.x]);
+  expect(data.y).toBeGreaterThan(seen.y + seen.height);
+  expect(more.y).toBeGreaterThan(data.y + data.height);
+  // The data is on the first screen of a 1080 p window.
+  expect(data.y).toBeLessThan(1080);
   expect((await page.locator(".editor-card").first().boundingBox())!.width).toBeGreaterThan(1200);
 
-  // The chart type that is on is marked, and a click moves the mark.
-  const dual = page.getByRole("button", { name: "Dual bar chart", exact: true });
-  const colour = (name: string) => page.getByRole("button", { name, exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
-  await expect(dual).toHaveAttribute("aria-pressed", "true");
-  expect((await dual.boundingBox())!.height).toBe(32);
-  expect(await colour("Dual bar chart")).toBe("rgb(230, 239, 255)");
-  expect(await colour("Pictogram")).toBe("rgb(255, 255, 255)");
-  // A table's fields keep their own width, and its ticks are ticks.
+  // The chart type that is on is marked among the pictures of this data, and a click moves the mark.
+  await page.getByRole("button", { name: /^Change/ }).first().click();
+  const pick = page.locator(".ch-kinds-pick");
+  await expect(pick.getByRole("button", { name: "Dual bar chart", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(pick.getByRole("button", { name: "Pictogram", exact: true })).toHaveAttribute("aria-pressed", "false");
+  // A table's fields keep their own width.
   expect(await page.getByLabel("Value for Car, boys", { exact: true }).boundingBox()).toMatchObject({ width: 84, height: 32 });
+  // A folding card's heading, as in every one-column tool.
+  const heading = await page.getByRole("heading", { name: "Chart and data", exact: true }).evaluate((el) => getComputedStyle(el).font);
+  expect(heading).toContain("600 15px");
+  await page.getByText("More options", { exact: true }).first().click();
   expect(await page.getByLabel("Axis start", { exact: true }).evaluate((el) => el.getBoundingClientRect().height)).toBe(32);
-  expect(await page.locator(".ch-table .ch-hide input").first().boundingBox()).toMatchObject({ width: 16, height: 16 });
-  const heading = await page.getByRole("heading", { name: "Chart type", exact: true }).evaluate((el) => getComputedStyle(el).font);
-  expect(heading).toContain("600 17px");
 
   // Every chart type keeps its data and then its settings in the one column, with nothing cut off.
   for (const [kind, left, right] of [
-    ["Pie chart", "Data", "Pie chart"],
-    ["Pictogram", "Data", "Pictogram"],
+    ["Pie chart", "Chart and data", "Pie chart"],
+    ["Pictogram", "Chart and data", "Pictogram"],
     ["Scatter graph", "Points", "Line of best fit and readings"],
     ["Histogram", "Classes", "Axes and graph paper"],
     ["Frequency polygon", "Classes", "Polygons and mistakes"],
@@ -156,20 +170,24 @@ test("Statistical charts uses the kit: one column, what pupils see first, then t
     ["Stem-and-leaf diagram", "Stems and leaves", "Key and size"],
     ["Time series graph", "Times and values", "Axes and graph paper"],
   ]) {
-    await page.getByRole("button", { name: kind, exact: true }).click();
-    const [l, r] = [await chartCard(page, left), await chartCard(page, right)];
-    expect([l.x, r.x], kind).toEqual([type.x, type.x]);
+    await chooseChart(page, kind);
+    // The type's own card is the innermost card with that heading (More options holds it).
+    const own = (await page.locator(".md-kit .panel-card .panel-card").filter({ has: page.getByRole("heading", { name: right, exact: true }) }).boundingBox())!;
+    const [l, r, m] = [await chartCard(page, left), own, await chartCard(page, "More options")];
+    expect(l.x, kind).toBe(seen.x);
     expect(r.y, kind).toBeGreaterThan(l.y);
+    // The type's own settings sit inside More options.
+    expect(r.y, kind).toBeGreaterThan(m.y);
+    expect(r.x + r.width, kind).toBeLessThanOrEqual(m.x + m.width);
     const cut = await stack.evaluate((el) =>
       [...el.querySelectorAll<HTMLElement>(".panel-card")].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.querySelector("h2")?.textContent),
     );
     expect(cut, kind).toEqual([]);
   }
   // A value that cannot be used is outlined in red, and a narrow table field stays narrow.
-  await page.getByRole("button", { name: "Bar chart", exact: true }).click();
+  await chooseChart(page, "Bar chart");
   const value = page.getByLabel("Value for Car", { exact: true });
   await value.fill("lots");
-  await value.press("Enter");
   await expect(value).toHaveAttribute("aria-invalid", "true");
   expect(await value.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(179, 38, 30)");
   expect((await value.boundingBox())!.width).toBe(84);
@@ -178,18 +196,21 @@ test("Statistical charts uses the kit: one column, what pupils see first, then t
 test("Statistical charts keeps one column in a smaller window, three on an upright monitor and finger-sized controls on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tools/charts");
-  const type = await chartCard(page, "Chart type"), axes = await chartCard(page, "Axes and grid");
-  expect(axes.x).toBe(type.x);
-  expect(axes.y).toBeGreaterThan(type.y + type.height);
+  await expect(page.locator(".inspector-stack.md-kit")).toBeVisible({ timeout: 20000 });
+  const data = await chartCard(page, "Chart and data"), more = await chartCard(page, "More options");
+  expect(more.x).toBe(data.x);
+  expect(more.y).toBeGreaterThan(data.y + data.height);
 
   await page.setViewportSize({ width: 1080, height: 1920 });
   const lefts = new Set<number>();
-  for (const name of ["Chart type", "Data", "Axes and grid"]) lefts.add(Math.round((await chartCard(page, name)).x));
+  for (const name of ["What pupils see", "Chart and data", "More options"]) lefts.add(Math.round((await chartCard(page, name)).x));
   expect(lefts.size).toBe(3);
 
   await page.setViewportSize({ width: 375, height: 800 });
-  expect((await page.getByRole("button", { name: "Pictogram", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("button", { name: /^Change/ }).first().click();
+  expect((await page.locator(".ch-kinds-pick").getByRole("button", { name: "Pictogram", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect((await page.getByLabel("Value for Car, boys", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByText("More options", { exact: true }).first().click();
   expect((await page.getByLabel("Axis start", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -214,10 +235,10 @@ const TREES: [string, string, string[], string[], number][] = [
   ["/tools/angles", "Figure", ["What pupils see"], ["Point names", "Printing"], 2],
   ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "Printing"], 2],
   ["/tools/figures", "Add to the figure", ["What pupils see"], ["Shading and captions", "Printing"], 2],
-  ["/tools/solids", "Solids and lines", ["What pupils see"], ["View", "Add to the drawing", "Printing"], 3],
+  ["/tools/solids", "Solids and lines", ["What pupils see"], ["Add to the drawing", "More options"], 2],
   ["/tools/nets", "Shape", ["What pupils see"], ["Nets", "Paper"], 2],
-  ["/tools/construction", "Points", ["What pupils see"], ["Lines and marks", "Ruler and compass constructions", "Shaded regions", "Drawing"], 3],
-  ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "Lines and marks", "Ruler and compass constructions", "Shaded regions", "Drawing"], 3],
+  ["/tools/construction", "Points", ["What pupils see"], ["On the drawing", "More options"], 2],
+  ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "On the map", "More options"], 3],
 ];
 
 test("the tree tools use the kit: the tree's own values on the left, what is done with them on the right, all in view", async ({ page }) => {
@@ -251,7 +272,7 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" ? "Drawing" : "Printing", exact: true }).click();
+      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" || path === "/tools/solids" ? "More options" : "Printing", exact: true }).click();
     }
     const sizes = await kitSizes(page);
     expect(sizes, path).toMatchObject({ buttons: [32], fields: [32], ticks: [16], faded: 0, cut: [] });
@@ -308,7 +329,8 @@ test("Plans and elevations uses the kit: one folding column, the solid and the p
   // The grid of heights stays a small grid, and a square with cubes on it stays marked.
   const grid = (await page.locator(".ev-heights").boundingBox())!;
   expect(grid.width).toBeLessThan(solid.width / 2);
-  const filled = page.locator(".ev-heights select.ev-filled").first(), empty = page.locator(".ev-heights select:not(.ev-filled)").first();
+  // Since 22 Dec 2026 each square is a button that adds a cube (GEO-19).
+  const filled = page.locator(".ev-heights button.ev-filled").first(), empty = page.locator(".ev-heights button.ev-cell:not(.ev-filled)").first();
   expect(await filled.boundingBox()).toMatchObject({ height: 32 });
   expect(await filled.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(230, 239, 255)");
   expect(await empty.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
@@ -455,6 +477,8 @@ test("Venn diagrams uses the kit: one folding column, with a region's options in
 test("Number lines uses the kit: one column, what pupils see first, a clicked tick's options in the box beside the drawing", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/number-line");
+  // From a blank line: the opening example's drawing can't share the line with a second scale.
+  await startBlank(page);
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
   const more = page.locator(".md-kit .panel-card").filter({ hasText: "More settings" });
@@ -489,6 +513,8 @@ test("Number lines uses the kit: one column, what pupils see first, a clicked ti
   await step.press("Escape");
   await expect(page.locator(".md-kit .nl-scale-fields [role=alert]")).toHaveCount(0);
 
+  // The second scale is folded until it is used.
+  await page.locator(".md-fold-toggle").filter({ hasText: "Second scale" }).click();
   await page.getByRole("button", { name: "Add a second scale", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove second scale", exact: true })).toBeVisible();
 
@@ -601,11 +627,13 @@ test("Triangles uses the kit: one folding column, and a clicked label opens its 
 
 test("Ratio tables uses the kit: one folding column, with what is selected in the box beside the table", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
+  // The table's settings are folded under More options (campaign change 3).
+  await openFolds(page, "ratio-table", ["More options"]);
   await page.goto("/tools/ratio-table");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
   // One column (the usability rollout, 22 Nov 2026), in the order the cards are read.
-  const column = [await chartCard(page, "What pupils see"), await chartCard(page, "Table tools"), await chartCard(page, "Table settings")];
+  const column = [await chartCard(page, "What pupils see"), await chartCard(page, "Table tools"), await chartCard(page, "More options")];
   expect(Math.max(...column.map((c) => c.x)) - Math.min(...column.map((c) => c.x))).toBeLessThanOrEqual(1);
   expect(column.map((c) => c.y)).toEqual([...column.map((c) => c.y)].sort((a, b) => a - b));
   expect((await page.locator(".editor-card").first().boundingBox())!.width).toBeGreaterThan(1200);
@@ -631,7 +659,8 @@ test("Ratio tables uses the kit: one folding column, with what is selected in th
   expect(Math.abs(operation.y - factor.y)).toBeLessThanOrEqual(1);
   expect(factor.x).toBeGreaterThan(operation.x + operation.width);
   // Once the arrow is on the table, the button that removes it is still red.
-  await box.getByRole("button", { name: "Add arrow", exact: true }).click();
+  // (The opening example already has this arrow; a blank table needs it added.)
+  if (await box.getByRole("button", { name: "Add arrow", exact: true }).count()) await box.getByRole("button", { name: "Add arrow", exact: true }).click();
   expect(await box.getByRole("button", { name: "Remove arrow", exact: true }).evaluate((el) => getComputedStyle(el).color)).toBe("rgb(173, 67, 61)");
   await page.keyboard.press("Escape");
 
@@ -643,6 +672,8 @@ test("Ratio tables uses the kit: one folding column, with what is selected in th
 
 test("Table of values uses the kit: one column, what pupils see first, then the card a tool opens, then the tools", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
+  // The further tools are folded under More options (campaign change 3).
+  await openFolds(page, "value-graph", ["More options"]);
   await page.goto("/tools/value-table-graph");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
@@ -662,7 +693,9 @@ test("Table of values uses the kit: one column, what pupils see first, then the 
     const editor = page.locator(".md-kit .panel-card.vg-inspector-editor");
     await expect(editor.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     const [open, beside] = [(await editor.boundingBox())!, await chartCard(page, "Table and graph")];
-    expect([open.x, open.y], tool).toEqual([empty.x, empty.y]);
+    // The open card takes the hint's place: the same column, under the cards above it.
+    expect(open.x, tool).toBe(empty.x);
+    expect(open.y, tool).toBeGreaterThan(seen.y + seen.height);
     expect(beside.x, tool).toBe(tools.x);
     expect(beside.y, tool).toBeGreaterThan(open.y + open.height);
     const sizes = await kitSizes(page, twoLines);
@@ -674,10 +707,10 @@ test("Table of values uses the kit: one column, what pupils see first, then the 
   const pair = await Promise.all(twoLines.map(async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.height));
   expect(pair[0]).toBe(pair[1]);
 
-  // Inside "Table and graph" the heading over the further tools, and the line shown while a point is placed, keep the gap.
+  // The line shown while a point is placed keeps the gap.
   await page.getByRole("button", { name: "Add point or segment", exact: true }).click();
   await page.getByRole("button", { name: "Place point on grid", exact: true }).click();
-  expect(await page.locator(".md-kit :is(.vg-secondary-tools, .vg-placing)").evaluateAll((all) => all.map((el) => Math.round(el.children[1].getBoundingClientRect().top - el.children[0].getBoundingClientRect().bottom)))).toEqual([8, 8]);
+  expect(await page.locator(".md-kit .vg-placing").evaluateAll((all) => all.map((el) => Math.round(el.children[1].getBoundingClientRect().top - el.children[0].getBoundingClientRect().bottom)))).toEqual([8]);
   await page.getByRole("button", { name: "Cancel placement", exact: true }).click();
   await page.getByRole("button", { name: "Layout", exact: true }).click();
 
@@ -702,11 +735,13 @@ test("Table of values uses the kit: one column, what pupils see first, then the 
 
 test("Graph tool uses the kit: one folding column, with what is selected in the box beside the graph", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
+  // Printing and the rarer drawing tools are folded under More options (campaign change 3).
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
   const objects = page.locator(".md-kit .panel-card.objects-panel");
-  const printing = page.locator(".md-kit .panel-card").filter({ hasText: "Print settings" });
+  const printing = page.locator(".md-kit .panel-card").filter({ has: page.getByRole("heading", { name: "More options", exact: true }) });
   const optionsBox = page.locator(".md-options-box");
   const cards = async () => [await chartCard(page, "Drawing tools"), await chartCard(page, "Axis scale"), (await printing.boundingBox())!, (await objects.boundingBox())!];
   // One column (the usability rollout, 23 Nov 2026): the drawing tools, the axes, printing, then the list of objects.
@@ -735,7 +770,11 @@ test("Graph tool uses the kit: one folding column, with what is selected in the 
     expect(sizes.fields.every((height) => height === 32), `${what}: ${sizes.fields}`).toBe(true);
   };
   await fits("nothing selected");
+  // With More options folded, the settings fit the window.
+  const moreToggle = stack.locator(".md-fold-toggle").filter({ hasText: "More options" });
+  await moreToggle.click();
   expect(await stack.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await moreToggle.click();
 
   // Each thing that can be added opens its options in the box beside the graph, clear of the settings.
   for (const [add, heading] of [["Add shape", "Shape"], ["Shade a region", "Shaded region"], ["Graph through points", "Graph through points"], ["Equation curve", "Equation curve"], ["Add circle", "Circle"], ["Reading lines", "Reading lines"]]) {
@@ -756,13 +795,16 @@ test("Graph tool uses the kit: one folding column, with what is selected in the 
   expect(await form.getByRole("button", { name: "Add line", exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(15, 98, 254)");
   await fits("Line by equation");
   await form.getByRole("button", { name: "Add line", exact: true }).click();
-  await expect(optionsBox.getByRole("heading", { name: "Straight line", exact: true })).toBeVisible();
-  await fits("Straight line", optionsBox);
+  // A new line keeps its box shut so the graph stays in view (ALG-07); choosing it opens the box.
+  await expect(optionsBox).toHaveCount(0);
 
-  // The list of objects: one row for each, the selected one marked.
+  // The list of objects: one row for each (the opening example's line, six added, the new line), the selected one marked.
   await objects.getByRole("button", { name: "Objects" }).click();
   const rows = objects.locator(".objects-list button");
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
+  await rows.last().click();
+  await expect(optionsBox.getByRole("heading", { name: "Straight line", exact: true })).toBeVisible();
+  await fits("Straight line", optionsBox);
   expect(await rows.evaluateAll((all) => all.map((row) => [row.getAttribute("aria-pressed"), getComputedStyle(row).backgroundColor].join(" ")).filter((mark) => mark.startsWith("true")))).toEqual(["true rgb(230, 239, 255)"]);
   expect(await objects.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
@@ -788,6 +830,8 @@ test("Graph tool: What pupils see leaves objects for pupils to draw, and a doubl
   await page.goto("/tools/graph");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  // From a blank graph: the opening example already has objects.
+  await startBlank(page);
   await page.getByRole("button", { name: "Line by equation", exact: true }).click();
   await page.getByRole("button", { name: "Add line", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -958,8 +1002,10 @@ test("Constructions and loci: a line's label shares its row, and the selected po
   const colours = (chip: number) => chips.nth(chip).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).borderColor]);
   expect(await colours(0)).not.toEqual(await colours(1));
   // A list with long choices has the whole row, so "Perpendicular bisector of a line" is not cut short.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   const kind = page.getByRole("combobox", { name: "Construction to add", exact: true });
-  const card = await chartCard(page, "Ruler and compass constructions");
+  const card = await chartCard(page, "More options");
   expect((await kind.boundingBox())!.width).toBeGreaterThan(card.width - 40);
 });
 

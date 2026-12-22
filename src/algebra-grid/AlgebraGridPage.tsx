@@ -37,12 +37,13 @@ import { EditorToolbar } from "../site/EditorToolbar";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
 import { PageHeading, Panel } from "../site/PageHeading";
-import { ResourceSize } from "../site/ResourceSize";
-import { AnswerPreviewToggle } from "../site/AnswerPreviewToggle";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, pupilSpaceGhost } from "../site/pupilSpaces";
+import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
-import { copyWord, downloadEditable, downloadImage, printPng } from "./export";
+import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
 import { editorLink, parseLink } from "./links";
 import { CellEditor } from "./CellEditor";
 import { OptionsBox } from "../site/OptionsBox";
@@ -56,7 +57,7 @@ import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visib
 import { Eye, Grid3X3, Ruler } from "lucide-react";
 import "./algebra-grid.css";
 import "../site/settings-kit.css";
-import { createHistory, handleUndoKeys, pushHistory, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { createHistory, handleUndoKeys, pushHistory, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:algebra-grid:v1");
@@ -173,6 +174,8 @@ export default function AlgebraGridPage({
     headingCells = withValue.filter(({ r, c }) => !r || !c),
     productCells = withValue.filter(({ r, c }) => r && c),
     spaceCells = withValue.filter(({ r, c }) => d.rows[r].cells[c].hidden),
+    // Every pupil space here keeps its value, which the answers copy prints.
+    tally = { spaces: spaceCells.length, answered: spaceCells.length },
     spaceSummary = spaceCells.length === 0 ? "No pupil spaces" : `${spaceCells.length} pupil ${spaceCells.length === 1 ? "space" : "spaces"}`;
   const issue = exportIssue(e),
     notes = warnings(e),
@@ -206,6 +209,12 @@ export default function AlgebraGridPage({
   function redo() {
     if (blockedRef.current) return;
     documentHistory.redo();
+  }
+  /** Loads a whole grid at once: an example or Start again. Undo brings the work back (USE-55). */
+  function accept(next: Envelope, label: string) {
+    if (blockedRef.current) return;
+    commit(next, false, label);
+    setShowAnswers(false);
   }
   function replace(
     next: Envelope,
@@ -541,12 +550,12 @@ export default function AlgebraGridPage({
                   examples={algebraGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                  onUse={(resource, title) => accept(resource, exampleStep(title))}
                   onWorked={(resource) => commit(resource, false, "use worked version")}
                 />
               }
               answers={
-                <AnswerPreviewToggle
+                <AnswerCopyToggle
                   checked={showAnswers}
                   onChange={setShowAnswers}
                 />
@@ -559,14 +568,14 @@ export default function AlgebraGridPage({
               canRedo={history.future.length > 0 && !blocked}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(example(), "Reset this grid?")}
+              onReset={() => accept(example(), stepName("Reset this grid?"))}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
               busy={busy}
               onCopy={() =>
                 void action(
-                  () => copyWord(e),
+                  () => copyWord(e, showAnswers),
                   "Copied for Word at the stated physical size.",
                   true,
                 )
@@ -574,7 +583,7 @@ export default function AlgebraGridPage({
               onCopyClipboard={() =>
                 void action(
                   async () => {
-                    await copyPngToClipboard(() => printPng(e));
+                    await copyPngToClipboard(() => printPng(e, showAnswers));
                   },
                   "Image copied to clipboard.",
                   true,
@@ -610,6 +619,13 @@ export default function AlgebraGridPage({
                   action: () => downloadImage(e, "pdf"),
                   success: "PDF download started.",
                 },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { disabled: pendingInput || !!issue, action: () => downloadImage(e, "svg", true), success: "Answers SVG download started." },
+                  png: { disabled: pendingInput || !!issue, action: () => downloadImage(e, "png", true), success: "Answers PNG download started." },
+                  pdf: { disabled: pendingInput || !!issue, action: () => downloadImage(e, "pdf", true), success: "Answers PDF download started." },
+                },
+                both: { disabled: pendingInput || !!issue, action: () => downloadBoth(e), success: "Pupil and answers ZIP download started." },
                 save: {
                   disabled: pendingInput,
                   action: () => downloadEditable(e),
@@ -722,7 +738,7 @@ export default function AlgebraGridPage({
                     g.cells.map((a) => (
                       <button
                         key={`${d.rows[a.r].id}:${d.columns[a.c].id}`}
-                        className="ag-cell"
+                        className={`ag-cell ${pupilSpaceGhost(a.cell.hidden && a.cell.value !== null && !a.cell.omit).className}`}
                         data-ag-cell={`${a.r}-${a.c}`}
                         data-options-anchor=""
                         aria-label={`Row ${a.r + 1}, column ${a.c + 1}: ${a.cell.omit ? "left out" : a.cell.hidden ? "pupil space" : a.cell.value ? display(a.cell.value) : "blank"}`}
@@ -795,7 +811,7 @@ export default function AlgebraGridPage({
               zoom={zoom === "fit" ? 0 : Number(zoom)}
               onZoom={(value) => setZoom(value ? String(value) : "fit")}
               scale={scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={showAnswers} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="expanding-factorising">

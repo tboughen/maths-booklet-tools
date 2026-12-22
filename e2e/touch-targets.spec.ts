@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { test, expect, type Page, type Locator } from "./release-fixtures";
 
 /**
@@ -35,6 +36,8 @@ test.describe("on a touch screen", () => {
   });
   test("a tap beside a number-line tick selects that tick", async ({ page }) => {
     await page.goto("/tools/number-line");
+    // From a blank line: the opening example's drawing sits over the ticks.
+    await startBlank(page);
     const tick = (await page.getByRole("button", { name: "Tick 3", exact: true }).boundingBox())!;
     const resource = page.getByTestId("number-line-resource");
     const origin = (await resource.boundingBox())!;

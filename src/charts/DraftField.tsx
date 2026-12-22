@@ -1,8 +1,13 @@
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { fieldTyping } from "./fieldTyping";
+import { cancelLiveEdit } from "../editor-kit/liveField";
 
-/** Text field that keeps its draft while typing and commits on Enter or leaving
- * the field; Escape restores the saved text. Invalid numbers are committed as
- * typed so they stay visible with an error and block export. */
+/**
+ * A chart field that applies as it is typed (campaign change 2, 22 Dec 2026): each change is drawn at once, and the
+ * whole of one field's typing is one undo step (the page reads `fieldTyping`). An invalid number stays visible with
+ * its error, and the chart's exports keep the last good chart. Escape puts back what the field held before typing.
+ * Enter ends the step and, in a data table, moves down a column (`onEnter`). A pasted table goes to `onPasteTable`.
+ */
 export function DraftField({
   id,
   label,
@@ -13,6 +18,9 @@ export function DraftField({
   inputMode,
   maxLength,
   className,
+  placeholder,
+  onEnter,
+  onPasteTable,
 }: {
   id?: string;
   label: string;
@@ -23,15 +31,22 @@ export function DraftField({
   inputMode?: "decimal";
   maxLength: number;
   className?: string;
+  placeholder?: string;
+  onEnter?: () => void;
+  /** Text with tabs or line breaks was pasted: the page spreads it over the table. */
+  onPasteTable?: (text: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
+  const before = useRef<string | null>(null);
+  /** This typing's own name, so typing again after Enter or leaving is a new undo step. */
+  const session = useRef("");
   useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
-  const commit = () => {
-    setEditing(false);
-    if (draft !== value) onCommit(draft);
+    if (before.current === null) setDraft(value);
+  }, [value]);
+  const key = id ?? label;
+  const end = () => {
+    before.current = null;
+    if (fieldTyping.key === session.current) fieldTyping.key = null;
   };
   return (
     <input
@@ -42,22 +57,44 @@ export function DraftField({
       disabled={disabled}
       maxLength={maxLength}
       inputMode={inputMode}
+      placeholder={placeholder}
       aria-invalid={invalid || undefined}
       onChange={(ev) => {
-        setEditing(true);
+        if (before.current === null) {
+          before.current = value;
+          session.current = `${key}#${++fieldTyping.count}`;
+        }
         setDraft(ev.target.value);
+        fieldTyping.key = session.current;
+        onCommit(ev.target.value);
       }}
-      onBlur={commit}
+      onBlur={() => {
+        end();
+        setDraft(value);
+      }}
+      onPaste={(ev: ClipboardEvent<HTMLInputElement>) => {
+        const text = ev.clipboardData.getData("text/plain");
+        if (onPasteTable && /[\t\n]/.test(text.trim())) {
+          ev.preventDefault();
+          end();
+          onPasteTable(text);
+        }
+      }}
       onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
         if (ev.key === "Enter") {
           ev.preventDefault();
-          commit();
+          end();
+          onEnter?.();
         }
-        if (ev.key === "Escape") {
+        if (ev.key === "Escape" && before.current !== null) {
           ev.preventDefault();
           ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
+          const back = before.current;
+          setDraft(back);
+          // The history drops this typing's step, putting back the exact chart (an axis that grew to fit shrinks back);
+          // with no step to drop, the old text is applied again.
+          if (!cancelLiveEdit(session.current) && back !== draft) onCommit(back);
+          end();
         }
       }}
     />

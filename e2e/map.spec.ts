@@ -54,7 +54,7 @@ test("a hidden scale leaves a gap for pupils and prints in red only on the answe
 
 test("the accuracy note and crosses are map settings, and the example keeps its bank source", async ({ page }) => {
   await boot(page, examples.find((x) => x.id === "towns-in-a-box")!.make(false));
-  await page.getByRole("button", { name: "Drawing", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Accuracy note" }).selectOption("not-accurate");
   await expect(art(page).locator("text", { hasText: "Diagram NOT accurately drawn" })).toHaveCount(1);
   await page.getByRole("combobox", { name: "Place crosses" }).selectOption("plain");

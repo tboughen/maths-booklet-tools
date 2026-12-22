@@ -202,7 +202,8 @@ then Copy image, Copy for Word, **Download** and **File**.
 
 - **Examples** opens the "Start from an example" gallery. It used to be a wide button at the top
   of the settings column, which now starts with the tool's own settings.
-- **Start again** is the reset: it asks first, and Undo brings the work back.
+- **Start again** is the reset. In a tool on the honest answer model (below) it happens at once and a notice
+  under Undo says "Started again." with **Undo**; tools not yet moved over still ask first.
 - **Download** holds what leaves as a picture: SVG, PNG, PDF and, where a tool has them, the
   answers copies and the ZIP of both. **File** holds the editable file: Title and note, Worked
   notes, Save, Open, Copy editable link, Keyboard shortcuts, and the first-time Word setup. `diagramFileMenu`
@@ -302,7 +303,54 @@ builders use the same switch, without the label.
   answers" or "Teacher copy: show answers"). It read "Show hidden answers" until 21 Nov 2026,
   when the usability review settled on the words Show / Pupil space / Leave out.
 
-A tool passes its switch to `EditorToolbar` as `answers`.
+A tool passes its switch to `EditorToolbar` as `answers`. In a tool on the honest answer model (below) the switch
+changes only the screen and the copy buttons, the status line says which copy is showing, and the corner label is
+hidden; Triangles and Expanding and factorising moved from the preview switch to the copy switch then.
+
+## The honest answer model (campaign change 1, 22 Dec 2026)
+
+One answer model in every diagram tool, so the screen always says what a download will hold. Built once in the
+shared shell; a tool adopts it with a few lines. Pink is teacher only; red #cc0000 is the answers copy only.
+
+- **Status line** (`CopyStatus` in `src/site/CopyStatus.tsx`, in place of `ResourceSize` in the foot strip): "Pupil
+  copy · 2 pupil spaces (1 with answer) · Prints at 12.00 × 8.42 cm". With Show answers on it is pink, "Teacher copy ·
+  answers showing". A pupil space with no saved answer raises an amber flag, "1 pupil space has no answer saved",
+  with **Add one**, which opens that space's options box (`openFirstMissingAnswer`). It never fills anything in. A tool
+  that cannot save answers passes `noAnswerModel` ("answers are not saved here") and gets no flag. With the status line
+  the foot strip's note always has a row of its own, so the flag never resizes the diagram, and the pink corner chip
+  of Show answers is hidden (the line says it).
+- **Count** (`src/site/pupilSpaces.ts`): `countPupilSpaces(items, isSpace, hasAnswer)` returns `{ spaces, answered }`.
+  A pupil space is what What pupils see calls one (saved `hidden`, or an answer line in the geometry tools); blanks a
+  tool prints for pupils by default are not counted. Triangles also count a letter such as x with a saved answer.
+- **Ghost**: every pupil space on the drawing wears a pink dashed, teacher-only box (`pupilSpaceGhost(space, answered)`
+  gives the class `md-ghost`, plus `md-ghost-missing` and `data-missing-answer` in amber when no answer is saved).
+  `LabelHit` does this by itself (its `answered` defaults to "the text is not empty"); other targets add the class.
+  SVG targets (a triangle's angle wedge) get a dashed stroke. Like handles, it is never part of an export.
+- **Download menu**: `diagramFileMenu` with `answers: { svg, png, pdf, note }` lays the menu out as "Which copy?":
+  **Pupil copy** (SVG, PNG, PDF), **Answers copy** in red marked ANSWERS, and **Both (ZIP)**. The items keep their
+  names for screen readers and tests ("Download SVG", "Download answers SVG", "Download pupil and answers (ZIP)").
+  With `answers` the plain items are always the pupil copy, whatever the screen shows; `note` (from
+  `answersCopyNote`) says when the answers copy would match the pupil copy. Copy image and Copy for Word copy what
+  the screen shows. A tool without `answers` keeps the old flat menu until it adopts.
+- **Answers copy colour**: red #cc0000 in every copy, the ZIP too: the `forView(e, "answer", true)` family passes
+  `mark`, the others render their answer view.
+- **Undo, not "Are you sure?"**: loading an example and Start again commit at once. Name the step
+  `exampleStep(title)` ("use example …") or `stepName("Reset …?")`; `isNoticeStep` marks both, and the action bar shows
+  "✓ Example loaded: Missing hypotenuse. Undo" or "✓ Started again. Undo" over the top corner of the stage. Opening a
+  file or a link still shows its preview first. Every example card says **Use this example** (Tim, 14 Nov 2026).
+- **Words**: What pupils see is always Show / Pupil space / Leave out (NUM-24); a variant says so in brackets
+  ("Pupil space (no answer)").
+
+**Adopting it in a tool** (bar model, Venn, charts, constructions, maps, solids and elevations are next):
+1. `import { CopyStatus } from "../site/CopyStatus"` and `{ answersCopyNote, countPupilSpaces, pupilSpaceGhost }` from
+   `../site/pupilSpaces`; compute `const tally = countPupilSpaces(…)`.
+2. Foot strip: `size={<CopyStatus teacher={view === "answer"} count={tally} width={…} height={…} />}`.
+3. Download: pupil `svg/png/pdf` always render the pupil copy; add
+   `answers: { note: answersCopyNote(tally), svg, png, pdf }` and `both`.
+4. Targets: `LabelHit` needs nothing; other buttons spread `pupilSpaceGhost(isSpace, hasAnswer)` into their class
+   and `data-missing-answer`.
+5. Examples and Start again: commit straight away with `exampleStep(title)` / the reset step name, and clear the
+   selection as the old confirm did. Update e2e tests that clicked through the confirm.
 
 ## Home
 

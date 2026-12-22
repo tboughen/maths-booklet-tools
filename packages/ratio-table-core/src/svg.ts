@@ -86,7 +86,7 @@ export function labelSlot(step: RatioDocument["transitions"][number]) {
       textWidth(step.operation === "multiply" ? "×" : "÷", size) +
       6 +
       numberWidth(step.factor, size);
-  return step.hidden ? Math.max(total, FACTOR_LINE_WIDTH) : total;
+  return step.hidden || !step.factor ? Math.max(total, FACTOR_LINE_WIDTH) : total;
 }
 /** Does this step print on the left (-1) or right (1) side of a two-column table? */
 export const printsOn = (step: RatioDocument["transitions"][number], side: -1 | 1) =>
@@ -426,7 +426,10 @@ export function renderRatioSvg(saved: RatioDocument, view: RatioView = "pupil"):
           const centre = edge + side * (labelStart(document) + slot / 2);
           const fill = step.hidden ? RATIO_ANSWER_COLOUR : INK,
             label = `${text(step.operation === "multiply" ? "×" : "÷", centre - total / 2 + opWidth / 2, y + 50 + size * 0.31, size, false, fill)}${number(step.factor, centre + total / 2 - factorWidth / 2, y + 50, size, fill)}`;
-          if (!step.hidden) body += `<g class="ratio-operation">${label}</g>`;
+          if (!step.factor)
+            // Not set yet (NUM-15): an answer line on both copies, with no number to reveal.
+            body += `<g class="ratio-operation" data-unset="true">${answerLine(centre, y + 50, slot)}</g>`;
+          else if (!step.hidden) body += `<g class="ratio-operation">${label}</g>`;
           else
             // Pupil copy: an answer line for the operation. Answers copy: the label on that line
             // (a fractional factor without the line, which would cross its denominator).

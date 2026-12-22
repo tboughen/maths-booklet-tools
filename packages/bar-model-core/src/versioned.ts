@@ -22,9 +22,11 @@ export async function hash(e: Envelope): Promise<string> {
 }
 export const layout = v3.layout;
 /**
- * The answers copy: labels saved hidden print their saved text. With `mark` they print in the house
- * answer colour (worksheet answers copies and outputView answer). Blank, question and answer-line
- * labels stay as they are; nothing is calculated.
+ * The answers copy: every label with a saved answer prints its saved text: hidden labels, and pupil
+ * spaces (blank, question mark, answer line) that keep a typed answer (USE-16, 22 Dec 2026: the
+ * answers copy and Show answers show the 18 under an answer line). With `mark` they print in the
+ * house answer colour (worksheet answers copies and outputView answer). Pupil spaces with nothing
+ * saved stay as they are; nothing is calculated.
  */
 export function forView(e: Envelope, view: "pupil" | "answer", mark = false): Envelope {
   if (view === "pupil") return e;
@@ -33,7 +35,7 @@ export function forView(e: Envelope, view: "pupil" | "answer", mark = false): En
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object") {
       const o = v as Record<string, unknown>;
-      if (typeof o.text === "string" && o.state === "hidden" && o.text.trim()) {
+      if (typeof o.text === "string" && typeof o.state === "string" && o.state !== "value" && o.text.trim()) {
         o.state = "value";
         if (mark) REVEALED_LABELS.add(o as unknown as Label);
       }
