@@ -24,7 +24,7 @@ export const barConfig = {
       "Every line state reserves 12mm above the upper edge of the 0.25mm underline and 3mm below its lower edge; line length 8mm. Inside lines need uniform bars at least 20mm high. barHeightMm is a minimum 8..24; print facts report the actual height. No horizontal geometry changes.",
     captions:
       "Max 3 lines of 80 characters. format:maths (default) stacks simple a/b fractions; format:plain keeps literal slashes (dates). Single parenthesised groups allowed, no nesting or evaluation; ambiguous Maths is refused. Titles and names stay plain.",
-    wholeScope: "A whole scope follows its bar; fixed endpoint ranges stay fixed.",
+    wholeScope: "A whole scope follows its bar. A range end is a section edge {barId,partId,edge:start|end}, which stays with that section, or a bar end {barId,edge:bar-start|bar-end}, which follows sections added or removed (use bar ends for a comparison difference).",
     placement:
       "Compact above/below lanes; inside labels must clear every divider; between differences need adjacent endpoint bars.",
     replacement:
@@ -33,7 +33,7 @@ export const barConfig = {
       "One shared unitMm for every bar; positive exact weights and nonnegative offsets in shared units. Text never sets geometry. Minimum section width 4mm; artwork at most 280x260mm and 32 million pixels.",
     operations: bi.operationSchema.options.map((o) => o.shape.op.value),
     removal:
-      "Removing a bar or section an annotation refers to needs discardSpans:true or removing the annotation first; anchors never reattach.",
+      "Removing a bar, or a section an annotation's section edge refers to, needs discardSpans:true or removing the annotation first; section anchors never reattach. Bar-end anchors follow the bar, so removing its last section keeps them; a range whose bar ends would meet is refused.",
     calculations:
       "No automatic solver. spec.example with worked:true selects a worked example; reveal_saved_answers reveals saved content only on request. Ordinary edits keep answers.",
     hiddenAnswers: "Pupil artwork is the default; editable files and links keep hidden saved answers.",
@@ -44,7 +44,7 @@ export const barConfig = {
     "RULES: one shared unit width for every bar; labels never set widths or calculate answers; annotations stay anchored to stable IDs. Every bar model has horizontal working fractions and 12 mm above / 3 mm below handwriting space. Ambiguous maths text is refused, never silently changed.",
     "INPUT: spec or an exact envelope, never both. Omit spec for the part-whole starter. A saved example: spec:{example:BM01..BM09|H07|H18|source-sharing,worked?:false} on its own. Otherwise spec:{starter?:part-whole|comparison|equal-sections|inline-ratio,count?,ratio?:positive-integer-array,partitioned?,comparisonLengths?:[longer,shorter],bars?,annotations?,captions?,title?,presentation?}.",
     "SECTIONS: labels:{inside,above?,below?}, fill:none|neutral|blue|green|amber. A label is {text,state:value|blank|question|line|hidden}; hidden keeps its text.",
-    "ANNOTATIONS: [{id,scope:{kind:whole,barId}|{kind:range,from:{barId,partId,edge:start|end},to},label,decoration:none|brace|dimension,placement:above|below|inside|between}].",
+    "ANNOTATIONS: [{id,scope:{kind:whole,barId}|{kind:range,from:{barId,partId,edge:start|end}|{barId,edge:bar-start|bar-end},to},label,decoration:none|brace|dimension,placement:above|below|inside|between}]. A bar-end anchor follows the bar as sections are added; the comparison starter's difference uses bar ends.",
     "CAPTIONS: [{id,label,alignment:left|centre|right,format?:maths|plain}], max 3. maths (default) stacks simple a/b fractions; plain keeps dates and literal slashes. title is a label.",
     "PRESENTATION: {unitMm:4..16,barHeightMm:8..24 minimum,fontPt:10..14,titlePt:12..18,nameWidthMm?,output:grey|colour,lines?:bold}.",
     "LIMITS: 6 bars, 24 sections a bar, 18 annotations, 32 KiB. Exact fraction or decimal geometry; algebra labels are never evaluated.",
