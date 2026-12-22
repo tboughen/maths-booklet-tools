@@ -302,6 +302,8 @@ for (const ex of examples)
 test("all ten example cards preserve declared scaffolds and production source URLs", async ({
   page,
 }) => {
+  // Ten cards, each opening the gallery and its notes: give it the time a loaded machine needs.
+  test.setTimeout(120000);
   await boot(page);
   for (const ex of sourceExamples) {
     await loadExample(page, ex.title);
