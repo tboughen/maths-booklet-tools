@@ -57,6 +57,15 @@ layers (Mock Sets 5, 6, 8; November 2019) itself before cutting.
 - A level (9MA0): black bold marks at the right (also on a line shared with a fraction or the part's own
   words), "12." question numbers, "Question N continued" pages of answer lines left out (noted in the
   spec), a numerator printed above a part's label kept with that part, "Hence" links the part before.
+  `papercut/tails.py` ends each whole question at its last content line on the page of its last mark:
+  answer lines, "Question N continued" pages, spare-grid notes and the Total line after it are left out.
+  A figure on a later page is kept as a region of its own and given to the stem or the part that names
+  it ("Diagram 1", "opposite", "next page"); spare copies ("copy of Figure 5", "Only use this grid if…")
+  and wordless answer space are dropped. "(a) … (i) … (ii) …" with one mark is one unit labelled `a`.
+- A level mark schemes (`cut_page_schemes`): a note above a question's header, with nothing of the
+  question before above it, goes to the next question; so does a lone heading at a page foot when the
+  next header opens the next page. Embedded pictures count as content ("Helpful Diagram"). The Pearson
+  registered-office footer and the signature line are left out.
 - Combined documents (`--pages`), and pages carrying an off-page frame from a printed spread.
 
 ## Checks (flags)
