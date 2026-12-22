@@ -108,7 +108,7 @@ export const envelopeSchema = z.object({ schemaVersion: z.literal(1), rendererVe
 export type Envelope = z.infer<typeof envelopeSchema>;
 export type LineDocument = z.infer<typeof documentSchema>;
 export type Solution = z.infer<typeof setSchema>;
-export const specSchema = z.object({ axis: patchSchema(axisSchema).optional(), solution: setSchema.nullable().optional(), teaching: patchSchema(teachingSchema).optional(), widthCm: widthCm.optional(), markers: z.array(markerSchema).min(1).max(MAX_MARKERS).optional(), jumps: z.array(jumpSchema).min(1).max(MAX_JUMPS).optional(), words: z.array(wordSchema).min(1).max(MAX_WORDS).optional(), secondary: secondarySchema.optional(), shade: shadeSchema.optional(), lines: z.enum(LINE_WEIGHTS).optional() }).strict();
+export const specSchema = z.object({ axis: patchSchema(axisSchema).optional(), solution: setSchema.nullable().optional(), teaching: patchSchema(teachingSchema).optional(), widthCm: widthCm.optional(), markers: z.array(markerSchema).min(1).max(MAX_MARKERS).optional(), jumps: z.array(jumpSchema).min(1).max(MAX_JUMPS).optional(), words: z.array(wordSchema).min(1).max(MAX_WORDS).optional(), secondary: secondarySchema.optional(), shade: shadeSchema.optional().describe("Draw the line as a closed bar shaded grey from one value to another (a gauge)."), lines: z.enum(LINE_WEIGHTS).optional() }).strict();
 export const FONT = 11 * 25.4 / 72;
 export const compare = (a: string, b: string) => { const x = parseNumber(a), y = parseNumber(b); const v = x.n * y.d - y.n * x.d; return v < 0n ? -1 : v > 0n ? 1 : 0; };
 export function add(a: string, b: string, sign = 1) { const x = parseNumber(a), y = parseNumber(b); return fractionString(rational(x.n * y.d + BigInt(sign) * y.n * x.d, x.d * y.d)); }
