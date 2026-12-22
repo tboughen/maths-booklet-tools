@@ -177,3 +177,74 @@ describe("chart core", () => {
     }
   });
 });
+
+describe("exam bar-family options", () => {
+  it("a vertical line chart can keep horizontal grid lines only", () => {
+    const e = create();
+    e.document.kind = "vline";
+    const before = renderSvg(e);
+    e.document.verticalGrid = true;
+    expect(renderSvg(e)).toBe(before);
+    e.document.verticalGrid = false;
+    const svg = renderSvg(e);
+    expect(svg).not.toMatch(/<path d="(M[\d.]+,[\d.]+V[\d.]+)+" stroke="#a6a6a6"/);
+    expect(svg).toMatch(/<path d="(M[\d.]+,[\d.]+H[\d.]+)+" stroke="#a6a6a6"/);
+  });
+
+  it("arrowheads on the vertical axis, or on both axes", () => {
+    const e = create();
+    e.document.kind = "bar";
+    const plain = axesLayout(e);
+    e.document.axisArrows = "vertical";
+    const g = axesLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.plot.y).toBeGreaterThan(plain.plot.y);
+    expect(Math.abs(g.height - plain.height - (g.plot.y - plain.plot.y))).toBeLessThan(0.11);
+    const svg = renderSvg(e);
+    expect(svg).toContain(`M${Math.round(g.plot.x * 1000) / 1000},${Math.round((g.plot.y - 4) * 1000) / 1000}V`);
+    expect((svg.match(/l-1\.1,2\.8l2\.2,0z/g) ?? []).length).toBe(1);
+    expect(svg).not.toContain("l-2.8,-1.1l0,2.2z");
+    e.document.axisArrows = "both";
+    const both = renderSvg(e);
+    expect(both).toContain("l-2.8,-1.1l0,2.2z");
+    expect(axesLayout(e).width).toBeGreaterThan(g.width);
+    expect(parseFile(canonical(e))).toEqual(e);
+  });
+
+  it("bars sit on whole grid squares", () => {
+    const e = create();
+    e.document.kind = "bar";
+    e.document.grid = "major";
+    e.document.verticalGrid = true;
+    e.document.axis = { min: "0", max: "10", step: "1", minor: 1 };
+    e.document.heightMm = 60;
+    e.document.barMm = 7;
+    e.document.barsOnGrid = true;
+    const g = axesLayout(e);
+    expect(g.issues).toEqual([]);
+    // 6 mm squares: a 7 mm bar becomes one square, in a slot of an odd number of squares.
+    expect(g.major).toBeCloseTo(6, 9);
+    for (const b of g.bars) {
+      expect(b.width).toBeCloseTo(6, 9);
+      const squares = (b.x - g.plot.x) / g.major;
+      expect(Math.abs(squares - Math.round(squares))).toBeLessThan(1e-9);
+    }
+    expect((g.slot / g.major) % 2).toBe(1);
+    // Dual bars: each data set's bar on whole squares too, on a fine grid's small squares.
+    e.document.kind = "dual";
+    e.document.grid = "fine";
+    e.document.axis.minor = 2;
+    const d = axesLayout(e);
+    for (const b of d.bars) {
+      const squares = (b.x - d.plot.x) / d.minor;
+      expect(Math.abs(squares - Math.round(squares))).toBeLessThan(1e-9);
+      expect(b.width).toBeCloseTo(6, 9);
+    }
+    // Absent: bars as before; line kinds ignore it.
+    const before = create();
+    before.document.kind = "vline";
+    const withFlag = structuredClone(before);
+    withFlag.document.barsOnGrid = true;
+    expect(renderSvg(withFlag)).toBe(renderSvg(before));
+  });
+});
