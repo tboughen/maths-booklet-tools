@@ -94,7 +94,7 @@ test("adds and removes outcomes and keeps the lines choice", async ({ page }) =>
   await boot(page, create(["H", "T"], ["1", "2", "3"]));
   await page.getByRole("button", { name: "Add row" }).click();
   await page.getByRole("button", { name: "Remove column 2" }).click();
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Lines" }).selectOption("bold");
   const d = (await saved(page)).document;
   expect([d.rows.length, d.columns.map((c: { heading: string }) => c.heading), d.lines]).toEqual([3, ["1", "3"], "bold"]);

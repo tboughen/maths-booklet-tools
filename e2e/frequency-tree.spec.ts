@@ -77,7 +77,7 @@ test("changes the tree's shape from a selected group", async ({ page }) => {
   expect((await saved(page)).document.nodes).toHaveLength(4);
   await page.getByRole("button", { name: "Add a branch beside it" }).click();
   expect((await saved(page)).document.nodes).toHaveLength(5);
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Group names" }).selectOption("node");
   await page.getByLabel("Shape", { exact: true }).selectOption("box");
   const doc = (await saved(page)).document;
@@ -121,7 +121,7 @@ test("bold lines are saved, printed and undoable; normal lines are not saved (U1
   const art = page.getByTestId("frequency-tree-resource").locator("svg").first();
   const first = async () => Number((await art.innerHTML()).match(/stroke-width="([\d.]+)"/)![1]);
   const normal = await first();
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   const lines = page.getByLabel("Lines", { exact: true });
   await lines.selectOption("bold");
   await expect.poll(async () => (await saved(page))?.document.lines).toBe("bold");

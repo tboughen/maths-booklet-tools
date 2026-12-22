@@ -158,10 +158,15 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.type(p.getByRole("textbox", { name: "Corner sign" }), "×", "corner ×");
       await n.type(p.getByRole("textbox", { name: "Event down the side" }), "Spinner A", "Event down the side");
       await n.type(p.getByRole("textbox", { name: "Event across the top" }), "Spinner B", "Event across the top");
-      await n.openFold("Fill the cells");
-      await n.select(p.getByRole("combobox", { name: "Fill with" }), { label: "Products" }, "Fill with: Products");
-      await n.click(p.getByRole("button", { name: "Fill empty cells" }), "Fill empty cells");
-      await n.confirmIfAsked();
+      // A next-step chip offers the products once the corner says ×; otherwise the Fill the cells card.
+      const chip = p.getByRole("group", { name: "Next steps" }).getByRole("button", { name: /products/ }).first();
+      if (await n.has(chip)) await n.click(chip, "next step: products");
+      else {
+        await n.openFold("Fill the cells");
+        await n.select(p.getByRole("combobox", { name: "Fill with" }), { label: "Products" }, "Fill with: Products");
+        await n.click(p.getByRole("button", { name: "Fill empty cells" }), "Fill empty cells");
+        await n.confirmIfAsked();
+      }
       for (const row of [1, 2, 3, 4]) {
         await n.dblclick(p.getByRole("button", { name: `Edit the cell for ${row}, 1` }), `show cell ${row}, 1`);
       }

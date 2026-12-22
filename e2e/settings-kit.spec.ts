@@ -220,12 +220,12 @@ test("Statistical charts keeps one column in a smaller window, three on an uprig
 /** Tools whose settings are one narrow column with folded groups (from 21 Nov 2026). */
 const ONE_COLUMN = new Set(["/tools/probability-tree", "/tools/frequency-tree", "/tools/factor-tree", "/tools/sample-space", "/tools/two-way-table", "/tools/probability-objects", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles", "/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"]);
 const TREES: [string, string, string[], string[], number][] = [
-  ["/tools/probability-tree", "Branches", ["What pupils see"], ["Fill probabilities", "Outcome columns", 'Questions and "given that"', "Layout"], 2],
-  ["/tools/frequency-tree", "Total and groups", ["What pupils see"], ["Work out counts", "Questions", "Layout"], 2],
+  ["/tools/probability-tree", "Branches", ["What pupils see"], ["Fill probabilities", "Outcome columns", 'Questions and "given that"', "More options"], 2],
+  ["/tools/frequency-tree", "Total and groups", ["What pupils see"], ["Work out counts", "Questions", "More options"], 2],
   ["/tools/factor-tree", "Trees and answer lines", ["What pupils see"], ["Complete the trees", "Layout"], 2],
-  ["/tools/sample-space", "What pupils see", ["What pupils see"], ["Fill the cells", "Layout"], 2],
-  ["/tools/two-way-table", "What pupils see", ["What pupils see"], ["Totals", "Layout"], 2],
-  ["/tools/probability-objects", "Objects", ["What pupils see"], ["Layout"], 2],
+  ["/tools/sample-space", "What pupils see", ["What pupils see"], ["Fill the cells", "More options"], 2],
+  ["/tools/two-way-table", "What pupils see", ["What pupils see"], ["Totals", "More options"], 2],
+  ["/tools/probability-objects", "Objects", ["What pupils see"], ["More options"], 2],
   ["/tools/money", "Coins and notes", ["What pupils see"], ["Layout"], 2],
   ["/tools/early-number", "Items", ["What pupils see"], ["Layout"], 2],
   ["/tools/function-machine", "Machines", ["What pupils see"], ["Work the machines out", "Layout"], 2],
@@ -269,7 +269,8 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     expect((await page.locator(".editor-card").first().boundingBox())!.width, path).toBeGreaterThan(1200);
     // Some tools keep every field in a folded group: open one to measure it.
     if (path === "/tools/sample-space") await page.getByRole("button", { name: "Fill the cells", exact: true }).click();
-    if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
+    if (path === "/tools/two-way-table") await page.getByRole("button", { name: "More options", exact: true }).click();
+    if (["/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" || path === "/tools/solids" ? "More options" : "Printing", exact: true }).click();
@@ -856,15 +857,15 @@ test("Graph tool: What pupils see leaves objects for pupils to draw, and a doubl
 // What a click on the diagram selects, whatever the tool calls it.
 const HIT = ".pt-hit, .ang-hit, .area-hit, .fig-hit, .nets-face";
 
-test("Spinners, dice and bags: each object is a named group, and Layout stays reachable however many there are", async ({ page }) => {
+test("Spinners, dice and bags: each object is a named group, and More options stays reachable however many there are", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/probability-objects");
   const group = page.locator(".md-kit fieldset.md-kit-group");
   expect(await group.first().evaluate((el) => [getComputedStyle(el).display, getComputedStyle(el).rowGap])).toEqual(["grid", "8px"]);
-  // One column (22 Nov 2026): the list of objects grows and pushes Layout down; the column scrolls, with a fade.
+  // One column (22 Nov 2026): the list of objects grows and pushes More options down; the column scrolls, with a fade.
   for (const name of ["Add a dice", "Add a bag", "Add a spinner"]) await page.getByRole("button", { name, exact: true }).click();
   await expect(group).toHaveCount(4);
-  const layout = await chartCard(page, "Layout"), objects = await chartCard(page, "Objects");
+  const layout = await chartCard(page, "More options"), objects = await chartCard(page, "Objects");
   expect(Math.abs(layout.x - objects.x)).toBeLessThanOrEqual(1);
   expect(layout.y).toBeGreaterThan(objects.y + objects.height);
   const stack = page.locator(".inspector-stack.md-kit");

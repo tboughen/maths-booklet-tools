@@ -11,6 +11,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { treeGallery } from "../examples/galleryCatalogue";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { NextSteps } from "./NextSteps";
+import { applyRename, complementOffer, renameOffers, setProbability } from "./nextSteps";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
 import { EditorHint } from "../site/EditorHint";
@@ -29,9 +32,9 @@ import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { FoldCard, NumberStepper } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
-import { LabelHit, PupilSpaceHint, QuickTip, StateTag, TypingField } from "../site/LabelTargets";
+import { LabelHit, PupilSpaceHint, QuickTip, StateTag } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
-import { Columns3, Eye, GitFork, MessageCircleQuestion, PaintBucket, Ruler, X } from "lucide-react";
+import { Columns3, Eye, GitFork, MessageCircleQuestion, PaintBucket, SlidersHorizontal, X } from "lucide-react";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
@@ -72,6 +75,7 @@ import {
   type Envelope,
   type Label,
   FONT,
+  textWidth,
 } from "../../packages/probability-tree-core/src";
 import { parseTreeLink, treeEditorLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
@@ -84,6 +88,8 @@ import {
 } from "../editor-kit";
 import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
+import { liveEditSession } from "../editor-kit/liveField";
+import { LiveTypingField } from "./LiveText";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:probability-tree:v1");
 type Doc = Envelope["document"];
@@ -126,8 +132,11 @@ function initial() {
   return { e: start.document, recovery: start.recovery, message: start.message };
 }
 
-/** The settings fields and the options box share one typing field. */
-const DraftField = TypingField;
+/** The Start from strip's pictures (campaign change 3); a first visit opens on the house tree, already a finished example. */
+const START_FROM = ["tree-plain-independent", "tree-plain-without-replacement", "tree-plain-three-branches", "tree-two-bags", "tree-without-replacement", "tree-given-that"];
+
+/** The settings fields and the options box share one live field (campaign change 2): applied as typed, one undo step per visit. */
+const DraftField = LiveTypingField;
 
 
 
@@ -145,7 +154,13 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
-    [bag, setBag] = useState("5, 3"),
+    // Empty until the teacher types: a default here read like a description of the tree (STA-15).
+    [bag, setBag] = useState(""),
+    [startedFrom, setStartedFrom] = useState<{ id: string; e: Envelope } | null>(null),
+    // The probability last typed, for the "other branch is 1 − p" offer (STA-14).
+    [lastTyped, setLastTyped] = useState<string | null>(null),
+    // A stage title clicked on the tree (STA-17): its options box.
+    [stageBox, setStageBox] = useState<{ k: number; anchor: HTMLElement } | null>(null),
     [replacement, setReplacementMode] = useState(false),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   // The hint beside a label under the pointer or keyboard, shown at once (screen only).
@@ -167,7 +182,10 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
 
   function commit(next: Envelope | null, failure = "That change is not possible for this tree.", label?: string) {
     if (recovery !== null) return;
+    // A live field's change shows its reason under the field instead (campaign change 2).
+    const typing = liveEditSession() !== null;
     if (!next) {
+      if (typing) throw Error(failure);
       setMessage(failure);
       return;
     }
@@ -176,6 +194,7 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
       documentHistory.commit(valid, label);
       setMessage("");
     } catch (err) {
+      if (typing) throw err;
       setMessage(err instanceof Error ? err.message : String(err));
     }
   }
@@ -318,11 +337,13 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
       );
       return;
     }
-    if (d.branches.some((b) => b.probability.text.trim()))
-      replace(next, "Replace the probabilities from the bag?", "This overwrites every branch probability. Hidden values stay hidden. You can undo it.");
-    else commit(next);
+    // Undo, not "Are you sure?" (STA-18): hidden values stay hidden, and the step is named in Undo.
+    commit(next, undefined, `fill from bag ${counts.join(", ")}`);
+    setMessage(`Filled every branch from a bag of ${counts.join(", ")}, ${replacement ? "with" : "without"} replacement. Undo takes it back.`);
   }
   const px = (mm: number, of: number) => `${(mm / of) * 100}%`;
+  const complement = complementOffer(d, lastTyped);
+  const renames = renameOffers(d);
   const coarse = useCoarsePointer();
   const reach = useTargetReach(g.targets, (96 / 25.4) * fitted.scale, coarse);
   const branchName = (b: Branch) => pathName(d, b.id);
@@ -427,6 +448,17 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="probability-tree"
+              examples={treeGallery}
+              ids={START_FROM}
+              current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -457,6 +489,7 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                         ghostFontPx={((FONT * 96) / 25.4) * fitted.scale}
                         style={{ left: px(t.x, g.width), top: px(t.y, g.height), width: px(t.width, g.width), height: px(t.height, g.height) }}
                         onOpen={(anchor) => {
+                          setStageBox(null);
                           setSelected(key);
                           setBoxAnchor(anchor);
                         }}
@@ -464,6 +497,32 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                       />
                     );
                   })}
+                  {/* Stage titles on the tree open their own box (STA-17); they print bold above each stage. */}
+                  {d.stageTitles
+                    .slice(0, depth)
+                    .map((t, k) => (t.trim() ? k : -1))
+                    .filter((k) => k >= 0)
+                    .map((k, i) => {
+                      const t = g.titles[i];
+                      if (!t) return null;
+                      const w = textWidth(t.text) + 2;
+                      return (
+                        <button
+                          key={`stage-${k}`}
+                          type="button"
+                          className="heading-hit"
+                          aria-label={`Edit the title of stage ${k + 1}`}
+                          aria-haspopup="dialog"
+                          title="Click to type this stage's title"
+                          disabled={blocked}
+                          style={{ left: px(t.x - w / 2, g.width), top: px(t.y - FONT, g.height), width: px(w, g.width), height: px(FONT * 1.3, g.height) }}
+                          onClick={(ev) => {
+                            setBoxAnchor(null);
+                            setStageBox({ k, anchor: ev.currentTarget });
+                          }}
+                        />
+                      );
+                    })}
                   <QuickTip id="pt-quick-tip" tip={tip && !(boxAnchor && selected === tip.key) ? tip : null} />
                 </div>
                 {boxAnchor && selKind && selId && selectedLabel && (
@@ -502,6 +561,7 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                           if (selKind === "outcome") commit(setOutcome(e, selId, v));
                           else if (selKind === "answer") patch((n) => void (n.questions.find((q) => q.id === selId)!.answer.text = v));
                           else setLabel(selId, selKind, { text: v });
+                          if (selKind === "probability") setLastTyped(selId);
                         }}
                       />
                     </label>
@@ -555,6 +615,28 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                     )}
                   </OptionsBox>
                 )}
+                {stageBox && stageBox.anchor.isConnected && (
+                  <OptionsBox anchor={stageBox.anchor} anchorKey={`stage-${stageBox.k}`} focusField={!coarse} title={`Stage ${stageBox.k + 1} title`} onClose={() => setStageBox(null)}>
+                    <p>Printed in bold above the stage. Leave it empty for no title.</p>
+                    <label>
+                      Title
+                      <DraftField
+                        key={`stage-${stageBox.k}`}
+                        onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+                        label={`Stage ${stageBox.k + 1} title`}
+                        value={d.stageTitles[stageBox.k] ?? ""}
+                        maxLength={24}
+                        disabled={blocked}
+                        onCommit={(v) =>
+                          patch((n) => {
+                            while (n.stageTitles.length <= stageBox.k) n.stageTitles.push("");
+                            n.stageTitles[stageBox.k] = v;
+                          })
+                        }
+                      />
+                    </label>
+                  </OptionsBox>
+                )}
                 {/* Stages are added and removed in the Branches card: one column of tools (Tim, 21 Nov 2026). */}
               </div>
             </div>
@@ -571,6 +653,27 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
               }
             >
             </EditorFoot>
+            <NextSteps
+              disabled={blocked}
+              steps={[
+                ...(complement
+                  ? [
+                      {
+                        key: "complement",
+                        label: `Make ${branchName(d.branches.find((b) => b.id === complement.id)!)} ${complement.text} (1 − p)`,
+                        title: "Writes 1 minus the probability you typed into the other branch. One undo step.",
+                        run: () => commit(setProbability(e, complement.id, complement.text), undefined, `fill ${complement.text} as 1 − p`),
+                      },
+                    ]
+                  : []),
+                ...renames.map((r) => ({
+                  key: `rename-${r.from}`,
+                  label: `Rename ${r.from} to ${r.to} on every stage`,
+                  title: "Later stages still use the old name. One undo step.",
+                  run: () => commit(applyRename(e, r.from, r.to), undefined, `rename ${r.from} to ${r.to}`),
+                })),
+              ]}
+            />
             {(issue || g.notes.length > 0) && (
               <div className="pt-status" aria-live="polite">
                 {g.issues.map((x) => (
@@ -666,7 +769,10 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                           maxLength={24}
                           inputMode="decimal"
                           disabled={blocked}
-                          onCommit={(v) => setLabel(b.id, "probability", { text: v })}
+                          onCommit={(v) => {
+                            setLabel(b.id, "probability", { text: v });
+                            setLastTyped(b.id);
+                          }}
                         />
                         <StateTag value={b.probability} />
                       </span>
@@ -735,13 +841,13 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
               tool="probability-tree"
               title="Fill probabilities"
               icon={PaintBucket}
-              summary={`From a bag of ${bag.trim() || "…"} · ${replacement ? "with" : "without"} replacement, or 1 − p`}
+              summary={bag.trim() ? `Bag of ${bag.trim()} · ${replacement ? "with" : "without"} replacement` : "From a bag, or 1 − p"}
             >
               <p className="pt-note">Nothing is filled until you press a button. Each fill can be undone.</p>
               <div className="pt-fields">
                 <label>
                   Items in the bag, in branch order
-                  <input aria-label="Items in the bag, in branch order" value={bag} disabled={blocked} onChange={(ev) => setBag(ev.target.value)} />
+                  <input aria-label="Items in the bag, in branch order" placeholder={`e.g. ${childrenOf(d, null).map((_, i) => [3, 5, 2, 4][i] ?? 1).join(", ")}`} value={bag} disabled={blocked} onChange={(ev) => setBag(ev.target.value)} />
                 </label>
                 <label>
                   Drawing
@@ -760,8 +866,11 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                   disabled={blocked}
                   onClick={() => {
                     const r = fillComplements(e);
-                    if (r.filled) commit(r.envelope);
-                    else setMessage("No group has exactly one missing probability with the others as numbers.");
+                    if (r.filled) commit(r.envelope, undefined, `fill ${r.filled} missing 1 − p`);
+                    else
+                      setMessage(
+                        "Every group already has all its probabilities. To fill one branch as 1 − p, clear its box first: the fill writes 1 minus the others into the one empty box of a group.",
+                      );
                   }}
                 >
                   Fill missing 1 − p
@@ -890,8 +999,8 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
             </FoldCard>
             <FoldCard
               tool="probability-tree"
-              title="Layout"
-              icon={Ruler}
+              title="More options"
+              icon={SlidersHorizontal}
               summary={`${d.branchMm} mm branches · ${d.gapMm} mm spacing · ${d.blankStyle === "box" ? "boxes" : "dotted spaces"} · ${LINE_WEIGHT_NAMES[d.lines ?? "normal"].toLowerCase()}`}
               help={
                   <>
