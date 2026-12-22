@@ -395,6 +395,16 @@ export default function RatioTablePage({
     setSelectionActive(true);
   }
   function selectItem(next: RatioSelection) {
+    // A box holding text that can't be used stays open, so its reason stays in view (nothing else locks).
+    if (
+      Array.from(pendingInputs).some((key) => !key.startsWith("inline-")) &&
+      JSON.stringify(selection) !== JSON.stringify(next)
+    ) {
+      setMessage(
+        "A box beside the table holds a value that can't be used yet. Fix it, or press Escape there to put the last good value back.",
+      );
+      return;
+    }
     showSelection(next);
   }
   function addRow() {

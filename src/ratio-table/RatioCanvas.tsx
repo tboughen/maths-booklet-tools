@@ -388,10 +388,11 @@ export function RatioCanvas({
                             key={`${inputKey}-${inputVersion}`}
                             className={`ratio-inline-factor${side < 0 ? " is-left" : ""}`}
                             data-options-anchor=""
+                            // An arrow whose number is not set yet is typed on its answer line (NUM-15).
                             style={position(
-                              factorCentre - factorWidth / 2 - 3,
+                              step.factor ? factorCentre - factorWidth / 2 - 3 : centre - labelSlot(step) / 2,
                               m.bodyTop + 50 + row * 100 + 24,
-                              Math.max(factorWidth + 6, 28),
+                              step.factor ? Math.max(factorWidth + 6, 28) : labelSlot(step),
                               52,
                             )}
                           >
