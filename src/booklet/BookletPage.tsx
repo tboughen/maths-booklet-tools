@@ -609,7 +609,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
       if (it.type === "diagram") return { path: [i], leaf: it };
       if (it.type === "part") {
         const j = it.items.findIndex((x) => x.type === "diagram");
-        if (j >= 0) return { path: [i, j], leaf: it.items[j] };
+        const found = it.items[j];
+        if (found && found.type !== "part") return { path: [i, j], leaf: found };
       }
     }
     return null;
@@ -769,7 +770,9 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                         <div key={i} className="ws-part">
                           {itemMoves(i)}
                           <Field label={`Part ${String.fromCharCode(97 + card.items.slice(0, i).filter((x) => x.type === "part").length)}`} value={item.text} max={400} multiline disabled={blocked} onCommit={(text) => setItem([i], { ...item, text })} />
-                          {item.items.map((leaf, j) => (
+                          {item.items.map((leaf, j) => leaf.type === "part" ? (
+                            <div key={j} className="ws-item"><p className="ws-note">Sub-part {"(" + (["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"][j] ?? j + 1) + ")"} {leaf.text ? `"${leaf.text.slice(0, 40)}"` : ""}: ask the AI to change it.</p></div>
+                          ) : (
                             <div key={j} className="ws-item">
                               <LeafEditor item={leaf} set={(next) => setItem([i, j], next)} label="" disabled={blocked} editDiagram={editDiagram([i, j], leaf)} />
                               <BesideToggle list={item.items} index={j} disabled={blocked} set={(on) => setItem([i, j], withBeside(leaf, on))} />

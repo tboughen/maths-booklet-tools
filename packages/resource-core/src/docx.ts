@@ -2,9 +2,9 @@ import { boxesForView, typesetForPrint } from "./typeset";
 import { zipSync, strToU8 } from "fflate";
 import { MATHS_FONT, MATHS_SCALE } from "./metrics";
 import { drawDiagram } from "../../diagram-core/src/registry";
-import { setWidthIssues, vectorAnswerLayout, vectorEntry, VECTOR_ANSWER, answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
+import { vectorAnswerLayout, vectorEntry, VECTOR_ANSWER, answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, besideRowPlacement, BESIDE_GAP, BOX, boxWidth, partHead, partMarksText, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View, setWidthIssues } from "./render";
 import { tallyColumnRoom, tallyCount, tallyPicture, tallyWidth } from "./tally";
-import { diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
+import { BESIDE_MAX, diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
 import { fracPieces, hardLines, hasHardBreak, ROOT_CLOSE, ROOT_OPEN, type Piece, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
 
@@ -735,6 +735,25 @@ function leaf(item: Leaf, w: number, indent: number, ctx: WordCtx, extra: number
         indent,
       );
     }
+    case "box": {
+      // A plain bordered box: a one-cell table with a thin black border, centred on the card, as on the SVG page.
+      const bw = boxWidth(item, w);
+      if (bw > w + 0.01) ctx.issues.push({ ...ctx.where, message: `A box is ${Math.round(bw * 100) / 100} mm wide; the card has ${Math.round(w * 100) / 100} mm. Boxes are never shrunk: give it a smaller widthMm.` });
+      const rule = { color: st.ink, width: BOX.stroke };
+      return table(
+        [bw],
+        [
+          row([
+            cell(para(mt(item.text, ctx), { grow: grows(ctx, item.text), ...(item.align === "centre" ? { align: "center" as const } : {}) }), {
+              width: bw,
+              borders: { top: rule, left: rule, bottom: rule, right: rule },
+              margin: { top: BOX.pad, left: BOX.pad, bottom: BOX.pad, right: BOX.pad - WORD_WRAP_SLACK_MM },
+            }),
+          ]),
+        ],
+        indent + Math.max(0, (w - bw) / 2),
+      );
+    }
     case "claim":
       return para(mt(`“${item.text}”`, ctx, {}, "italic"), {
         grow: grows(ctx, item.text),
@@ -798,6 +817,13 @@ function leaf(item: Leaf, w: number, indent: number, ctx: WordCtx, extra: number
   }
 }
 
+/** A part's printed marks, "(n)" bold at the right edge on a body line of its own, as on the SVG page; "" for none. */
+function partMarks(marks: number | undefined, indent: number, ctx: WordCtx): string {
+  if (!marks) return "";
+  // The card cell's text runs WORD_WRAP_SLACK_MM past the layout's right edge, so the mark is pulled back by that much.
+  return para(run(partMarksText(marks), { bold: true, color: ctx.st.ink }), { align: "right", left: indent, right: WORD_WRAP_SLACK_MM });
+}
+
 /** A card's items as Word blocks, `w` wide (silent starters place them in their own slot cells). */
 export function items(list: Item[], w: number, indent: number, ctx: WordCtx, extra: number, firstPart = 0): Block[] {
   const blocks: Block[] = [];
@@ -810,13 +836,13 @@ export function items(list: Item[], w: number, indent: number, ctx: WordCtx, ext
       // Rows hold as many lines as fit, as on the SVG page.
       for (const rowLines of (ctx.maths ? packAnswerLines(group, w, (l) => answerNeed(l, true)) : [group])) blocks.push(answerRow(rowLines, w, indent, ctx, group.length === 1));
     } else if (it.type === "part") {
-      const label = partLabel(part++, ctx.romanParts);
-      const textW = w - S.partIndent;
+      const { label, indent: partIndent } = partHead(part++, ctx);
+      const textW = w - partIndent;
       // An answer frame always takes a row of its own.
       const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right && !it.items[0].vector ? it.items[0] : null;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
-      const head = { left: indent + S.partIndent, hanging: S.partIndent };
+      const head = { left: indent + partIndent, hanging: partIndent };
       if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits((textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0)) / (only.given ? 1 : ANSWER_SCALE), only.answer, S.body, !!ctx.maths)) {
         // A short answer goes on the question's last line, which grows to a full answer row.
         const lift = S.answerRow - lineBox(S.body);
@@ -829,13 +855,34 @@ export function items(list: Item[], w: number, indent: number, ctx: WordCtx, ext
             ...head,
             before: lift,
             tabs: [{ pos: indent + w - post, align: "left", leader: "dot" }],
-          }),
+          }) + partMarks(it.marks, indent, ctx),
         );
         continue;
       }
       const top = para(run(label) + tab() + mt(it.text, ctx), { ...head, grow: grows(ctx, it.text) });
-      const sub = it.items.length ? items(it.items, w - S.partIndent, indent + S.partIndent, ctx, extra) : [];
-      blocks.push(sub.length ? top + gap(S.itemGap, indent) + stack(sub, S.itemGap, indent + S.partIndent) : top);
+      // A part inside a part is a roman sub-part, (i), (ii)…, as on the page.
+      const inPart = ctx.inPart;
+      ctx.inPart = true;
+      let sub: Block[];
+      try {
+        sub = it.items.length ? items(it.items as Item[], w - partIndent, indent + partIndent, ctx, extra) : [];
+      } finally {
+        ctx.inPart = inPart;
+      }
+      blocks.push((sub.length ? top + gap(S.itemGap, indent) + stack(sub, S.itemGap, indent + partIndent) : top) + partMarks(it.marks, indent, ctx));
+    } else if ((list[i + 2] as Leaf | undefined)?.beside && (list[i + 1] as Leaf | undefined)?.beside) {
+      // Three or four items in one row, as on the SVG page: a borderless table, a gap column between items.
+      const row3 = [it as Leaf];
+      while (row3.length < BESIDE_MAX && (list[i + 1] as Leaf | undefined)?.beside) row3.push(list[++i] as Leaf);
+      const lay = besideRowPlacement(row3, ctx, w);
+      if (lay.problem) ctx.issues.push({ ...ctx.where, message: lay.problem });
+      const h = lay.h + (row3.some((x) => x.type === "space") ? extra : 0);
+      const grid = row3.flatMap((_, k) => (k ? [BESIDE_GAP, lay.widths[k]] : [lay.widths[k]]));
+      const cells = row3.flatMap((item, k) => {
+        const c = cell(leaf(item, lay.widths[k], 0, ctx, 0), { width: lay.widths[k], ...(lay.bottom[k] ? { vAlign: "bottom" as const } : {}) });
+        return k ? [cell(gap(END_MM), { width: BESIDE_GAP }), c] : [c];
+      });
+      blocks.push(table(grid, [row(cells, { mm: h }, true)], indent + lay.offset));
     } else if ((list[i + 1] as Leaf | undefined)?.beside) {
       // Two items in one row, laid out as on the SVG page: a borderless table of two cells.
       const right = list[++i] as Leaf;

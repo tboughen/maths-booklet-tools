@@ -453,7 +453,9 @@ export default function WorksheetPage({ active = true }: { active?: boolean }) {
                               item.type === "part" ? (
                                 <div key={i} className="ws-part">
                                   <Field label={`Part ${String.fromCharCode(97 + card.items.slice(0, i).filter((x) => x.type === "part").length)}`} value={item.text} max={400} multiline disabled={blocked} onCommit={(text) => setItem([i], { ...item, text })} />
-                                  {item.items.map((leaf, j) => (
+                                  {item.items.map((leaf, j) => leaf.type === "part" ? (
+                                    <div key={j} className="ws-item"><p className="ws-note">Sub-part {"(" + (["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"][j] ?? j + 1) + ")"} {leaf.text ? `"${leaf.text.slice(0, 40)}"` : ""}: ask the AI to change it.</p></div>
+                                  ) : (
                                     <div key={j} className="ws-item">
                                       {leafEditor(leaf, (next) => setItem([i, j], next), "")}
                                       <BesideToggle list={item.items} index={j} disabled={blocked} set={(on) => setItem([i, j], withBeside(leaf, on))} />

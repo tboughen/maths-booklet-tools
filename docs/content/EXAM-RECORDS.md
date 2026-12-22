@@ -138,3 +138,27 @@ Added 22 Dec 2026 (maths notation, which booklet cards use; all optional, old ca
   table cells or options. The line takes a fraction line's height. Word prints an equation border box.
 - Bracketed fraction: `paren{2/3}^2` prints the stacked fraction inside round brackets as tall as it (Word: growing
   equation brackets). `({2/3})` keeps ordinary brackets.
+
+Card layout items (22 Dec 2026; all optional, old cards print as before). Each prints the same in the SVG/PDF card,
+Word and booklet pages (booklets draw cards with the same layout code):
+
+- Plain bordered box (word box, recipe, scale or offer box): `{ "type": "box", "text": "red br{} blue br{} green",
+  "align": "centre", "widthMm": 40 }` prints the text inside a thin black border with no shading, centred on the card.
+  Leave out `widthMm` for the card's width and `align` for left-aligned text. A box wider than its card is reported,
+  never shrunk. Word: a one-cell table with four thin black borders. (`info` stays the shaded key-fact panel.)
+- Three or four items in one row: give each item after the first `"beside": true`, e.g. three diagrams
+  `[{diagram}, {diagram, "beside": true}, {diagram, "beside": true}]`. Diagrams and grid paper keep their printed width
+  and a row of diagrams spreads its spare width so each sits centred in an equal slot; text shares the room left
+  equally. All items sit at the row's top, except an answer line beside a space or diagram (row's foot). At most 4 a
+  row; a row too wide is reported. A label under each diagram belongs in the diagram itself (a row cell holds one item).
+  Word: one borderless table, a 4 mm gap column between items.
+- Part marks: `{ "type": "part", "text": "…", "items": […], "marks": 2 }` prints **(2)** bold at the card's right
+  edge on a line of its own under the part's last item, as exam papers print it (1 to 30). The question total is
+  printed by the paper under the card, so the two never meet.
+- Roman sub-parts: a `part` inside a `part` prints (i), (ii)… at the lettered part's text indent, its own text 10 mm
+  further in: `{ "type": "part", "text": "Look at the table.", "items": [{ "type": "part", "text": "Find p.", "items":
+  [{ "type": "answerLine", "prefix": "p =", "right": true }], "marks": 1 }, { "type": "part", "text": "Find q.", … }] }`.
+  Sub-parts take `marks` too; no third level. Use this in place of no-break spaces before "(i)". The worksheet,
+  booklet and starter editors show a sub-part as a note (change it with the AI or in the JSON).
+- Tall working space: `{ "type": "space", "kind": "working", "heightMm": 240 }` now goes up to 263 mm (was 200), a
+  whole printable card; the 263 mm card check still applies.
