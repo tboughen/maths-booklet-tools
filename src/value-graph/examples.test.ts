@@ -9,7 +9,7 @@ import { quadraticSources, workedQuadraticExample } from "./examples";
 describe("verified quadratic examples", () => {
   it("points every dated example at an available reviewed question and scheme", () => {
     const catalogue = JSON.parse(
-      readFileSync("public/bank/catalogue.json", "utf8"),
+      readFileSync("public/bank/assets/data/catalogue.json", "utf8"),
     );
     expect(quadraticSources).toHaveLength(5);
     for (const example of quadraticSources) {

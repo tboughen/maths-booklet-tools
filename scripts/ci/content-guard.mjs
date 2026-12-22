@@ -4,6 +4,8 @@
 //   - a binary or office file (PDF, image, Word, Excel, PowerPoint, ZIP) outside the allowlist below.
 //     Question-bank files belong in the private tboughen/mathsdock-bank submodule, never here;
 //   - a file whose name looks like an original paper, mark scheme, worked master, class list or pupil data;
+//   - exam data that now lives in the bank's data/ folder (bankData.ts): the question catalogue,
+//     Pearson performance data and mock-set evidence, at their old paths here or anywhere similar;
 //   - a line holding a local machine path (C:\Users\..., /Users/<name>/, /home/<name>/), which leaks
 //     usernames and tooling layout.
 //
@@ -40,6 +42,15 @@ export const restrictedName = [
   { kind: 'pupil-data', pattern: /pupil[-_ ]?(?:data|names?|lists?|records?|results)/i },
 ];
 
+// Exam data moved to the private bank on 22 Dec 2026 (public/bank/assets/data, bankData.ts).
+export const bankDataPath = [
+  /^public\/bank\/(?!schemes\.json$)[^/]+\.json$/,
+  /^src\/bank\/performance-data\.json$/,
+  /^scripts\/performance-supplements\//,
+  /^docs\/mock-set-\d+\//,
+  /^docs\/performance-import-report\.json$/,
+];
+
 // A local home folder with a real-looking user name. Generic CI and container homes are not leaks.
 const genericHome = /^(?:runner|user|node|root|ubuntu|vscode|codespace|you|me|name|username|<[^>]+>|\$\w+|\.\.\.)$/i;
 const windowsUser = /\b[A-Za-z]:(?:\\\\|\\|\/)Users(?:\\\\|\\|\/)([^\\/"'`\s]+)/;
@@ -59,6 +70,9 @@ export function checkContent(added, diff) {
   for (const file of added) {
     if (binaryFile.test(file) && !allowedBinaryFolders.some(re => re.test(file))) {
       findings.push({ file, kind: 'binary-outside-allowlist', text: 'bank files go in the mathsdock-bank submodule; other artwork needs an allowlisted folder' });
+    }
+    if (bankDataPath.some(re => re.test(file))) {
+      findings.push({ file, kind: 'bank-data', text: 'the catalogue and Pearson data live in the private bank: public/bank/assets/data (bankData.ts)' });
     }
     const name = restrictedName.find(r => r.pattern.test(file));
     if (name) findings.push({ file, kind: name.kind, text: 'originals, mark schemes, worked masters and pupil data never go in the repository' });

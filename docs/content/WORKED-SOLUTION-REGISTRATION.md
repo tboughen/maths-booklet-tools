@@ -66,7 +66,7 @@ The shared contract is `workedSolution.ts`; the steps schema, renderer and check
 3. Stage it (plain Node 24, no build):
 
    ```
-   node scripts/bank/register-worked-solutions.ts --catalogue=/abs/public/bank/catalogue.json \
+   node scripts/bank/register-worked-solutions.ts --catalogue=/abs/public/bank/assets/data/catalogue.json \
      --batch=/abs/batch.json --public=/abs/public --output=/abs/fresh-output-directory
    ```
 
@@ -86,10 +86,11 @@ changed ones.
 ## Where the files are committed
 
 `public/bank/assets/` is the private `tboughen/mathsdock-bank` repository, linked as a submodule.
-Commit and push the steps files inside it first, then commit `catalogue.json` and the updated
-submodule link here. The bank fingerprint (`HEAD:public/bank`) includes that link.
+The catalogue is bank data too: `public/bank/assets/data/catalogue.json` (`data/catalogue.json` in
+the bank). Commit and push the steps files and the catalogue inside the bank first, then commit the
+updated submodule link here. The bank fingerprint (`HEAD:public/bank`) includes that link.
 
-`catalogue.json` is the only catalogue file to edit. Every build derives the light
+`data/catalogue.json` is the only catalogue file to edit. Every build derives the light
 `bank/catalogue-index.json` and one detail file per paper from it (`bankCatalogueSplit.ts`).
 
 Workflows check the bank out with the `BANK_READ_TOKEN` secret (read-only Contents access to the

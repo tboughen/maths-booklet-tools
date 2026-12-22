@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { preserveWorkedSolutions, validateWorkedSolution, workedDataPath, type WorkedSolution } from "../../workedSolution.ts";
 import { sha256, verifySolutionFile, type CheckedSolutionFile } from "./solution-files.ts";
+import { CATALOGUE_SOURCE } from "../../bankData.ts";
 
 interface Registration {
   questionId: string;
@@ -82,8 +83,9 @@ export async function stageWorkedSolutions(options: { cataloguePath: string; bat
       const target = join(temporary, "public", file.path);
       mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, file.data, { flag: "wx" });
     }
-    mkdirSync(join(temporary, "public/bank"), { recursive: true });
-    writeFileSync(join(temporary, "public/bank/catalogue.json"), catalogueJson, { flag: "wx" });
+    const catalogueTarget = join(temporary, "public", CATALOGUE_SOURCE);
+    mkdirSync(dirname(catalogueTarget), { recursive: true });
+    writeFileSync(catalogueTarget, catalogueJson, { flag: "wx" });
     writeFileSync(join(temporary, "receipt.json"), JSON.stringify(receipt, null, 2), { flag: "wx" });
     renameSync(temporary, output);
   } catch (error) {

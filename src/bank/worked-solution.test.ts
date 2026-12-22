@@ -7,7 +7,7 @@ import { questionResource } from "./resources";
 import { workedPlan } from "./worked";
 import { servedParts } from "./cuts";
 
-const publishedCatalogue = JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")) as BankCatalogue;
+const publishedCatalogue = JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue;
 const catalogue = structuredClone(publishedCatalogue);
 for (const question of catalogue.questions) delete question.workedSolution;
 const original = catalogue.questions[0];

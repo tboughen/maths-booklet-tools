@@ -7,7 +7,7 @@ import { mainSections, navLink } from "./site-nav";
 
 const report=resolve("../../reports/sparx-paper-builder-integration-2026-10-11");
 const outputs=resolve("../../output/pdf/sparx-paper-builder-integration");
-const raw=JSON.parse(await readFile("public/bank/catalogue.json","utf8")) as {questions:{id:string;equivalentId?:string;tier:string;collection:string;calculator:boolean;codes:string[];revisionUse?:string}[]};
+const raw=JSON.parse(await readFile("public/bank/assets/data/catalogue.json","utf8")) as {questions:{id:string;equivalentId?:string;tier:string;collection:string;calculator:boolean;codes:string[];revisionUse?:string}[]};
 
 test("all 27 filter combinations have correct table counts and preserve selected code intent",async({page})=>{
   test.setTimeout(90000);

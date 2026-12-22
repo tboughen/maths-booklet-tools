@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def main():
     programme_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "revision-programme.json")
-    catalogue_path = sys.argv[2] if len(sys.argv) > 2 else "public/bank/catalogue.json"
+    catalogue_path = sys.argv[2] if len(sys.argv) > 2 else "public/bank/assets/data/catalogue.json"
     programme = json.load(open(programme_path))
     catalogue = json.load(open(catalogue_path))
     papers = programme["papers"]

@@ -55,7 +55,7 @@ The paper cutter (`scripts/bank/cutter/`, see [PAPER-CUTTER.md](PAPER-CUTTER.md)
 python3 -I scripts/bank/apply-recut.py <manifest-dir> public/bank/assets
 ```
 
-It rewrites `public/bank/catalogue.json` and stops, writing nothing, on any missing file, any part
+It rewrites `public/bank/assets/data/catalogue.json` and stops, writing nothing, on any missing file, any part
 label that does not match the catalogue or any broken link. The original papers, the cuts and the
 manifests stay outside the repositories; only the cutter's code is here.
 

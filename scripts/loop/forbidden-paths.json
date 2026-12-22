@@ -11,6 +11,7 @@
     { "pattern": "^playwright[^/]*\\.config\\.[cm]?[jt]s$", "why": "browser test configuration" },
     { "pattern": "^public/bank/", "why": "question-bank files" },
     { "pattern": "^bankAssets\\.ts$", "why": "question-bank asset list" },
+    { "pattern": "^bankData\\.ts$", "why": "where the private bank's catalogue and Pearson data are read from" },
     { "pattern": "^workedSolution\\.ts$", "why": "worked-solution registration" },
     { "pattern": "^\\.gitmodules$", "why": "the private bank submodule link" },
     { "pattern": "^\\.nvmrc$", "why": "the Node version" },

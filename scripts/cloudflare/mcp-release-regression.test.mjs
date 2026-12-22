@@ -73,7 +73,7 @@ test('legacy compatibility cannot be verified against an unrelated third release
 for(const mutation of ['changed','missing','digest']) test(`CLI rejects ${mutation} frozen material before a release decision`, () => {
   const root=temp(),put=(p,text)=>{mkdirSync(resolve(root,p,'..'),{recursive:true});writeFileSync(resolve(root,p),text);};
   cpSync(import.meta.dirname,resolve(root,'scripts/cloudflare'),{recursive:true});
-  put('public/bank/catalogue.json','{}');put('.gitignore','cloudflare-release/\n');
+  put('public/bank/assets/data/catalogue.json','{}');put('.gitignore','cloudflare-release/\n');
   const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true});
   git(['init','-q']);git(['add','.']);git(['-c','user.name=Test fixture','-c','user.email=fixture@example.invalid','commit','-qm','Synthetic fixture']);
   const base=git(['rev-parse','HEAD']).trim(),dir=resolve(root,'cloudflare-release');

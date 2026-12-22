@@ -4,7 +4,7 @@ import { PDFDocument } from "pdf-lib";
 import { withPerformance, compareAccessibility } from "../src/bank/performance";
 import { emptyRoute, filterQuestions, type BankCatalogue } from "../src/bank/model";
 
-const bank=withPerformance(JSON.parse(await readFile("public/bank/catalogue.json","utf8")) as BankCatalogue);
+const bank=withPerformance(JSON.parse(await readFile("public/bank/assets/data/catalogue.json","utf8")) as BankCatalogue);
 const report="../../reports/mathsdock-accessibility-testing-2026-10-12";
 test("default-off toggle, measured and estimated badges, stable ordering and crossover links",async({page})=>{
   await page.goto("/question-bank?code=U851&tier=F");

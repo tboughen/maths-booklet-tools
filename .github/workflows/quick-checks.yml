@@ -54,6 +54,7 @@ jobs:
           echo "sha=$(git rev-parse HEAD:public/bank/assets)" >> "$GITHUB_OUTPUT"
           {
             echo 'folders<<EOF'
+            echo data   # the catalogue and Pearson data (bankData.ts); every check reads them
             cat scripts/ci/lite-bank.txt
             echo EOF
           } >> "$GITHUB_OUTPUT"

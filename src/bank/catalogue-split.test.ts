@@ -8,7 +8,7 @@ import { filterQuestions, verifyCatalogue, verifyCatalogueIndex, type BankCatalo
 import { draftEntries } from "./paper-builder";
 import { catalogueCoverage } from "./coverage";
 
-const source = readFileSync("public/bank/catalogue.json", "utf8");
+const source = readFileSync("public/bank/assets/data/catalogue.json", "utf8");
 const catalogue = verifyCatalogue(JSON.parse(source));
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const split = splitCatalogue(JSON.parse(source), sha256);

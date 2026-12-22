@@ -4,7 +4,7 @@ import type { BankCatalogue, BankQuestion } from "../bank/model";
 import { accessibility, generateClass, prioritiesFor } from "./select";
 import { defaults, type AssessmentItem, type Pupil } from "./types";
 
-const bank: BankCatalogue = JSON.parse(readFileSync("public/bank/catalogue.json", "utf8"));
+const bank: BankCatalogue = JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8"));
 const pupil = (scores: Pupil["scores"]): Pupil => ({ key: "synthetic", identifier: "S001", profile: {}, scores });
 const item = (label: string, code: string, marks = 2): AssessmentItem => ({ label, codes: [code], marks });
 function question(id: string, code: string, number = 1): BankQuestion {

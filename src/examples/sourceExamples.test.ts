@@ -14,7 +14,7 @@ import {
 describe("verified past-paper teaching examples", () => {
   it("links only to reviewed, published source questions", () => {
     const catalogue = JSON.parse(
-      readFileSync("public/bank/catalogue.json", "utf8"),
+      readFileSync("public/bank/assets/data/catalogue.json", "utf8"),
     );
     for (const example of [...graphExamples, ...ratioExamples]) {
       const source = catalogue.questions.find(

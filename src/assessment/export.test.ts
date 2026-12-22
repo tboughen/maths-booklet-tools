@@ -10,7 +10,7 @@ import { paperMappings, questionLabel } from "./import";
 import { defaults } from "./types";
 import { layoutPack } from "./layout";
 
-const bank = withPerformance(verifyCatalogue(JSON.parse(await readFile("public/bank/catalogue.json", "utf8"))));
+const bank = withPerformance(verifyCatalogue(JSON.parse(await readFile("public/bank/assets/data/catalogue.json", "utf8"))));
 const items = paperMappings(bank, "1MA1_NOV_2019_1H");
 const pupils = [0, 1, null].map((score, i) => ({ key: `row${i}`, identifier: `S00${i + 1}`, profile: {}, scores: Object.fromEntries(items.map(item => [questionLabel(item.label), score])) }));
 beforeEach(() => {

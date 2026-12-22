@@ -25,8 +25,10 @@ working rules for Claude and never weakens them.
 ## Question-bank files
 
 `public/bank/assets/` (about 20,000 PDFs and PNGs, 1.6 GB) is the separate
-`tboughen/mathsdock-bank` repository, linked as a submodule. `catalogue.json` and
-`public/bank/pdfjs/` stay here. Tests and builds need the files, so fetch them with
+`tboughen/mathsdock-bank` repository, linked as a submodule. Exam data lives there too: the
+question catalogue, Pearson performance data and mock-set evidence are in its `data/` folder
+(`public/bank/assets/data/`, paths in `bankData.ts`), and the content guard rejects them here.
+Only `public/bank/pdfjs/` and `public/bank/schemes.json` stay in this repository. Tests and builds need the files, so fetch them with
 `git submodule update --init --depth 1` (needs read access to the private bank; CI
 checks it out with the `BANK_READ_TOKEN` secret). Bank changes are
 committed in the submodule first, then the link is updated here

@@ -3,7 +3,7 @@
 
   python3 -I cut.py SRC.pdf --id PAPER_ID --out DIR [--pages 9-16] [--codes codes.json] [--answer answer.json]
   python3 -I cut.py --jobs jobs.json --out DIR [--workers 4]      # many papers in parallel
-  add --catalogue public/bank/catalogue.json for a paper already in the bank (codes and marks)
+  add --catalogue public/bank/assets/data/catalogue.json for a paper already in the bank (codes and marks)
 
 jobs.json: [{"src": "...pdf", "id": "ELC_SAM_E1_TEST", "pages": "9-16",
              "overrides": {"2": {"context": ["Q1"]}}, "answer": "review-answer.json"}, ...]

@@ -14,7 +14,7 @@ Needs Python 3 with `pymupdf pikepdf numpy pillow`.
 
 ```
 python3 -I scripts/bank/cutter/cut.py PAPER.pdf --id 1MA1_JUN_2025_1F --out /tmp/cuts \
-    [--catalogue public/bank/catalogue.json]      # paper already in the bank: codes and marks
+    [--catalogue public/bank/assets/data/catalogue.json]      # paper already in the bank: codes and marks
 python3 -I scripts/bank/cutter/cut.py SAM.pdf --id ELC_SAM_E1_TEST --pages 9-16 --out /tmp/cuts
 python3 -I scripts/bank/cutter/cut.py --jobs jobs.json --out /tmp/cuts     # many papers, in parallel
 ```

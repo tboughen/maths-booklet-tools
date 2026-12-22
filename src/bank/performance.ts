@@ -1,4 +1,4 @@
-import data from "./performance-data.json" with {type: "json"};
+import data from "../../public/bank/assets/data/performance-data.json" with {type: "json"};
 import type { BankCatalogue, BankListQuestion } from "./model";
 
 export interface QuestionPerformance { percentage: number; kind: "measured" | "estimated" }

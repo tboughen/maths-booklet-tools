@@ -63,8 +63,8 @@ describe("assessment objectives from Pearson", () => {
 });
 
 describe("assessment objectives across the bank", () => {
-  const rates = verifyPartPerformance(JSON.parse(readFileSync("public/bank/performance-parts.json", "utf8")));
-  const catalogue = withAos(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")) as BankCatalogue), rates);
+  const rates = verifyPartPerformance(JSON.parse(readFileSync("public/bank/assets/data/performance-parts.json", "utf8")));
+  const catalogue = withAos(verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue), rates);
   const byId = new Map(catalogue.questions.map(q => [q.id, q]));
 
   it("gives an AO to the real exam papers' parts, and to nothing else", () => {

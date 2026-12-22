@@ -4,7 +4,7 @@ import { draftEntries, draftReducer, emptyDraft } from "./paper-builder";
 import { catalogueCoverage } from "./coverage";
 import { bankPapers, emptyReason, emptyRoute, filterQuestions, matchPapers, paperName, paperQuestions, readRoute, routeQuery, type BankCatalogue, type BankListQuestion } from "./model";
 
-const catalogue = JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")) as BankCatalogue<BankListQuestion>;
+const catalogue = JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue<BankListQuestion>;
 
 describe("opening one paper", () => {
   it("lists all 153 papers: exam series newest first, then mock sets, then KS2 tests, each Foundation 1-3 then Higher 1-3", () => {

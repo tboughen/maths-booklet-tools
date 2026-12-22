@@ -1,4 +1,4 @@
-/** Pearson success rates per question part (public/bank/performance-parts.json, fetched on demand). */
+/** Pearson success rates per question part (public/bank/assets/data/performance-parts.json, fetched on demand). */
 export interface PartRecord { label: string; marks: number; percentage: number; ao: number | null; common: boolean; grades: Record<string, number> }
 export interface PartPerformanceData { version: string; grades: Record<"F" | "H", string[]>; questions: Record<string, Record<string, PartRecord>> }
 

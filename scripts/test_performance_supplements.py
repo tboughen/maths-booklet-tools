@@ -8,8 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class PerformanceSupplements(unittest.TestCase):
     def setUp(self):
-        self.paths = sorted((ROOT/'scripts/performance-supplements').glob('*.json'))
-        self.catalogue = json.loads((ROOT/'public/bank/catalogue.json').read_text(encoding='utf-8'))
+        self.paths = sorted((ROOT/'public/bank/assets/data/performance-supplements').glob('*.json'))
+        self.catalogue = json.loads((ROOT/'public/bank/assets/data/catalogue.json').read_text(encoding='utf-8'))
         self.data = {'scores': {'unrelated/1': {'marks': 2, 'percentage': 50}},
                      'paperQuestionCounts': {}, 'sources': [],
                      'curves': {'F': [{'position': .5, 'percentage': 42}], 'H': []}}
