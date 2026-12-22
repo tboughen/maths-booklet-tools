@@ -3,15 +3,17 @@
  * person gives a non-unit fraction p/q of theirs to the first, then a "something and a half" percent (12½% or 37½%,
  * a whole number of eighths) of what is left to the second, and claims all three now have the same number. Decide
  * whether the claim is right, with figures for all three.
- * Difficulty kept: three-term ratio in simplest form, smallest share first (at most 5) and the giver's share largest,
- * total 15 to 45 parts; the fraction non-unit with bottom 7, 11 or 13 (the exam's 7) and the giver's share two or more
- * lots of the bottom (the exam's 14 ÷ 7), so it gives a whole number of parts in two steps; what is left is a multiple
- * of 8, so the 12½% or 37½% (a whole number of eighths) gives whole parts; all final amounts whole.
- * The final amounts are always a match or a near miss: all equal, or exactly two equal and the third at most 3 parts
- * away, so the decision always needs all three amounts and the same four marks of work. At this size only the exam's
- * own numbers make all three equal (2 : 6 : 13 and 4 : 6 : 11 also do, but share 13 or 11 parts by 13 or 11, a step
- * lighter), so every variant's answer is No, supported by the three amounts. The exam's numbers are never drawn;
- * names and things vary.
+ * Difficulty kept: three-term ratio in simplest form, smallest share first (at most 9) and the giver's share largest,
+ * total 15 to 75 parts; the fraction non-unit with bottom 5, 7, 11 or 13 (the exam's 7) and the giver's share two or
+ * more lots of the bottom (the exam's 14 ÷ 7), so it gives a whole number of parts in two steps; what is left is a
+ * multiple of 8, so the 12½% or 37½% gives whole parts; all final amounts whole.
+ * The verdict is mixed: half the variants make the claim true (all three equal), half make it a near miss (exactly two
+ * equal and the third one part away, the closest a false claim can be), so the decision always needs all three amounts
+ * and the same four marks of work, and pupils cannot guess the verdict. A systematic search (first share up to 12,
+ * up to 100 parts, any bottom up to 16, 12½/37½/62½/87½%) finds only these true sets with a non-unit fraction of two
+ * or more lots: 1 : 6 : 14 (the exam), 1 : 18 : 44 with 5/11, 5 : 18 : 40 with 2/5 (both 12½%), 9 : 10 : 56 with 2/7
+ * and 1 : 10 : 64 with 3/8 (both 37½%; the second left out because 3/8 and 37½% are the same fraction). The exam's
+ * numbers are never drawn; names and things vary.
  */
 import type { Features } from "../../../engine/family";
 import { add, frac, mul, sub, equals, type Fraction } from "../../../engine/fraction";
@@ -27,6 +29,7 @@ const NAMES: readonly (readonly [string, string])[] = [
 ];
 const THINGS = ["sweets", "stickers", "marbles", "beads", "football cards"] as const;
 const PERCENTS = [1, 3] as const; // r eighths: 12½% and 37½%
+const BOTTOMS = [5, 7, 11, 13];
 
 const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : Math.abs(x));
 const given = (v: V) => (v.c * v.p) / v.q;
@@ -41,7 +44,7 @@ const pctNum = (r: number) => `${(r * 125) / 10}`;
 function shape(f: number[]): "all equal" | "two equal, near" | "other" {
   const eq = Number(f[0] === f[1]) + Number(f[1] === f[2]) + Number(f[0] === f[2]);
   if (eq === 3) return "all equal";
-  if (eq === 1 && Math.max(...f) - Math.min(...f) <= 3) return "two equal, near";
+  if (eq === 1 && Math.max(...f) - Math.min(...f) <= 1) return "two equal, near";
   return "other";
 }
 
@@ -64,37 +67,39 @@ function problems(v: V): string[] {
   if (out.length) return out;
   if (!(v.a < v.b && v.b < v.c)) out.push("The ratio is not smallest first with the giver's share largest.");
   if (gcd(gcd(v.a, v.b), v.c) !== 1) out.push("The ratio is not in its simplest form.");
-  if (v.a > 5) out.push("The first share is more than 5.");
-  if (total(v) < 15 || total(v) > 45) out.push("The ratio does not have 15 to 45 parts.");
-  if (![7, 11, 13].includes(v.q) || v.p < 2 || v.p >= v.q || gcd(v.p, v.q) !== 1)
-    out.push("The fraction is not a non-unit proper fraction in lowest terms with bottom 7, 11 or 13.");
+  if (v.a > 9) out.push("The first share is more than 9.");
+  if (total(v) < 15 || total(v) > 75) out.push("The ratio does not have 15 to 75 parts.");
+  if (!BOTTOMS.includes(v.q) || v.p < 2 || v.p >= v.q || gcd(v.p, v.q) !== 1)
+    out.push("The fraction is not a non-unit proper fraction in lowest terms with bottom 5, 7, 11 or 13.");
   if (v.c % v.q || v.c < 2 * v.q) out.push("The fraction of the giver's share is not whole, or the share is not at least two lots of the bottom.");
   else if (left(v) % 8) out.push("The percentage of what is left is not whole.");
-  else if (shape(finals(v)) === "other") out.push("The final amounts are not all equal or two equal with the third at most 3 away.");
+  else if (shape(finals(v)) === "other") out.push("The final amounts are not all equal or two equal with the third one away.");
   return out;
 }
 
 const EXAM = { a: 1, b: 6, c: 14, p: 3, q: 7, r: 1 };
 const isExam = (v: V) => v.a === EXAM.a && v.b === EXAM.b && v.c === EXAM.c && v.p === EXAM.p && v.q === EXAM.q && v.r === EXAM.r;
 const ALL: V[] = [];
-for (let a = 1; a <= 5; a++)
-  for (let b = a + 1; b <= 44; b++)
-    for (let c = b + 1; a + b + c <= 45; c++)
-      for (const q of [7, 11, 13])
+for (let a = 1; a <= 9; a++)
+  for (let b = a + 1; b <= 74; b++)
+    for (let c = b + 1; a + b + c <= 75; c++)
+      for (const q of BOTTOMS)
         for (let p = 2; p < q; p++)
           for (const r of PERCENTS) {
             const v: V = { n1: 0, n2: 1, n3: 2, thing: 0, a, b, c, p, q, r };
             if (!problems(v).length) ALL.push(v);
           }
-// The exam's own numbers are never drawn (whatever the names).
-const POOL = ALL.filter((v) => !isExam(v));
+// The exam's own numbers are never drawn (whatever the names). True and false claims are drawn half each.
+const isYes = (v: V) => shape(finals(v)) === "all equal";
+const YES_POOL = ALL.filter((v) => !isExam(v) && isYes(v));
+const NO_POOL = ALL.filter((v) => !isYes(v));
 
 const maker: ExamMaker<V> = {
   question: "1MA1_JUN_2024_2H_Q6",
-  version: 1,
+  version: 2,
   title: "Share in a ratio, give away a fraction then a percentage, test a claim",
   draw: (r) => {
-    const base = r.pick(POOL);
+    const base = r.pick(r.chance(0.5) ? YES_POOL : NO_POOL);
     const [n1, n2, n3] = r.shuffle(NAMES.map((_, i) => i)).slice(0, 3);
     return { ...base, n1, n2, n3, thing: r.int(0, THINGS.length - 1) };
   },
@@ -120,11 +125,11 @@ const maker: ExamMaker<V> = {
     const s = shape(finals(v));
     return {
       ratio: "three terms, smallest first, giver largest",
-      parts: total(v) >= 15 && total(v) <= 45 ? "15 to 45" : "other",
-      fraction: v.p >= 2 && [7, 11, 13].includes(v.q) && v.c % v.q === 0 && v.c >= 2 * v.q ? "non-unit, the giver's share 2 or more lots of the bottom" : "other",
+      parts: total(v) >= 15 && total(v) <= 75 ? "15 to 75" : "other",
+      fraction: v.p >= 2 && BOTTOMS.includes(v.q) && v.c % v.q === 0 && v.c >= 2 * v.q ? "non-unit, the giver's share 2 or more lots of the bottom" : "other",
       percent: (PERCENTS as readonly number[]).includes(v.r) && left(v) % 8 === 0 ? "a half percent, whole number of eighths" : "other",
       amounts: finals(v).every((x) => Number.isInteger(x) && x > 0) ? "whole" : "other",
-      answer: s === "other" ? "other" : "yes/no supported by three amounts, a match or near miss",
+      answer: s === "other" ? "other" : "yes/no supported by three amounts, a match or a one-part near miss",
     };
   },
   slots: (v) => {
