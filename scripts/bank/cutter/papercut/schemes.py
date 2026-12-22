@@ -84,7 +84,6 @@ def tables(doc):
             pieces = []
             if h is None:
                 dpi, dh = dangling
-                dpage = doc[dpi]
                 pieces.append((dpi, pymupdf.Rect(x0, dh[1] - 6, x1, dh[3] + 18)))
                 pieces.append((pi, pymupdf.Rect(x0, row_top - 2, x1, bottom + 3)))
             else:
