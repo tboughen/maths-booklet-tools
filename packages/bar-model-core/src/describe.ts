@@ -213,8 +213,8 @@ function comparison(text: string): Reading | string | null {
     kind: "comparison",
     summary: `${x} vs ${y}${diff ? ` · difference ${show(diff)}` : ""}`,
     chips: [
-      { name: nameA ?? "Bar 1", value: `${x} parts` },
-      { name: nameB ?? "Bar 2", value: `${y} parts` },
+      { name: nameA ?? "Bar 1", value: `${x} ${x === 1 ? "part" : "parts"}` },
+      { name: nameB ?? "Bar 2", value: `${y} ${y === 1 ? "part" : "parts"}` },
       ...(diff ? [{ name: "Difference", value: show(diff) }] : []),
       { name: "Difference follows", value: "the bar ends", assumed: true },
     ],

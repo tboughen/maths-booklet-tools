@@ -720,7 +720,7 @@ export default function LessonBarModelPage({
     }
   }
   const partCount = d.bars.reduce((n, b) => n + b.parts.length, 0);
-  const barsSummary = `${d.bars.length === 1 ? "1 bar" : `${d.bars.length} bars`} · ${d.bars.map((b) => `${c.visible(b.name) || barName(d, b.id)} ${b.parts.length}`).join(", ")}${totalText ? ` · total ${totalText.replace(/^total:?\s*/i, "")}` : ""}`;
+  const barsSummary = `${d.bars.length === 1 ? "1 bar" : `${d.bars.length} bars`} · ${d.bars.map((b) => `${barName(d, b.id)}: ${b.parts.length} ${b.parts.length === 1 ? "part" : "parts"}`).join(", ")}${totalText ? ` · total ${totalText.replace(/^total:?\s*/i, "")}` : ""}`;
   const moreSummary = [
     d.presentation.output === "colour" ? "Colour" : "Grey",
     `${d.annotations.length} ${d.annotations.length === 1 ? "bracket" : "brackets"}`,
@@ -989,7 +989,7 @@ export default function LessonBarModelPage({
                             .map((s) => (
                               <button
                                 key={`${p.part.id}-${s}`}
-                                className={`bm-hit${s === "inside" && dragRange?.barId === r.bar.id && dragRange.ids.includes(p.part.id) ? " bm-hit--range" : ""}`}
+                                className={`bm-hit${s === "inside" && ((dragRange?.barId === r.bar.id && dragRange.ids.includes(p.part.id)) || (shapeBox?.kind === "parts" && shapeBox.barId === r.bar.id && shapeBox.partIds.includes(p.part.id))) ? " bm-hit--range" : ""}`}
                                 onPointerDown={(ev) => {
                                   if (s !== "inside" || blocked || ev.button !== 0) return;
                                   drag.current = { barId: r.bar.id, from: j, to: j, moved: false };
@@ -1421,7 +1421,7 @@ export default function LessonBarModelPage({
                   bounds={document.querySelector<HTMLElement>(".editor-card")}
                   placeBy={document.querySelector<HTMLElement>(".bm-art")}
                   hidden={!active || !!pending}
-                  title={`${title}: ${spanWords(d, a).toLowerCase()}`}
+                  title={`${title}: ${spanWords(d, a).replace(/^./, (x) => x.toLowerCase())}`}
                   onClose={(how) => {
                     if (how === "away" && shapeError) return;
                     close();
