@@ -577,3 +577,20 @@ test("double-click a y value for a pupil space and again to show it; What pupils
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect((await stored(page)).document.columns[1].y).toEqual({ kind: "value", value: "4" });
 });
+
+test("Show answers shows the worked table and curve without changing the saved pupil table (ALG-03)", async ({ page }) => {
+  await open(page);
+  const before = JSON.stringify(await stored(page));
+  const art = page.locator("svg[aria-label='Table of values and coordinate graph']").first();
+  const pupil = await art.innerHTML();
+  const status = page.getByTestId("copy-status");
+  await expect(status).toContainText("Pupil copy");
+  await page.getByRole("checkbox", { name: "Teacher copy: show answers", exact: true }).check();
+  await expect(status).toContainText("Teacher copy · answers showing");
+  await expect.poll(() => art.innerHTML()).not.toBe(pupil);
+  // Only the view changed: the saved table keeps its blank cells.
+  expect(JSON.stringify(await stored(page))).toBe(before);
+  expect((await stored(page)).document.columns.filter((c: { y: { kind: string } }) => c.y.kind === "blank")).toHaveLength(5);
+  await page.getByRole("checkbox", { name: "Teacher copy: show answers", exact: true }).uncheck();
+  await expect.poll(() => art.innerHTML()).toBe(pupil);
+});

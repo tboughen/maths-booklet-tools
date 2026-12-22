@@ -163,7 +163,8 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async verify(n) {
       const p = n.page;
       if (!(await p.getByRole("button", { name: /^Select point B at \(10\.5,/ }).count())) return "B did not move to 10.5 cm";
-      return (await p.getByRole("region", { name: "Ruler and compass constructions" }).getByText(/Perpendicular bisector/).count()) ? null : "no perpendicular bisector";
+      // Saved constructions are listed under "On the drawing" (wave A); the add form keeps its own card.
+      return (await p.getByLabel("On the drawing").getByText(/Perpendicular bisector/).count()) ? null : "no perpendicular bisector";
     },
   },
 

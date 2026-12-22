@@ -4,7 +4,7 @@
 import { test, expect } from "@playwright/test";
 
 // Every tool on the honest answer model keeps its switch in the action bar, even with nothing to show yet.
-const copies = ["graph", "number-line", "ratio-table", "bar-model", "venn", "charts", "probability-tree", "frequency-tree", "construction", "map", "elevations", "two-way-table", "sample-space", "factor-tree", "function-machine", "bubble-method", "probability-objects", "money", "early-number", "fraction-shapes", "patterns", "calculator-display", "measures", "algebra-tiles", "nets", "written-method", "angles", "area", "figures", "solids"];
+const copies = ["graph", "value-table-graph", "number-line", "ratio-table", "bar-model", "venn", "charts", "probability-tree", "frequency-tree", "construction", "map", "elevations", "two-way-table", "sample-space", "factor-tree", "function-machine", "bubble-method", "probability-objects", "money", "early-number", "fraction-shapes", "patterns", "calculator-display", "measures", "algebra-tiles", "nets", "written-method", "angles", "area", "figures", "solids"];
 const previews = ["expanding-factorising", "triangle"];
 // Tools on the honest answer model show the copy in the status line under the preview instead
 // of the corner label, and download either copy from the Download menu (APP-HOUSE-STYLE.md).
