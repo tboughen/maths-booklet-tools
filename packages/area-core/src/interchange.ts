@@ -96,7 +96,7 @@ export function toShape(input: ShapeInput, base?: core.Shape): core.Shape {
       line: input.line ?? (part === "full" ? (b?.part === "full" ? b.line : "radius") : "none"),
       centre: input.centre ?? (b ? b.centre : part === "full"),
       startDeg: input.startDeg ?? b?.startDeg,
-      angleMark: input.angleMark ?? (part === "sector" ? b?.angleMark : undefined),
+      angleMark: input.angleMark === undefined ? (part === "sector" ? b?.angleMark : undefined) : input.angleMark ? undefined : false,
     };
   }
   const b = base?.type === "polygon" ? base : undefined;
