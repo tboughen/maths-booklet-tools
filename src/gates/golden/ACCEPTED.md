@@ -1349,3 +1349,11 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - maps: map-treasure-island (worked): svg 68cd4fcd92ed5e1f -> 0fa277b70f010126
 - maps: map-treasure-island (worked): pixels e79dafa2f0d0900e -> 70e32cfc3931f194
 - Saved-envelope corpus (`packages/envelope-core/fixtures/golden.json`): pupil and answer SVG hashes of map/default and every map example (and -worked) change for the same reason (the cross's white edge is drawn under the lines, so roads reach the cross); contentHashes unchanged; no other family changed.
+
+## 2026-12-22: Exam diagram batch 2: deliberate behaviour fixes with no gallery golden change
+
+- Geometry figures: equal-length ticks move clear of parallel-line arrows on the same side, instead of printing over them.
+- Geometry figures: an inside angle label with no radius given grows its arc, up to 30 mm, until the label fits inside.
+- Geometry figures: equal-length ticks on circles now print (they were dropped).
+- Charts: box plots with no row labels start further right, so the first axis number is no longer clipped.
+- No output golden changed: no gallery example uses these cases.
