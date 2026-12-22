@@ -13,6 +13,8 @@ export const chartConfig = {
     kindNames: chart.kindNames,
     fills: chart.fills,
     grids: chart.gridChoices,
+    verticalGrid: "bar, dual and composite on a major grid: true adds vertical grid lines every axis step",
+    boldTitles: "true prints axis titles (pictogram column headings) in bold",
     minorSquaresPerStep: [1, 2, 4, 5, 10],
     categories: { minimum: 1, maximum: chart.MAX_CATEGORIES },
     series: { minimum: 1, maximum: chart.MAX_SERIES },

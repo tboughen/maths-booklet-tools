@@ -17,6 +17,7 @@ import {
   type GroupedKind,
   type GroupedSettings,
   type PaperAxis,
+  boldTitle,
 } from "./shared";
 import type { Envelope, Target } from "./index";
 
@@ -562,8 +563,8 @@ export function groupedSvg(e: Envelope): string {
   g.xs.ticks.forEach((v) => out.push(richText(num(v), g.X(v), g.xLabelY)));
   g.ys.ticks.forEach((v) => out.push(richText(num(v), p.x - 2, g.Y(v) + FONT * 0.33, "end")));
   const midY = p.y + p.height / 2 - ((g.yTitle.length - 1) * LINE) / 2;
-  g.yTitle.forEach((l, i) => out.push(richText(l, MARGIN, midY + i * LINE + FONT * 0.33, "start")));
-  g.xTitle.forEach((l, i) => out.push(richText(l, p.x + p.width / 2, g.xTitleY + i * LINE)));
+  g.yTitle.forEach((l, i) => out.push(boldTitle(richText(l, MARGIN, midY + i * LINE + FONT * 0.33, "start"), e.document.boldTitles)));
+  g.xTitle.forEach((l, i) => out.push(boldTitle(richText(l, p.x + p.width / 2, g.xTitleY + i * LINE), e.document.boldTitles)));
   // Data.
   for (const b of g.bars) {
     if (!b.drawn) continue;

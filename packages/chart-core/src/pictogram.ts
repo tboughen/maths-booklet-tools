@@ -15,6 +15,7 @@ import {
   singleSetNote,
   textWidth,
   type PictogramSymbol,
+  boldTitle,
 } from "./shared";
 import type { Envelope, HitBox, Target } from "./index";
 
@@ -200,8 +201,8 @@ export function pictogramSvg(e: Envelope): string {
   out.push(`<path d="${rules.join("")}" stroke="black" stroke-width="0.3" fill="none"/>`);
   if (g.headH) {
     const y = g.y0 + g.headH / 2 + FONT * 0.33;
-    if (d.xTitle.trim()) out.push(text(d.xTitle, g.x0 + PAD, y, "start"));
-    if (d.yTitle.trim()) out.push(text(d.yTitle, g.x0 + g.labelW + PAD, y, "start"));
+    if (d.xTitle.trim()) out.push(boldTitle(text(d.xTitle, g.x0 + PAD, y, "start"), d.boldTitles));
+    if (d.yTitle.trim()) out.push(boldTitle(text(d.yTitle, g.x0 + g.labelW + PAD, y, "start"), d.boldTitles));
   }
   d.categories.forEach((c, ci) =>
     out.push(text(c, g.x0 + PAD, g.y0 + g.headH + ci * g.rowH + g.rowH / 2 + FONT * 0.33, "start")),

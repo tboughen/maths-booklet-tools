@@ -13,6 +13,7 @@ import {
   textWidth,
   toPlot,
   type ScatterSettings,
+  boldTitle,
 } from "./shared";
 import type { Envelope, Target } from "./index";
 
@@ -310,8 +311,8 @@ export function scatterSvg(e: Envelope): string {
     });
   }
   const midY = p.y + p.height / 2 - ((g.yTitle.length - 1) * FONT * 1.15) / 2;
-  g.yTitle.forEach((line, i) => out.push(text(line, MARGIN, midY + i * FONT * 1.15 + FONT * 0.33, "start")));
-  g.xTitle.forEach((line, i) => out.push(text(line, p.x + p.width / 2, g.xTitleY + i * FONT * 1.15)));
+  g.yTitle.forEach((line, i) => out.push(boldTitle(text(line, MARGIN, midY + i * FONT * 1.15 + FONT * 0.33, "start"), e.document.boldTitles)));
+  g.xTitle.forEach((line, i) => out.push(boldTitle(text(line, p.x + p.width / 2, g.xTitleY + i * FONT * 1.15), e.document.boldTitles)));
   const ink = (pink: boolean) => (pink ? CHART_ANSWER_COLOUR : "black");
   for (const r of g.readings) {
     if (!r.drawn) continue;

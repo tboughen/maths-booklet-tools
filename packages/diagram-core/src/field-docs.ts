@@ -95,7 +95,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     categories: "Category labels along the horizontal axis, up to 12.",
     series: "Up to 4 data series (bar and vline draw the first only), one numeric-string value or null (blank) per category, with a fill.",
     axis: "Vertical axis min, max, step and minor divisions; it starts at 0.",
-    presentation: "Axis titles, grid (none, major or fine), key, heights and widths in millimetres, and bold lines.",
+    presentation: "Axis titles (boldTitles), grid (none, major or fine; verticalGrid), key, heights and widths in millimetres, and bold lines.",
   },
   "probability-tree": {
     example,

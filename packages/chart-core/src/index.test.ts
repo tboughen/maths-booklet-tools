@@ -134,4 +134,46 @@ describe("chart core", () => {
     const back = await io.revise({ envelope: e, baseHash: await io.hash(e), operations: [{ op: "set_presentation", presentation: { wrongScale: null } }] });
     expect(back.document.wrongScale).toBeUndefined();
   });
+
+  it("vertical grid lines on a bar chart's major grid, one every axis step", async () => {
+    const e = create();
+    e.document.kind = "bar";
+    const before = renderSvg(e);
+    const g = axesLayout(e);
+    e.document.verticalGrid = true;
+    expect(parseFile(canonical(e))).toEqual(e);
+    const svg = renderSvg(e);
+    const verticals = svg.match(/<path d="((?:M[\d.]+,[\d.]+V[\d.]+)+)" stroke="#a6a6a6"/);
+    expect(verticals).not.toBeNull();
+    expect(verticals![1].split("M").length - 1).toBe(Math.floor((g.plot.width + 1e-6) / g.major));
+    // Absent or false: as before; no grid: nothing.
+    e.document.verticalGrid = false;
+    expect(renderSvg(e)).toBe(before);
+    e.document.verticalGrid = true;
+    e.document.grid = "none";
+    expect(renderSvg(e)).not.toContain("#a6a6a6");
+    const c = io.create({ spec: { kind: "bar", presentation: { verticalGrid: true } } });
+    expect(c.document.verticalGrid).toBe(true);
+  });
+
+  it("bold axis titles on every kind that prints axis titles", () => {
+    const e = create();
+    e.document.xTitle = "Transport";
+    const before = renderSvg(e);
+    e.document.boldTitles = true;
+    const svg = renderSvg(e);
+    expect(svg).toMatch(/<text font-weight="bold" [^>]*>Frequency</);
+    expect(svg).toMatch(/<text font-weight="bold" [^>]*>Transport</);
+    expect(svg).not.toMatch(/<text font-weight="bold" [^>]*>Car</);
+    expect(svg.replace(/<text font-weight="bold" /g, "<text ")).toBe(before);
+    for (const id of ["scatter-judges", "histogram-puzzle", "boxplot-holiday", "timeseries-gas", "pictogram-pictures"]) {
+      const ex = examples.find((y) => y.id === id)!.make(false);
+      if (id.startsWith("pictogram")) ex.document.xTitle = "Day";
+      const plain = renderSvg(ex);
+      ex.document.boldTitles = true;
+      const bold = renderSvg(ex);
+      expect(bold, id).toContain(`font-weight="bold"`);
+      expect(bold.replace(/<text font-weight="bold" /g, "<text "), id).toBe(plain);
+    }
+  });
 });

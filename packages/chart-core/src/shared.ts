@@ -176,6 +176,8 @@ export const textWidth = (text: string, font = FONT) =>
 export const n = (v: number) => String(Math.round(v * 1000) / 1000);
 export const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Axis titles in bold when the document asks for them (boldTitles). */
+export const boldTitle = (svg: string, on: boolean | undefined) => (on ? svg.replace(/<text /g, `<text font-weight="bold" `) : svg);
 export const text = (t: string, x: number, y: number, anchor = "middle", fill = "black") =>
   `<text x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" font-family="STIX Two Text,STIX Two Math,serif" font-size="${n(FONT)}" fill="${fill}">${esc(t)}</text>`;
 
