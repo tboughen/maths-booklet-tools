@@ -53,7 +53,7 @@ import {
 } from "../../packages/figure-core/src";
 import { figuresLink, LINK_PREFIX, parseFiguresLink } from "./links";
 import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
-import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, exampleStep, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
 import "../area/area.css";
@@ -402,6 +402,15 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
   const redo = () => !blocked && documentHistory.redo();
   function replace(next: Envelope, title: string, explanation = "This replaces the current figure. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
+  }
+  /** Loads a whole resource at once: an example, Start again, or a confirmed file or link. Undo brings the work back (USE-55). */
+  function accept(p: NonNullable<typeof pending>, label = stepName(p.title)) {
+    if (busy || recovery !== null) return;
+    consumeLink();
+    commit(p.e, label);
+    setPending(null);
+    setSelected(null);
+    setView("pupil");
   }
 
   // Autosave with protection for another tab's newer draft (the shared device-draft adapter).
@@ -868,7 +877,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                   examples={figuresGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(r, title) => replace(r, `Open ${title}?`)}
+                  onUse={(r, title) => accept({ e: r, title, explanation: "" }, exampleStep(title))}
                   onWorked={(r) => commit(r, "use worked version")}
                 />
               }
@@ -881,7 +890,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(fresh(), "Reset the geometry figure?")}
+              onReset={() => accept({ e: fresh(), title: "Reset the geometry figure?", explanation: "" })}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -1265,14 +1274,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
               consumeLink();
               setPending(null);
             }}
-            onConfirm={() => {
-              if (busy || recovery !== null) return;
-              consumeLink();
-              commit(pending.e, stepName(pending.title));
-              setPending(null);
-              setSelected(null);
-              setView("pupil");
-            }}
+            onConfirm={() => accept(pending)}
           >
             <p>{pending.explanation}</p>
             <div className="ratio-import-preview" dangerouslySetInnerHTML={{ __html: renderSvg(pending.e) }} />

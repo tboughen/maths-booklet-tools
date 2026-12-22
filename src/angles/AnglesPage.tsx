@@ -61,7 +61,7 @@ import {
 } from "../../packages/angle-core/src";
 import { anglesLink, LINK_PREFIX, parseAnglesLink } from "./links";
 import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
-import { handleUndoKeys, objectKeyCommand, redoLabel as redoStepName, stepName, undoLabel as undoStepName, useDocumentHistory } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, redoLabel as redoStepName, stepName, exampleStep, undoLabel as undoStepName, useDocumentHistory } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
 import "./angles.css";
@@ -322,6 +322,15 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
   const redo = () => !blocked && documentHistory.redo();
   function replace(next: Envelope, title: string, explanation = "This replaces the current diagram. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
+  }
+  /** Loads a whole resource at once: an example, Start again, or a confirmed file or link. Undo brings the work back (USE-55). */
+  function accept(p: NonNullable<typeof pending>, label = stepName(p.title)) {
+    if (busy || recovery !== null) return;
+    consumeLink();
+    commit(p.e, label);
+    setPending(null);
+    setSelected(null);
+    setView("pupil");
   }
 
   // Autosave with protection for another tab's newer draft.
@@ -591,7 +600,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                   examples={anglesGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                  onUse={(resource, title) => accept({ e: resource, title, explanation: "" }, exampleStep(title))}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -604,7 +613,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(fresh(), "Reset the angle diagram?")}
+              onReset={() => accept({ e: fresh(), title: "Reset the angle diagram?", explanation: "" })}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -1389,14 +1398,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
               consumeLink();
               setPending(null);
             }}
-            onConfirm={() => {
-              if (busy || recovery !== null) return;
-              consumeLink();
-              commit(pending.e, stepName(pending.title));
-              setPending(null);
-              setSelected(null);
-              setView("pupil");
-            }}
+            onConfirm={() => accept(pending)}
           >
             <p>{pending.explanation}</p>
             <div className="ratio-import-preview" dangerouslySetInnerHTML={{ __html: renderSvg(pending.e) }} />

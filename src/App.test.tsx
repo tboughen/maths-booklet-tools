@@ -315,7 +315,7 @@ describe("graph builder", () => {
     expect(dialog).toHaveTextContent("You can undo it.");
     await user.click(within(dialog).getByRole("button", { name: "Reset diagram" }));
     expect(confirm).not.toHaveBeenCalled();
-    expect(screen.getByText("Resource reset.")).toBeInTheDocument();
+    expect(screen.getByText("✓ Started again.")).toBeInTheDocument();
     expect(screen.getByText("0 objects")).toBeInTheDocument();
     // With nothing selected the panel shows the drawing tools; the equation form opens on request.
     expect(

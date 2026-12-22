@@ -1,7 +1,10 @@
 import { test, expect, type Page } from "./release-fixtures";
 import { toolIds } from "../src/site/routes";
 
-/** U25: Reset is confirmed first, then shows "Resource reset." with Undo, and Undo restores the resource exactly. */
+/**
+ * U25 and USE-55: Start again shows "Started again." with Undo, and Undo restores the resource exactly. A tool on the
+ * shared undo toast starts again at once; a tool not yet moved over still asks first.
+ */
 const saved = (page: Page) =>
   page.evaluate(() =>
     JSON.stringify(
@@ -13,7 +16,7 @@ const saved = (page: Page) =>
   );
 
 for (const tool of toolIds) {
-  test(`${tool}: Reset asks first, then offers Undo that restores the resource`, async ({ page }) => {
+  test(`${tool}: Start again offers Undo that restores the resource`, async ({ page }) => {
     await page.goto(`/tools/${tool}`);
     const bar = page.getByRole("group", { name: "Resource utilities", exact: true });
     await expect(bar).toBeVisible();
@@ -33,19 +36,21 @@ for (const tool of toolIds) {
     }, { intervals: [700] }).toBe(true);
 
     await bar.getByRole("button", { name: "Start again", exact: true }).click();
-    const confirm = page.getByRole("dialog").last();
-    await expect(confirm).toBeVisible();
-    // Every confirmation asks a reset question; its confirm button is the dialog's last action, after Cancel.
-    await expect(confirm.getByRole("heading").first()).toHaveText(/^(Reset|Start a (new|fresh))\b/);
-    await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
-    await confirm.getByRole("button").last().click();
     // The notice sits in an always-mounted polite live region.
-    const notice = page.locator('[aria-live="polite"] .editor-reset-notice').filter({ hasText: "Resource reset." });
+    const notice = page.locator('[aria-live="polite"] .editor-reset-notice').filter({ hasText: "Started again." });
+    const confirm = page.getByRole("dialog").last();
+    await expect(notice.or(confirm)).toBeVisible();
+    if (await confirm.isVisible()) {
+      // A confirmation asks a reset question; its confirm button is the dialog's last action, after Cancel.
+      await expect(confirm.getByRole("heading").first()).toHaveText(/^(Reset|Start a (new|fresh))\b/);
+      await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+      await confirm.getByRole("button").last().click();
+    }
     await expect(notice).toBeVisible();
     await expect(bar.getByRole("button", { name: "Undo", exact: true })).toHaveAttribute("title", /^Undo (reset|start a new)/);
     await expect.poll(() => saved(page)).not.toBe(before);
 
-    await notice.getByRole("button", { name: "Undo reset", exact: true }).click();
+    await notice.getByRole("button", { name: "Undo start again", exact: true }).click();
     await expect(notice).toHaveCount(0);
     await expect.poll(() => saved(page)).toBe(before);
     // Focus stays in the toolbar, and redoing the reset does not bring the notice back.

@@ -1,0 +1,99 @@
+/* The honest answer model (PupilSpaces.tsx): the foot strip's status line and the teacher-only ghost round every
+   pupil space. Screen furniture only: none of it is ever part of an export. Pink means teacher only. */
+.site-app .booklet-editor .editor-foot .md-copy-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--md-line);
+  white-space: nowrap;
+  color: var(--md-ink-2);
+}
+.site-app .booklet-editor .editor-foot .md-copy-status svg { flex: none; color: var(--md-ink-3); }
+.site-app .booklet-editor .editor-foot .md-copy-status b { color: var(--md-navy, #153351); font-weight: 600; }
+.site-app .booklet-editor .editor-foot .md-copy-part::before { content: "· "; color: var(--md-ink-3); }
+.site-app .booklet-editor .editor-foot .md-copy-teacher,
+.site-app .booklet-editor .editor-foot .md-copy-teacher b,
+.site-app .booklet-editor .editor-foot .md-copy-teacher svg { color: var(--md-pink, #b0125b); }
+.site-app .booklet-editor .editor-foot .md-copy-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border: 1px solid #e3b35c;
+  border-radius: var(--md-radius);
+  background: #fff6e3;
+  color: #6b4500;
+  white-space: nowrap;
+}
+.site-app .booklet-editor .editor-foot .md-copy-missing svg { flex: none; color: #9a5b00; }
+.site-app .booklet-editor .editor-foot .md-copy-missing .md-copy-add {
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: #6b4500;
+  text-decoration: underline;
+  font-weight: 600;
+}
+/* With the status line in the foot strip, the pink corner label of Show answers says nothing new. */
+.editor-card:has(.md-copy-status) .answer-chip { display: none; }
+
+/* The ghost: a pupil space on the drawing, pink dashed for the teacher only (Nets and Measures were first). */
+.md-ghost,
+.pt-hit.md-ghost {
+  outline: 1.5px dashed var(--md-pink, #b0125b);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--md-pink, #b0125b) 8%, transparent);
+}
+/* No answer is saved for it: amber, so the teacher sees which one the answers copy would leave empty. */
+.md-ghost.md-ghost-missing,
+.pt-hit.md-ghost.md-ghost-missing {
+  outline-color: #c27c00;
+  background: color-mix(in srgb, #f0a500 12%, transparent);
+}
+@media print {
+  .md-ghost { outline: 0 !important; background: none !important; }
+}
+
+/* The Download menu's "Which copy?" layout (fileMenu.ts with an answers copy): Pupil copy, Answers copy in red
+   marked ANSWERS, and Both. Each copy's formats share a row. */
+.resource-download-menu { width: min(340px, calc(100vw - 16px)); }
+.resource-download-menu .md-copy-menu-head {
+  margin: 4px 8px 6px;
+  color: var(--md-ink-2, #52687c);
+  font: 600 11px/1.3 var(--md-font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.resource-download-menu .md-copy-group { padding: 8px; border-top: 1px solid #d7e1ea; }
+.resource-download-menu .md-copy-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px; }
+.resource-download-menu .md-copy-title small { flex-basis: 100%; }
+.resource-download-menu .md-copy-answers .md-copy-title strong { color: #cc0000; }
+.resource-download-menu .md-copy-tag {
+  padding: 0 5px;
+  border: 1px solid #cc0000;
+  border-radius: 3px;
+  color: #cc0000;
+  font: 700 10px/16px var(--md-font);
+  letter-spacing: .05em;
+}
+.resource-download-menu .md-copy-note { color: #6b4500 !important; }
+.resource-download-menu .md-copy-formats { display: flex; gap: 6px; }
+.resource-download-menu .md-copy-formats button {
+  flex: 1 1 0;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--md-line-strong, #bacddd);
+  font-weight: 600;
+  text-align: center;
+}
+.resource-download-menu .md-copy-both .md-copy-formats button { align-items: flex-start; text-align: left; }
+.resource-download-menu .md-copy-menu-note {
+  margin: 0;
+  padding: 8px 8px 4px;
+  border-top: 1px solid #d7e1ea;
+  color: var(--md-ink-2, #52687c);
+  font-size: 12px;
+}

@@ -18,7 +18,8 @@ import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -56,7 +57,7 @@ import {
 } from "../../packages/calculator-core/src";
 import { LINK_PREFIX, calculatorLink, parseCalculatorLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
-import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import "../site/settings-kit.css";
 import "./calculator-display.css";
 import { FoldCard } from "../site/CardHelp";
@@ -245,6 +246,14 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   function replace(next: Envelope, title: string, explanation = "This replaces the current diagram. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
   }
+  /** Loads a whole resource at once: an example, Start again, or a confirmed file or link. Undo brings the work back (USE-55). */
+  function accept(p: NonNullable<typeof pending>, label = stepName(p.title)) {
+    if (busy || recovery !== null) return;
+    consumeLink();
+    commit(p.e, label);
+    setPending(null);
+    setView("pupil");
+  }
   // Autosave with protection for another tab's newer draft.
   useEffect(() => {
     if (recovery !== null) return;
@@ -333,6 +342,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   /** One undoable change to the document. */
   const change = (label: string, update: (x: CalculatorDocument) => void) => commit(() => setDocument(e, (x) => void update(x)), label);
   const parts = partsOf(e);
+  const tally = countPupilSpaces(parts, (x) => x.part.state === "hidden", (x) => !!x.part.text.trim());
   const partName = (id: string) => parts.find((x) => x.id === id)?.name ?? id;
   /** One click on a part: shown, or left for pupils to fill (the answers copy prints it). A blank has nothing to show. */
   function togglePart(id: string) {
@@ -529,7 +539,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                     examples={calculatorGallery}
                     active={active}
                     disabled={blocked}
-                    onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                    onUse={(resource, title) => accept({ e: resource, title, explanation: "" }, exampleStep(title))}
                     onWorked={(resource) => commit(resource, "use worked version")}
                   />
                 }
@@ -542,7 +552,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 redoLabel={redoStepName(history)}
                 resetStep={history.resetStep}
                 active={active}
-                onReset={() => replace(fresh(), "Reset the diagram?")}
+                onReset={() => accept({ e: fresh(), title: "Reset the diagram?", explanation: "" })}
                 resetDisabled={blocked}
                 exportDisabled={blocked || !!issue}
                 menuDisabled={blocked}
@@ -565,9 +575,15 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                   about: titleNote.item,
                   worked: worked.item,
                   both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                  svg: { action: () => downloadImage(displayed, "svg", view === "answer"), disabled: blocked || !!issue, success: "SVG download started." },
-                  png: { action: () => downloadImage(displayed, "png", view === "answer"), disabled: blocked || !!issue, success: "PNG download started." },
-                  pdf: { action: () => downloadImage(displayed, "pdf", view === "answer"), disabled: blocked || !!issue, success: "PDF download started." },
+                  svg: { action: () => downloadImage(e, "svg"), disabled: blocked || !!issue, success: "SVG download started." },
+                  png: { action: () => downloadImage(e, "png"), disabled: blocked || !!issue, success: "PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf"), disabled: blocked || !!issue, success: "PDF download started." },
+                  answers: {
+                    note: answersCopyNote(tally),
+                    svg: { action: () => downloadImage(forView(e, "answer", true), "svg", true), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                    png: { action: () => downloadImage(forView(e, "answer", true), "png", true), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                    pdf: { action: () => downloadImage(forView(e, "answer", true), "pdf", true), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                  },
                   save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                   open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                   link: { action: () => navigator.clipboard.writeText(calculatorLink(e, location.href)), disabled: blocked, success: "Editable link copied." },
@@ -599,7 +615,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                         <button
                           key={h.id}
                           type="button"
-                          className="calculator-hit"
+                          {...(({ className, ...ghost }) => ({ ...ghost, className: `calculator-hit ${className}` }))(pupilSpaceGhost(found.part.state === "hidden", !!found.part.text.trim()))}
                           aria-label={words}
                           aria-pressed={found.part.state !== "shown"}
                           disabled={blocked}
@@ -615,7 +631,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 zoom={zoom}
                 onZoom={setZoom}
                 scale={fitted.scale}
-                size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+                size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
                 status={shownMessage}
                 hint={<EditorHint tool="calculator-display">Click a line, number, power or key to leave it for pupils to fill.</EditorHint>}
               ></EditorFoot>
@@ -764,13 +780,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 consumeLink();
                 setPending(null);
               }}
-              onConfirm={() => {
-                if (busy || recovery !== null) return;
-                consumeLink();
-                commit(pending.e, stepName(pending.title));
-                setPending(null);
-                setView("pupil");
-              }}
+              onConfirm={() => accept(pending)}
             >
               <p>{pending.explanation}</p>
               <div className="ratio-import-preview" dangerouslySetInnerHTML={{ __html: renderSvg(pending.e) }} />
