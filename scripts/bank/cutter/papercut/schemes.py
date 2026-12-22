@@ -63,7 +63,7 @@ def tables(doc):
                 continue
             row_top = below[0][1] - 4
             body = [w for w in words if (top or row_top) < w[1] < nxt - 2 and w[1] < page.rect.height - 60]
-            last = max(w[3] for w in body)
+            last = max(min(w[3], w[1] + 16) for w in body)  # maths fonts report boxes far taller than the glyphs
             lo = (top or row_top) + 20
             grew = True
             while grew:  # pictures in a row (ticked shapes, example patterns) reach below its words
