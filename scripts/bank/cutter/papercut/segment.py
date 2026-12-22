@@ -24,6 +24,18 @@ FURNITURE = re.compile(r'^(DO NOT WRITE IN THIS AREA|\.+|_+|Turn over|BLANK PAGE
                        r'Write your answers in the spaces provided\.?|TOTAL FOR (PAPER|TASK).*)$', re.I)
 
 
+def lead_start(rows, k, floor):
+    """Index just above the rows printed over question start k that belong to it (superscripts, a
+    lead-in like "Ask your teacher for some counters."): the previous question ends there."""
+    j = k
+    while j - 1 > floor and rows[j - 1]['page'] == rows[k]['page'] and rows[j]['bbox'][1] - rows[j - 1]['bbox'][3] < 20:
+        t = rows[j - 1]['text'].strip()
+        if FURNITURE.match(t) or HEADING.match(t) or boundary(rows[j - 1]) or rows[j - 1]['total'] or rows[j - 1]['mark']:
+            break
+        j -= 1
+    return j - 1
+
+
 def boundary(r):
     return bool(r.get('part_total') or r.get('paper_total'))
 
@@ -72,11 +84,14 @@ def cut(paper, first_page=None):
             if uses_totals:
                 flags.append('no "Total for Question" line found')
             end = stop - 1
+            if si + 1 < len(starts):
+                # without a Total line, the next question's superscripts and lead-in are not ours
+                end = min(end, lead_start(rows, starts[si + 1][0], k))
             while end > k and (FURNITURE.match(rows[end]['text'].strip()) or boundary(rows[end])):
                 end -= 1
         # rows just above the start row (numerators, superscripts, roots) belong to this question
         k0 = k
-        while k0 - 1 >= 0 and rows[k0 - 1]['page'] == rows[k]['page'] and not rows[k0 - 1]['total'] \
+        while k0 - 1 > prev_end and rows[k0 - 1]['page'] == rows[k]['page'] and not rows[k0 - 1]['total'] \
                 and rows[k]['bbox'][1] - rows[k0 - 1]['bbox'][3] < 4 and rows[k0 - 1]['bbox'][1] > rows[k]['bbox'][1] - 25:
             k0 -= 1
         # a lead-in printed above the number ("Ask your teacher for some counters.") belongs to this question
@@ -99,18 +114,19 @@ def cut(paper, first_page=None):
             flags.append(f'grey marks {marks} do not add up to the total {rows[end]["total"][1]}')
         labels = []
         letter = ''
+        fx0 = paper['pages'][rows[k]['page'] - 1]['frame'][0]  # label positions measured from the page frame
         for j in range(k, end + 1):
             t = rows[j]['text']
             if j == k:
                 t = QSTART.sub('', t, count=1).strip()
             m = LETTER.match(t)
-            if m and rows[j]['x0first'] < 140:
+            if m and rows[j]['x0first'] - fx0 < 105:
                 letter = m.group(2)
                 lab = letter + (f'({m.group(3)})' if m.group(3) else '')
                 labels.append((j, lab))
                 continue
             m = ROMANL.match(t)
-            if m and rows[j]['x0first'] < 160:
+            if m and rows[j]['x0first'] - fx0 < 125:
                 lab = (letter + f'({m.group(2)})') if letter else m.group(2)
                 # a bare letter label immediately followed by (i): the letter row has no mark -> replace
                 if labels and labels[-1][1] == letter and not any(rows[x]['mark'] for x in range(labels[-1][0], j)):
@@ -135,7 +151,7 @@ def cut(paper, first_page=None):
         if labels:
             if labels[0][0] > k:
                 q['stem'] = [[rows[k0]['id'], rows[labels[0][0] - 1]['id']]]
-            prev_end = None
+            part_end = None
             for li, (j, lab) in enumerate(labels):
                 last = li + 1 == len(labels)
                 nxt = labels[li + 1][0] if not last else end
@@ -144,6 +160,8 @@ def cut(paper, first_page=None):
                     if rows[x]['mark']:
                         mk = x
                 shared = False
+                if last and rows[end]['total'] is None:
+                    mk = end  # no Total line: working space and answer lines after the mark stay with the last part
                 if mk is None:
                     nl = labels[li + 1][1] if not last else ''
                     if '(' in lab and '(' in nl and nl.split('(')[0] == lab.split('(')[0]:
@@ -151,7 +169,7 @@ def cut(paper, first_page=None):
                     else:
                         flags.append(f'part {lab} has no grey mark')
                     mk = nxt - 1
-                first = j if prev_end is None else prev_end + 1
+                first = j if part_end is None else part_end + 1
                 if li == 0:
                     first = k0 if j == k else j
                 ctx = ['stem'] if q['stem'] else []
@@ -169,10 +187,7 @@ def cut(paper, first_page=None):
                 need = sorted({c for c in ctx if c != 'stem'}) if NEEDS_ANSWER.search(txt) else []
                 q['parts'].append({'label': lab, 'ranges': [[rows[first]['id'], rows[mk]['id']]],
                                    'context': ctx, 'requires': need, **({'shared_mark': True} if shared else {})})
-                prev_end = mk
-            if rows[end]['total'] is None and end > prev_end:
-                # lines after the last mark in a paper without totals: printed working space, keep with the last part
-                pass
+                part_end = mk
         qs.append(q)
         prev_end = end
     found = {q['number'] for q in qs}

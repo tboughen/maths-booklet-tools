@@ -17,7 +17,7 @@ For each paper it writes DIR/<id>/:
                    for the model reviewer. Put its answer.json back with --answer and run again.
 Originals and cuts never go into either repository. See docs/content/PAPER-CUTTER.md.
 """
-import argparse, json, os, shutil, sys, tempfile, time
+import argparse, json, os, re, shutil, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +33,9 @@ from papercut.layers import strip
 from papercut.review import write_packet, apply_answer
 from papercut.sheet import write_sheet
 from papercut import catalogue as catmod
+
+
+ID_RE = re.compile(r'[A-Za-z0-9_-]+')
 
 
 def parse_pages(s, n):
@@ -64,14 +67,17 @@ def run(job, out, assets=True):
     t0 = time.time()
     pid = job['id']
     od = os.path.join(out, pid)
+    if not ID_RE.fullmatch(pid) or os.path.dirname(os.path.realpath(od)) != os.path.realpath(out):
+        raise ValueError(f'paper id {pid!r}: use letters, digits, _ and - only')
     os.makedirs(od, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         path = prepare(job['src'], job.get('pages'), work)
         doc = pymupdf.open(path)
         paper = extract(doc)
         spec = segment(paper, first_page=job.get('first_page'))
-        if job.get('answer') and os.path.exists(job['answer']):
-            spec = apply_answer(spec, json.load(open(job['answer'])))
+        if job.get('answer'):
+            with open(job['answer']) as f:  # a given answer that is missing is an error, not skipped
+                spec = apply_answer(spec, json.load(f))
         for n, extra in (job.get('overrides') or {}).items():
             for q in spec['questions']:
                 if q['number'] == int(n):
@@ -140,20 +146,41 @@ def main():
     ap.add_argument('--no-assets', action='store_true', help='crops and checks only (fastest)')
     a = ap.parse_args()
     if a.jobs:
-        jobs = json.load(open(a.jobs))
+        with open(a.jobs) as f:
+            jobs = json.load(f)
+        base = os.path.dirname(os.path.abspath(a.jobs))
         for j in jobs:
             j.setdefault('catalogue', a.catalogue)
+            for k in ('src', 'answer', 'catalogue'):  # paths in jobs.json are relative to it
+                if j.get(k) and not os.path.isabs(j[k]):
+                    j[k] = os.path.join(base, j[k]) if k != 'catalogue' or j[k] != a.catalogue else j[k]
     else:
         if not (a.src and a.id):
             ap.error('give SRC.pdf and --id, or --jobs')
         jobs = [{'src': a.src, 'id': a.id, 'pages': a.pages, 'first_page': a.first_page, 'answer': a.answer, 'catalogue': a.catalogue,
                  'codes': json.load(open(a.codes)) if a.codes else None}]
+    ids = [j['id'] for j in jobs]
+    dup = sorted({i for i in ids if ids.count(i) > 1})
+    if dup:
+        ap.error(f'paper ids used twice: {dup}')
+    for j in jobs:
+        if j.get('answer') and not os.path.exists(j['answer']):
+            ap.error(f"{j['id']}: answer file not found: {j['answer']}")
+    os.makedirs(a.out, exist_ok=True)
+    failed = 0
     with ProcessPoolExecutor(max_workers=min(a.workers, len(jobs))) as ex:
-        futs = [ex.submit(run, j, a.out, not a.no_assets) for j in jobs]
-        for f in futs:
-            s = f.result()
+        futs = [(j['id'], ex.submit(run, j, a.out, not a.no_assets)) for j in jobs]
+        for pid, f in futs:
+            try:
+                s = f.result()
+            except Exception as e:  # one bad paper does not stop the batch
+                failed += 1
+                print(f'{pid}: FAILED {e!r}')
+                continue
             print(f"{s['paper']}: {s['questions']} questions, {s['parts']} parts, {s['stems']} stems; "
                   f"review {s['flagged_questions'] or 'none'}; paper flags {len(s['paper_flags'])}; {s['seconds']} s")
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

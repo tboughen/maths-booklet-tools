@@ -31,6 +31,9 @@ papers and their mark schemes in one PDF). Each paper gets `<out>/<id>/`:
 
 ## Review loop
 
+Only flags a line-range answer can fix go to the reviewer. Margin, edge and lost-ink flags are for a
+person on the contact sheet, and a question already reviewed is never sent again.
+
 1. Run the cutter. Unflagged questions are done.
 2. A reviewer (a subagent or Claude itself) reads `review/TASK.md` and writes `answer.json` with the
    corrected line ranges, only for the flagged questions.
@@ -69,11 +72,11 @@ lost-lines fault) is caught as it happens.
 
 - Regression: 10 GCSE papers already in the bank (June 2019 all six, November 2018 1F and 3H, June 2024
   1F and 1H) cut by code alone, compared with the reviewed November cut: 500 of 500 units agree within
-  3 pt (`compare.py`). Three of the 252 questions were flagged for review (the old way sent all 252, with every page image, to Opus).
+  3 pt (`compare.py`). No question needed the model reviewer (the old way sent all 252, with every page image, to Opus); three had margin or edge notes for a person on the contact sheet.
 - ELC: all 110 test questions of the specimen set and sample assessments, and the 10 task questions,
   cut by code; the only flags are task questions that may need the question before.
-- A level June 2024 Paper 1 and Paper 3 (Statistics): 21 questions, 58 parts, 14 stems; one question
-  flagged (a numerator touching the top edge of its part).
+- A level June 2024 Paper 1 and Paper 3 (Statistics): 21 questions, 58 parts, 14 stems; none for the reviewer, one
+  edge note (a numerator touching the top of its part).
 - Speed: 6–10 s for a GCSE paper (20–28 s for the larger 2024 files), about 4 papers at once. The old
   per-letter redaction took over 50 s a paper.
 

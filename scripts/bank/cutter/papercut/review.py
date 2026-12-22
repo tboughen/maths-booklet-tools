@@ -6,6 +6,9 @@ from PIL import Image
 from .common import write_json, write_text
 from .extract import lines_text
 
+# flags a line-range answer cannot fix: a person looks at these on the contact sheet
+GEOMETRY_ONLY = re.compile(r'uneven margin|dark line on|served PDF lost|drawing cut by edge|page furniture inside')
+
 PROMPT = '''# Check the cut of flagged questions
 
 Code has already cut this paper. The questions below were flagged (reasons in `flags`). For each one, look
@@ -31,7 +34,9 @@ def write_packet(P, spec, flags, outdir, zoom=1.0):
     def qnum(k):
         m = re.match(r'^Q(\d+)', k)
         return int(m.group(1)) if m else None
-    nums = sorted({qnum(k) for k in flags if qnum(k) is not None})
+    reviewed = {q['number'] for q in spec['questions'] if q.get('reviewed')}
+    nums = sorted({qnum(k) for k, v in flags.items() if qnum(k) is not None and qnum(k) not in reviewed
+                   and any(not GEOMETRY_ONLY.search(f) for f in v)})
     if not nums:
         return []
     os.makedirs(outdir, exist_ok=True)
