@@ -296,7 +296,7 @@ export const examples: {
       d.dims = [
         dim("sl", "l", "kt", v("8 m"), {
           kind: "arrow",
-          offset: 3,
+          offset: 8,
           side: "left",
         }),
         dim("dk", "l", "r", v("2.2 m"), { kind: "arrow", gap: true }),
