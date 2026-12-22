@@ -13,7 +13,7 @@
  * function names (sin) stay upright. A power other than 2 or 3 keeps its caret (x^4), because
  * Inter holds no other superscript digits.
  */
-import { COLUMN_VECTOR, FRACTION } from "./text";
+import { COLUMN_VECTOR, FRACTION, pupilBoxes } from "./text";
 import { advance } from "./metrics";
 import { UPRIGHT, WORDS } from "./prose-words";
 
@@ -125,7 +125,7 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
  * (vec{CA}), square roots (sqrt{43.56}, whose radicand styles its own letters) and line breaks (br{}): their letters are
  * left as they are.
  */
-const PROTECTED = new RegExp(`(\\*\\*.+?\\*\\*|\\*.+?\\*|${FRACTION.source}|${COLUMN_VECTOR.source}|(?<![A-Za-z])\\\\?(?:dot|vec|sqrt)\\{[^{}]{1,16}\\}|(?<![A-Za-z])\\\\?br\\{\\})`, "g");
+const PROTECTED = new RegExp(`(\\*\\*.+?\\*\\*|\\*.+?\\*|${FRACTION.source}|${COLUMN_VECTOR.source}|(?<![A-Za-z])\\\\?(?:dot|vec|sqrt)\\{[^{}]{1,16}\\}|(?<![A-Za-z])\\\\?box\\{[^{}]{0,3}\\}|(?<![A-Za-z])paren\\{[^{}]{1,25}\\}|(?<![A-Za-z])\\\\?br\\{\\})`, "g");
 
 /** Web addresses print exactly as typed. */
 const ADDRESS = /(?:https?:\/\/|www\.)\S+/g;
@@ -293,6 +293,23 @@ export function typesetForPrint<T extends { document: { notation?: string } }>(r
   if (printed.has(resource)) return resource;
   // Plain text is printed as typed, except that its line breaks never read badly (keepTogether).
   const copy = { ...resource, document: typesetValue(resource.document, "", resource.document.notation === "maths") as T["document"] };
+  printed.add(copy);
+  return copy;
+}
+
+function emptyBoxes(v: unknown, key = ""): unknown {
+  if (typeof v === "string") return pupilBoxes(v);
+  if (Array.isArray(v)) return v.map((x) => emptyBoxes(x, key));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "diagram" ? x : emptyBoxes(x, k)]));
+  return v;
+}
+/**
+ * The copy a view prints: on the pupil copy every answer box (box{<}) is emptied, so its saved symbol prints on the
+ * answers copy only, wherever the box is (text, a table cell, an option). A document with no box is returned unchanged.
+ */
+export function boxesForView<T extends { document: unknown }>(resource: T, view: string | undefined): T {
+  if (view === "answers" || !JSON.stringify(resource.document).includes("box{")) return resource;
+  const copy = { ...resource, document: emptyBoxes(resource.document) as T["document"] };
   printed.add(copy);
   return copy;
 }

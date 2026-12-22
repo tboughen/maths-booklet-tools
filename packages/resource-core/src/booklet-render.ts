@@ -1,4 +1,4 @@
-import { typesetForPrint } from "./typeset";
+import { boxesForView, typesetForPrint } from "./typeset";
 import { answerRule, at, card, countSpaces, fixedWidth, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, items, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
 import type { Card, Item, Leaf } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
@@ -1770,7 +1770,8 @@ export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, 
   return withProfile(saved, () => planBookletSized(saved, options));
 }
 function planBookletSized(saved: Booklet, options: Pick<BookletRenderOptions, "numbering" | "view" | "style" | "natural">): BookletPlan {
-  const booklet = typesetForPrint(saved);
+  // An answer box's saved symbol prints on the answers copy only.
+  const booklet = boxesForView(typesetForPrint(saved), options.view);
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
   const ctx: BCtx = { st, view: options.view ?? "pupil", diagrams: 0, issues: [], where: { lesson: 0 }, maths: booklet.document.notation === "maths" };
@@ -1890,7 +1891,8 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
   return withProfile(saved, () => renderBookletSized(saved, options));
 }
 function renderBookletSized(saved: Booklet, options: BookletRenderOptions): RenderedBooklet {
-  const booklet = typesetForPrint(saved);
+  // An answer box's saved symbol prints on the answers copy only.
+  const booklet = boxesForView(typesetForPrint(saved), options.view);
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
   const view = options.view ?? "pupil";
@@ -2175,7 +2177,8 @@ export const GAP_LIMIT = 20;
  * Word file are drawn from. Spare height already given to working and drawing spaces is not empty.
  */
 export function bookletGaps(saved: Booklet, options: Pick<BookletRenderOptions, "numbering" | "view" | "style"> = {}, limit: number = GAP_LIMIT): BookletGap[] {
-  const booklet = typesetForPrint(saved);
+  // An answer box's saved symbol prints on the answers copy only.
+  const booklet = boxesForView(typesetForPrint(saved), options.view);
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
   const quiet: BCtx = { st, view: options.view ?? "pupil", diagrams: 0, issues: [], where: { lesson: 0 }, maths: doc.notation === "maths" };

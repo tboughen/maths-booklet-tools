@@ -1,4 +1,4 @@
-import { typesetForPrint } from "./typeset";
+import { boxesForView, typesetForPrint } from "./typeset";
 import { drawDiagram, svgSizeMm } from "../../diagram-core/src/registry";
 import { renderSvg as constructionSvg, type Envelope as ConstructionEnvelope } from "../../construction-core/src/index";
 import { answerLeaks } from "../../diagram-core/src/answer-leaks";
@@ -121,6 +121,20 @@ function para(source: string, width: number, ctx: AnyCtx, opts: { size?: number;
   return { h: lines.length * fh, svg, first: fb };
 }
 
+/**
+ * Problems with a table's own column widths (columnWidthsMm): wider than the card altogether, or a column narrower than
+ * its widest text (`natural`, with its padding). Shared by the SVG and Word writers.
+ */
+export function setWidthIssues(set: readonly number[], natural: readonly number[], w: number): string[] {
+  const out: string[] = [];
+  const sum = set.reduce((a, b) => a + b, 0);
+  if (sum > w + 0.01) out.push(`A table's column widths add up to ${n(sum)} mm, but the card has ${n(w)} mm. Narrow the columns or give the table a wider card; type is never shrunk to fit.`);
+  natural.forEach((need, j) => {
+    if (set[j] !== undefined && set[j] + 0.01 < need) out.push(`Table column ${j + 1} is ${n(set[j])} mm wide but its text needs ${n(need)} mm. Widen it in columnWidthsMm.`);
+  });
+  return out;
+}
+
 function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): Frag {
   const size = S.body;
   const cardW = w;
@@ -147,12 +161,15 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5,
   );
   const total = natural.reduce((a, b) => a + b, 0);
-  if (total > w + 0.01) issue(ctx, `A table needs ${n(total - w)} mm more width than the column has.`);
+  // columnWidthsMm: the teacher's own widths, exactly; each problem is reported, never shrunk away.
+  const set = item.columnWidthsMm;
+  if (set) for (const message of setWidthIssues(set, natural, w)) issue(ctx, message);
+  else if (total > w + 0.01) issue(ctx, `A table needs ${n(total - w)} mm more width than the column has.`);
   const roomy = natural.map((v) => Math.max(v, 14));
   // A table keeps its natural width (cells at least 14 mm), every cell centred, on worksheets as
   // in booklets (Tim, 16 Nov 2026); only a table too wide for that is stretched to the column.
-  const compact = roomy.reduce((a, b) => a + b, 0) <= w;
-  const widths = compact ? roomy : natural.map((v) => (v * w) / total);
+  const compact = set ? true : roomy.reduce((a, b) => a + b, 0) <= w;
+  const widths = set ? head.map((_, j) => set[j] ?? 14) : compact ? roomy : natural.map((v) => (v * w) / total);
   w = compact ? roomy.reduce((a, b) => a + b, 0) : w;
   const xs = widths.map((_, j) => widths.slice(0, j).reduce((a, b) => a + b, 0));
   // Tally marks are never squeezed: a column stretched narrower than its marks is reported.
@@ -268,8 +285,9 @@ export function vectorAnswerLayout(l: Extract<Leaf, { type: "answerLine" }>, wid
   const v = l.vector ?? { top: "", bottom: "" };
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
-  const answerW = Math.max(...[v.top, v.bottom].map((a) => (a.trim() ? widthOf(vectorEntry(a)) : 0))) * (l.given ? 1 : ANSWER_SCALE);
-  const blank = Math.max(VECTOR_ANSWER.blank, answerW ? answerW + 4 : 0);
+  // A blank entry (empty or null) prints an empty dotted blank in both copies.
+  const answerW = Math.max(...[v.top ?? "", v.bottom ?? ""].map((a) => (a.trim() ? widthOf(vectorEntry(a)) : 0))) * (l.given ? 1 : ANSWER_SCALE);
+  const blank = Math.max(l.blankMm ?? VECTOR_ANSWER.blank, answerW ? answerW + 4 : 0);
   return { pre, post, blank, width: pre + 2 * VECTOR_ANSWER.side + blank + post };
 }
 
@@ -277,7 +295,7 @@ export function vectorAnswerLayout(l: Extract<Leaf, { type: "answerLine" }>, wid
 export function answerNeed(l: Extract<Leaf, { type: "answerLine" }>, maths: boolean) {
   const widthOf = (s: string) => (maths ? lineWidth(parseRuns(stackAnswerText(s), "regular", true), S.body) : plainWidth(s, S.body));
   if (l.vector) return vectorAnswerLayout(l, widthOf).width;
-  if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix).width;
+  if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix, l.blankMm).width;
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
   return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) * (l.given ? 1 : ANSWER_SCALE) + 2 : 0);
@@ -336,7 +354,7 @@ function vectorRow(l: Extract<Leaf, { type: "answerLine" }>, w: number, ctx: Any
     `<path d="M ${n(x)} ${n(V.hi)} Q ${n(x - dir * 3.2)} ${n(mid)} ${n(x)} ${n(V.lo)}" fill="none" stroke="${ctx.st.ink}" stroke-width="0.35"/>`;
   out.push(`<g data-answer="vector">${bracket(left + 2.4, 1)}${bracket(right - 2.4, -1)}`);
   const show = ctx.view === "answers" || !!l.given;
-  for (const [y, entry] of [[V.top, l.vector?.top ?? ""], [V.bottom, l.vector?.bottom ?? ""]] as const) {
+  for (const [y, entry] of [[V.top, l.vector?.top ?? ""], [V.bottom, l.vector?.bottom ?? ""]] as [number, string][]) {
     out.push(answerRule(x1, x2, y, ctx.st.ink));
     if (show && entry.trim())
       out.push(textSvg(runsOf(vectorEntry(entry)), (x1 + x2) / 2, y - 1.4 - (answerHasFraction(entry, maths) ? FRAC_ANSWER_RAISE : 0), size, l.given ? ctx.st.ink : ctx.st.answer, "middle"));
@@ -405,7 +423,7 @@ function frameSvg(l: Extract<Leaf, { type: "answerLine" }>, x0: number, base: nu
   const maths = !!ctx.maths;
   const runsOf = (s: string) => parseRuns(maths ? stackAnswerText(s) : s, "regular", maths);
   const widthOf = (s: string) => (maths ? lineWidth(runsOf(s), size) : plainWidth(s, size));
-  return answerFrame(widthOf, l.prefix, l.blanks ?? [], l.suffix)
+  return answerFrame(widthOf, l.prefix, l.blanks ?? [], l.suffix, l.blankMm)
     .pieces.map((p) => {
       if (p.kind === "text") return textSvg(runsOf(p.text), x0 + p.x, base, size, ctx.st.ink);
       const line = answerRule(x0 + p.x, x0 + p.end, base + 0.8, ctx.st.ink);
@@ -1062,7 +1080,8 @@ export function missingGlyphIssues(resource: Resource): Issue[] {
 }
 
 export function renderResource(saved: Resource, options: RenderOptions = {}): Rendered {
-  const resource = typesetForPrint(saved);
+  // An answer box's saved symbol prints on the answers copy only.
+  const resource = boxesForView(typesetForPrint(saved), options.view);
   const doc = resource.document;
   const st = styles[options.style ?? "mathsdock"];
   const ctx: Ctx<{ side: number; column: number; question?: number }> = {

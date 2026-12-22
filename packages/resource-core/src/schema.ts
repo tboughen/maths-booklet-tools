@@ -120,7 +120,13 @@ const answerLine = z
      * answers, printed in the brackets only in the answers view (or in ink with given). With right: true the frame sits at
      * the card's right margin. Not with blanks, answer or inline.
      */
-    vector: z.object({ top: text(20).default(""), bottom: text(20).default("") }).strict().optional(),
+    vector: z.object({ top: text(20).nullable().default(""), bottom: text(20).nullable().default("") }).strict().optional(),
+    /**
+     * The length of each blank in mm (10 to 80) in an answer frame (blanks) or a column-vector answer (vector), in place
+     * of the 20 mm frame blank or 16 mm vector blank; a blank is still longer if its saved answer needs it. A blank's own
+     * widthMm overrides it. Omitted, frames print exactly as before.
+     */
+    blankMm: z.number().min(10).max(80).optional(),
     /**
      * An answer frame: two or more short blanks (20 mm each) on one left-aligned line, with fixed
      * text before, between and after them, in place of one long line. The prefix comes before the
@@ -129,7 +135,16 @@ const answerLine = z
      * Each blank's saved answer prints only in the answers view; leave answer empty.
      */
     blanks: z
-      .array(z.object({ before: text(20).default(""), answer: text(40).default("") }).strict())
+      .array(
+        z
+          .object({
+            before: text(20).default(""),
+            answer: text(40).default(""),
+            /** This blank's length in mm (10 to 80), in place of the frame's blankMm or 20 mm. */
+            widthMm: z.number().min(10).max(80).optional(),
+          })
+          .strict(),
+      )
       .min(2)
       .max(4)
       .optional(),
@@ -138,6 +153,8 @@ const answerLine = z
   .superRefine((l, ctx) => {
     if (l.blanks && l.answer)
       ctx.addIssue({ code: "custom", path: ["answer"], message: "An answer frame keeps a saved answer in each of its blanks; leave answer empty." });
+    if (l.blankMm !== undefined && !l.blanks && !l.vector)
+      ctx.addIssue({ code: "custom", path: ["blankMm"], message: "blankMm sets the blanks of an answer frame (blanks) or a column-vector answer (vector); use widthMm for a right-hand line." });
     if (l.vector && (l.blanks || l.answer || l.inline))
       ctx.addIssue({ code: "custom", path: ["vector"], message: "A column-vector answer keeps its saved answers in vector.top and vector.bottom, on a row of its own: leave answer and blanks out and inline off." });
   });
@@ -157,8 +174,13 @@ const leafItems = [
        * same cell states as any row: a table of values along the page (P11) whose x row holds
        * blanks or hidden answers.
        */
-      columns: z.array(text(40)).min(2).max(6).optional(),
-      rows: z.array(z.array(cellSchema).min(2).max(6)).min(1).max(12),
+      columns: z.array(text(40)).min(1).max(10).optional(),
+      rows: z.array(z.array(cellSchema).min(1).max(10)).min(1).max(12),
+      /**
+       * Each column's width in mm (6 to 160), one a column, in place of the natural widths. The table must fit its card:
+       * a table wider than the card, or a column narrower than its text, is reported (type is never shrunk).
+       */
+      columnWidthsMm: z.array(z.number().min(6).max(160)).min(1).max(10).optional(),
       /** "centre" centres the table across the card (a table keeps its natural width). */
       align,
       /** true prints the first row as an ordinary row: no shading and no bold, as a plain exam-paper table. */
@@ -173,6 +195,8 @@ const leafItems = [
         if (r.length > want)
           ctx.addIssue({ code: "custom", path: ["rows", i], message: `This row has ${r.length} cells but the table has ${want} columns.` });
       });
+      if (t.columnWidthsMm && t.columnWidthsMm.length !== want)
+        ctx.addIssue({ code: "custom", path: ["columnWidthsMm"], message: `columnWidthsMm gives ${t.columnWidthsMm.length} widths but the table has ${want} columns: give one width a column.` });
     }),
   z
     .object({

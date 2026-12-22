@@ -1,8 +1,8 @@
-import { typesetForPrint } from "./typeset";
+import { boxesForView, typesetForPrint } from "./typeset";
 import { zipSync, strToU8 } from "fflate";
 import { MATHS_FONT, MATHS_SCALE } from "./metrics";
 import { drawDiagram } from "../../diagram-core/src/registry";
-import { vectorAnswerLayout, vectorEntry, VECTOR_ANSWER, answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
+import { setWidthIssues, vectorAnswerLayout, vectorEntry, VECTOR_ANSWER, answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
 import { tallyColumnRoom, tallyCount, tallyPicture, tallyWidth } from "./tally";
 import { diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
@@ -152,7 +152,7 @@ export const tab = (o: RunStyle = {}) => `<w:r>${rPr(o)}<w:tab/></w:r>`;
  * editor. Its parts are "normal text" in the sheet's own font (Inter), not Cambria Math, so the
  * digits match the rest of the sheet; letters are italic, as in the SVG pages.
  */
-function fraction(f: { num: string; den: string; vector?: true }, o: RunStyle, display = false, bold = false): string {
+function fraction(f: { num: string; den: string; vector?: true; paren?: true }, o: RunStyle, display = false, bold = false): string {
   // Word sets an in-line fraction's parts smaller than the text; the parts are enlarged by the
   // same factor so they print at body size, as the layout measured them. An equation alone in its
   // paragraph is display maths, which Word prints at full size, so it is not enlarged (R25).
@@ -166,6 +166,8 @@ function fraction(f: { num: string; den: string; vector?: true }, o: RunStyle, d
   // A column vector ([3;−2]) is a fraction with no bar inside round brackets, as Word's own equation editor makes it.
   if (f.vector)
     return `<m:oMath>${pad}<m:d><m:e><m:f><m:fPr><m:type m:val="noBar"/></m:fPr><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f></m:e></m:d>${pad}</m:oMath>`;
+  // paren{3/4}: the fraction inside Word's own growing round brackets.
+  if (f.paren) return `<m:oMath>${pad}<m:d><m:e><m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f></m:e></m:d>${pad}</m:oMath>`;
   return `<m:oMath>${pad}<m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f>${pad}</m:oMath>`;
 }
 /**
@@ -187,6 +189,12 @@ function mathPieces(pieces: Piece[], o: RunStyle, bold: boolean): string {
   }
   return out;
 }
+/**
+ * An answer box (box{} or box{<}) as a Word equation border box round three spaces, or round its saved symbol in the answer
+ * style (renderers empty every box on the pupil copy first, so a symbol here is the answers copy's).
+ */
+const answerBox = (r: Run, o: RunStyle) =>
+  `<m:borderBox><m:e><m:r><m:rPr><m:nor/></m:rPr>${rPr(r.text.trim() ? { sizeMm: o.sizeMm, color: ANSWER_INK } : { sizeMm: o.sizeMm, color: o.color })}<m:t xml:space="preserve">${x(r.text.trim() ? `\u2009${r.text.trim()}\u2009` : "\u2002\u2002\u2002")}</m:t></m:r></m:e></m:borderBox>`;
 /** A square root in running text (sqrt{43.56}) as a Word radical. */
 const radical = (r: Run, o: RunStyle) => mathPieces(fracPieces(ROOT_OPEN + r.text + ROOT_CLOSE), o, !!o.bold || r.style === "bold");
 /**
@@ -210,6 +218,8 @@ const wordRuns = (parsed: Run[], o: RunStyle, display: boolean) =>
         ? `<m:oMath>${accent(r, { ...o, bold: o.bold || r.style === "bold", maths: r.style === "maths" })}</m:oMath>`
         : r.root
         ? `<m:oMath>${radical(r, o)}</m:oMath>`
+        : r.box
+        ? `<m:oMath>${answerBox(r, o)}</m:oMath>`
         : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub }),
     )
     .join("");
@@ -252,6 +262,8 @@ function mathRuns(source: string, o: RunStyle, boxed: boolean): string {
         ? accent(r, { ...o, bold: o.bold || r.style === "bold", maths: r.style === "maths" })
         : r.root
         ? radical(r, o)
+        : r.box
+        ? answerBox(r, o)
         : `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub })}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r>`,
     )
     .join("");
@@ -412,7 +424,7 @@ export function drawingRun(drawn: { svg: string; widthMm: number; heightMm: numb
 
 /** Flowing question text: maths notation applies, and a paragraph holding a fraction may grow. */
 const mt = (source: string, ctx: WordCtx, o: RunStyle = {}, base: Run["style"] = "regular") => runs(source, o, base, ctx.maths);
-const grows = (ctx: WordCtx, ...sources: string[]) => !!ctx.maths && sources.some((t) => parseRuns(t, "regular", true).some((r) => r.frac));
+const grows = (ctx: WordCtx, ...sources: string[]) => !!ctx.maths && sources.some((t) => parseRuns(t, "regular", true).some((r) => r.frac || r.box));
 
 type Block = string;
 /** Joins blocks with exact gaps; adjacent tables are always separated by a paragraph. */
@@ -458,7 +470,7 @@ function answerCells(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, 
       // An answer frame as on the SVG page: each fixed text in its own cell (its gap as a left
       // margin), each blank a bottom-bordered cell holding its saved answer centred (answers copy
       // only), then the rest of the slot empty.
-      const f = answerFrame(widthOf, l.prefix, l.blanks, l.suffix);
+      const f = answerFrame(widthOf, l.prefix, l.blanks, l.suffix, l.blankMm);
       if (f.width > slot + 0.01) ctx.issues.push({ ...ctx.where, message: `An answer frame needs ${Math.round((f.width - slot) * 100) / 100} mm more width than its row has. Give it a row of its own or a wider column.` });
       const add = (width: number, content: string, o: Partial<CellOpts> = {}) => {
         if (width <= 0.01) return;
@@ -563,12 +575,15 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
   // A tally column keeps room for its widest marks, and at least TALLY_ROOM strokes where pupils draw, as on the SVG page.
   const natural = head.map((h, j) => Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5);
   const total = natural.reduce((a, b) => a + b, 0);
-  if (total > w + 0.01) ctx.issues.push({ ...ctx.where, message: `A table needs ${Math.round((total - w) * 100) / 100} mm more width than the column has.` });
+  // columnWidthsMm: the teacher's own widths, exactly, as on the SVG page.
+  const set = item.columnWidthsMm;
+  if (set) for (const message of setWidthIssues(set, natural, w)) ctx.issues.push({ ...ctx.where, message });
+  else if (total > w + 0.01) ctx.issues.push({ ...ctx.where, message: `A table needs ${Math.round((total - w) * 100) / 100} mm more width than the column has.` });
   // A table keeps its natural width (cells at least 14 mm), every cell centred, as the SVG layout
   // does; only a table too wide for that is stretched to the column.
   const roomy = natural.map((v) => Math.max(v, 14));
-  const compact = roomy.reduce((a, b) => a + b, 0) <= w;
-  const widths = compact ? roomy : natural.map((v) => (v * w) / total);
+  const compact = set ? true : roomy.reduce((a, b) => a + b, 0) <= w;
+  const widths = set ? head.map((_, j) => set[j] ?? 14) : compact ? roomy : natural.map((v) => (v * w) / total);
   const rule = { color: st.rule, width: 0.35 };
   const border = { top: rule, left: rule, bottom: rule, right: rule };
   const rowXml = (texts: { text: string; bold?: boolean; color?: string; tally?: boolean; hidden?: boolean }[], h: number, head: boolean) =>
@@ -1088,8 +1103,9 @@ function stylesXml(st: HouseStyle): string {
 
 /** The Word file for one view of a worksheet. */
 export async function writeWorksheetDocx(saved: Resource, options: DocxOptions): Promise<RenderedDocx> {
-  const resource = typesetForPrint(saved);
   const view = options.view ?? "pupil";
+  // An answer box's saved symbol prints on the answers copy only.
+  const resource = boxesForView(typesetForPrint(saved), view);
   const st = styles.mathsdock;
   // The SVG layout's own checks come first: Word output never hides a problem the pages have.
   const issues = [...renderResource(resource, { view }).issues];
