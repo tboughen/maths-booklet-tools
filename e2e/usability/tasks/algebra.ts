@@ -56,12 +56,11 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
     pupilHas: ["+5", "-2"],
     async run(n) {
       const p = n.page;
+      // Type the maths (wave B): the question sets up the headings on request; the products stay blank.
       await n.type(p.getByRole("textbox", { name: "Question expression" }), "(x+5)(x-2)", "Question expression");
-      await n.key("Enter");
-      await editInPlace(n, /^Row 1, column 3: /, "+5");
-      await editInPlace(n, /^Row 3, column 1: /, "-2");
-      await n.check(p.getByRole("checkbox", { name: "Print question" }), "Print question");
-      await n.select(p.getByRole("combobox", { name: "Answer lines" }), { label: "1 line" }, "Answer lines: 1 line");
+      await n.click(p.getByRole("button", { name: /^Set up the grid from/ }), "Set up the grid from the question");
+      await n.click(p.getByRole("button", { name: "Print the question" }), "Print the question");
+      await n.click(p.getByRole("button", { name: "+ Answer line" }), "+ Answer line");
     },
   },
 
@@ -73,10 +72,8 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
     hiddenAnswer: "17",
     pupilHas: ["5", "× 3", "+ 2"],
     async run(n) {
-      await editInPlace(n, "Edit the start", "5");
-      await editInPlace(n, "Edit the box 1", "x3");
-      await editInPlace(n, "Edit the box 2", "+2");
-      await editInPlace(n, "Edit the end", "17");
+      // Type the maths (wave B): the whole machine in one line, then a double-click for the pupil space.
+      await n.type(n.page.getByRole("textbox", { name: "Type the machine" }), "5 -> x3 -> +2 -> 17", "Type the machine");
       await n.dblclick(n.page.getByRole("button", { name: /^Edit the end/ }), "double-click the end for a pupil space");
     },
   },
@@ -90,9 +87,9 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
     pupilHas: ["21"],
     async run(n) {
       const p = n.page;
+      // Type the maths (wave B): the question line typed once.
+      await n.type(p.getByRole("textbox", { name: "Type the question" }), "5x - 4 = 21", "Type the question");
       const items: [RegExp, string][] = [
-        [/^Edit the left side of the first line/, "5x - 4"],
-        [/^Edit the right side of the first line/, "21"],
         [/^Edit the left bubble of step 1/, "+4"],
         [/^Edit the right bubble of step 1/, "+4"],
         [/^Edit the left side of line 2/, "5x"],
@@ -101,7 +98,7 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
       for (const [name, v] of items) {
         await editInPlace(n, name, v);
       }
-      for (const [name] of items.slice(2)) {
+      for (const [name] of items) {
         await n.dblclick(p.getByRole("button", { name }), `double-click ${name.source} for a pupil space`);
       }
     },
@@ -120,7 +117,7 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.openFold("Expression and answer");
       await n.check(p.getByRole("checkbox", { name: "Expression under the tiles" }), "Expression under the tiles");
       await n.check(p.getByRole("checkbox", { name: /^Simplified answer/ }), "Simplified answer");
-      await n.click(p.getByRole("button", { name: "Collect like terms" }), "Collect like terms");
+      await n.click(p.getByRole("button", { name: "Collect like terms", exact: true }), "Collect like terms");
     },
   },
 
@@ -131,9 +128,8 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
     budget: 4,
     async run(n) {
       const p = n.page;
-      await n.select(p.getByRole("combobox", { name: "Arm 2: direction" }), { label: "Left" }, "Arm 2 grows Left");
-      await n.select(p.getByRole("combobox", { name: "Arm 2: starts at row" }), "0", "Arm 2 starts at row 0");
-      await n.select(p.getByRole("combobox", { name: "Arm 2: starts at column" }), "-1", "Arm 2 starts at column -1");
+      // A picture preset (wave B, ALG-14) instead of arms and coordinates.
+      await n.click(p.getByRole("button", { name: "Row growing at both ends" }), "Row growing at both ends");
     },
   },
 };

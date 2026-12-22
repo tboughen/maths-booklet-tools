@@ -45,22 +45,27 @@ import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
 import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
 import { editorLink, parseLink } from "./links";
-import { CellEditor } from "./CellEditor";
 import { OptionsBox } from "../site/OptionsBox";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
-import { LiveText } from "../site/LiveText";
 import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { Eye, Grid3X3, Ruler } from "lucide-react";
 import "./algebra-grid.css";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { TypeMathsCard } from "../function-machine/TypeMathsCard";
+import { LiveBoxField } from "../function-machine/LiveBoxField";
+import { formatQuestion, headingsMatch, readHeadings, setUpGrid, sizeForFactorising } from "./typeMaths";
+import "../function-machine/algebra-strand.css";
 import "../site/settings-kit.css";
 import { createHistory, handleUndoKeys, pushHistory, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:algebra-grid:v1");
+/** The Start from strip's pictures (campaign change 3); a first visit opens on the finished (x + 2)(x + 3) grid. */
+const START_FROM = ["algebra-plain-single", "algebra-plain-double", "algebra-plain-common-factor", "algebra-plain-quadratic", "algebra-signed", "algebra-numeric"];
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function initial() {
   let key = STORAGE,
@@ -140,14 +145,17 @@ export default function AlgebraGridPage({
   const [cellBox, setCellBox] = useState<{ r: number; c: number } | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [boxError, setBoxError] = useState("");
+  // What pupils saw of the cell when typing began: a pupil space retyped stays one (never read from the live cell).
+  const cellAtStart = useRef<{ hidden: boolean; omit: boolean } | null>(null);
   // A typed entry the box refused keeps it open until it is fixed or Escape puts the saved value back. A ref, because
   // a press elsewhere commits (on blur) and asks the box to close in the same moment.
-  const refused = useRef(false);
+  const refused = useRef(false),
+    questionRefused = useRef(false);
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
-  const [field, setField] = useState<{ key: string; value: string } | null>(null),
-    [questionEditor, setQuestionEditor] = useState(false),
-    [inputError, setInputError] = useState(""),
+  const [questionAnchor, setQuestionAnchor] = useState<HTMLElement | null>(null),
+    [hideFilled, setHideFilled] = useState(true),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope | null }>({ id: null, e: null }),
     [pending, setPending] = useState<Replacement | null>(null),
     [menu, setMenu] = useState<MenuKind | false>(false),
     [busy, setBusy] = useState(false),
@@ -158,14 +166,12 @@ export default function AlgebraGridPage({
     expected = useRef(startup.raw),
     linkSeen = useRef(""),
     blockedRef = useRef(false),
-    fieldRef = useRef(field),
     documentRef = useRef(e),
     activeRef = useRef(active);
-  fieldRef.current = field;
   documentRef.current = e;
   activeRef.current = active;
   const available = useResourceViewport(scroll);
-  const pendingInput = !!field || !!boxError,
+  const pendingInput = !!boxError,
     blocked =
       pendingInput || recovery !== null || conflict || busy || !!pending;
   blockedRef.current = blocked;
@@ -196,11 +202,11 @@ export default function AlgebraGridPage({
     const n = validate(next);
     documentHistory.commit(n, label);
   }
-  function change(fn: (n: Envelope) => void) {
+  function change(fn: (n: Envelope) => void, label?: string) {
     if (blocked) return;
     const n = structuredClone(e);
     fn(n);
-    commit(n);
+    commit(n, false, label);
   }
   function undo() {
     if (blockedRef.current) return;
@@ -290,6 +296,7 @@ export default function AlgebraGridPage({
   /** The live options box beside a cell: each change is one undo step, with no Apply. */
   function openCell(r: number, c: number, from?: HTMLElement) {
     if (blocked || refused.current) return;
+    setQuestionAnchor(null);
     setCellBox({ r, c });
     setBoxAnchor(from ?? document.querySelector<HTMLElement>(`.ag-editor [data-ag-cell="${r}-${c}"]`));
     setBoxError("");
@@ -301,6 +308,12 @@ export default function AlgebraGridPage({
     setBoxError("");
   }
   const cellName = (r: number, c: number) => `row ${r + 1}, column ${c + 1}`;
+  /** A cell typed in its box: live, one undo step per visit, Escape puts back exactly what the visit began with. */
+  function typeCell(r: number, c: number, text: string) {
+    const cell = d.rows[r].cells[c],
+      was = cellAtStart.current ?? { hidden: cell.hidden, omit: !!cell.omit };
+    live(setCell(e, r, c, text.trim() || null, was.hidden, was.omit), `edit ${cellName(r, c)}`);
+  }
   function editCell(r: number, c: number, text: string) {
     const cell = d.rows[r].cells[c];
     try {
@@ -337,43 +350,19 @@ export default function AlgebraGridPage({
     if (cell.value === null) return;
     setSees([{ r, c }], togglePupilSpace(cellSees(cell)), cellName(r, c));
   }
-  function startField(key: string, value: string) {
-    if (
-      busy ||
-      pending ||
-      recovery !== null ||
-      conflict ||
-      (field && field.key !== key)
-    )
-      return;
-    setField({ key, value });
-    setInputError("");
+  /** A change typed in a live field: validated here, so an unusable value throws its reason to the field. */
+  function live(next: Envelope, label: string) {
+    if (recovery !== null || conflict || busy || pending) throw Error("Finish the step in progress first.");
+    documentHistory.commit(validate(next), label);
+    setStartedFrom({ id: null, e: null });
   }
-  function applyField() {
-    if (!field || recovery !== null || conflict) return;
-    try {
-      const n = structuredClone(e),
-        value = field.value;
-      if (field.key === "expression") {
-        n.document.expression = value;
-        n.document.sourceId = null;
-      } else if (field.key === "size") {
-        if (!value.trim()) throw Error("Enter a cell size from 12 to 18 mm.");
-        commit(setSize(n, Number(value)));
-        setField(null);
-        return;
-      } else {
-        if (!value.trim())
-          throw Error("Enter a column width from 12 to 45 mm.");
-        const column = n.document.columns[Number(field.key.slice(7))];
-        column.widthMm = Number(value);
-        column.fixed = true;
-      }
-      commit(n);
-      cancelField();
-    } catch (err) {
-      setInputError(errorText(err));
-    }
+  /** The question as typed, printed as a paper prints it (ALG-21). */
+  function typeQuestion(text: string) {
+    if (text.length > 160) throw Error("Use at most 160 characters for the question.");
+    const n = structuredClone(e);
+    n.document.expression = formatQuestion(text, d.mode);
+    n.document.sourceId = null;
+    live(n, "type the question");
   }
   async function action(
     fn: () => void | Promise<void>,
@@ -395,17 +384,13 @@ export default function AlgebraGridPage({
     if (blocked) return;
     try {
       const next = fillProducts(e);
-      if (
-        d.rows
-          .slice(1)
-          .some((r) => r.cells.slice(1).some((c) => c.value !== null))
-      )
-        replace(
-          next,
-          "Replace the product cells?",
-          "Fill products uses the saved headings and replaces all existing products. You can undo this action.",
-        );
-      else commit(next);
+      // What it fills is left for pupils by default (ALG-11); a product already left for pupils stays so.
+      next.document.rows.forEach((row, r) =>
+        row.cells.forEach((cell, c) => {
+          if (r && c && cell.value !== null) cell.hidden = hideFilled || d.rows[r].cells[c].hidden;
+        }),
+      );
+      commit(next, false, "fill products");
     } catch (err) {
       setMessage(errorText(err));
     }
@@ -413,33 +398,39 @@ export default function AlgebraGridPage({
   function switchMode(mode: Envelope["document"]["mode"]) {
     if (blocked) return;
     const next = structuredClone(e);
+    const algebra = (m: typeof mode) => m !== "multiply";
     next.document.mode = mode;
-    next.document.expression = "";
+    // An algebra question still fits after Expanding ⇄ Factorising; numbers and algebra do not share one.
+    if (algebra(mode) !== algebra(d.mode)) next.document.expression = "";
     next.document.sourceId = null;
+    // The task decides what pupils fill in (ALG-10): factorising leaves the headings, expanding the products.
+    if (mode !== "multiply")
+      next.document.rows.forEach((row, r) =>
+        row.cells.forEach((cell, c) => {
+          if (!(r || c) || cell.value === null || cell.omit) return;
+          const heading = !r || !c;
+          cell.hidden = mode === "factorise" ? heading : !heading;
+        }),
+      );
+    const label = mode === "factorise" ? "switch to factorising" : mode === "expand" ? "switch to expanding" : "switch to multiplying numbers";
     try {
-      commit(next);
+      commit(next, false, label);
     } catch {
-      // Algebra terms are not numbers (and the reverse), so the entries go.
+      // Algebra terms are not numbers (and the reverse), so the entries go: one undo step brings them back.
       next.document.rows.forEach((row, r) =>
         row.cells.forEach((cell, c) => {
           if (r || c) Object.assign(cell, { value: null, hidden: false });
         }),
       );
-      replace(
-        next,
-        mode === "multiply"
-          ? "Switch to multiplying numbers?"
-          : "Switch to algebra?",
-        "The current entries do not fit this task, so the grid cells will be cleared. You can undo this.",
-      );
+      commit(next, false, label);
+      setMessage("The entries did not fit this task, so the grid was cleared. Undo brings them back.");
     }
   }
   function collect() {
     if (blocked) return;
     try {
       const next = collectAnswer(e);
-      if (d.answer) replace(next, "Replace the saved answer?");
-      else commit(next);
+      commit(next, false, d.mode === "factorise" ? "read factors" : "collect like terms");
     } catch (err) {
       setMessage(errorText(err));
     }
@@ -465,68 +456,38 @@ export default function AlgebraGridPage({
       setMessage(errorText(err));
     }
   }
-  function cancelField() {
-    if (questionEditor) {
-      requestAnimationFrame(() => {
-        if (!activeRef.current) return;
-        const target =
-          document.querySelector<HTMLElement>(
-            '.ag-editor [data-ag-cell="question"]',
-          ) ??
-          document.querySelector<HTMLElement>(
-            '.ag-editor input[aria-label="Question expression"]',
-          );
-        target?.focus({ preventScroll: true });
-      });
-    }
-    setField(null);
-    setQuestionEditor(false);
-    setInputError("");
-  }
-  function settingActions(key: string) {
-    return field?.key === key ? (
-      <div className="ag-setting-actions">
-        {inputError && <p role="alert">{inputError}</p>}
-        <div className="ag-actions">
-          <button onClick={applyField}>Apply setting</button>
-          <button
-            onClick={() => {
-              setField(null);
-              setInputError("");
-            }}
-          >
-            Cancel setting
-          </button>
-        </div>
-      </div>
-    ) : null;
-  }
   function numeric(label: string, key: string, value: number) {
     return (
       <div>
         <label>
           {label}
-          <input
-            aria-label={label}
+          <LiveBoxField
+            id={`ag-${key}`}
+            label={label}
             inputMode="decimal"
-            aria-invalid={field?.key === key && !!inputError}
-            value={field?.key === key ? field.value : String(value)}
-            disabled={blocked && field?.key !== key}
-            onChange={(ev) => startField(key, ev.target.value)}
-            onKeyDown={(ev) => {
-              if (ev.key === "Enter") applyField();
-              if (ev.key === "Escape") {
-                setField(null);
-                setInputError("");
+            value={String(value)}
+            maxLength={6}
+            disabled={blocked}
+            apply={(text) => {
+              const v = Number(text.trim().replace(/\s*mm$/i, ""));
+              const n = structuredClone(e);
+              if (key === "size") {
+                if (!text.trim() || !Number.isFinite(v) || v < 12 || v > 18) throw Error("Type a cell size from 12 to 18 mm.");
+                return live(setSize(n, v), "change cell size");
               }
+              if (!text.trim() || !Number.isFinite(v) || v < 12 || v > 45) throw Error("Type a column width from 12 to 45 mm.");
+              const column = n.document.columns[Number(key.slice(7))];
+              column.widthMm = v;
+              column.fixed = true;
+              live(n, "change column width");
             }}
           />
         </label>
-        {settingActions(key)}
       </div>
     );
   }
-  const dimensionBlocked = blocked && field?.key !== "expression";
+
+  const reading = readHeadings(d.expression, d.mode);
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), false, TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(renderSvg(e, true)), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), false, WORKED_STEP) });
   return (
@@ -665,6 +626,18 @@ export default function AlgebraGridPage({
                 }
               }}
             />
+            <StartFromStrip
+              tool="expanding-factorising"
+              examples={algebraGallery}
+              ids={START_FROM}
+              current={startedFrom.id && startedFrom.e && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept(resource, exampleStep(title));
+                closeBox();
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div
               className="ag-scroll editor-stage"
               ref={scroll}
@@ -691,10 +664,8 @@ export default function AlgebraGridPage({
                     change((n) => {
                       n.document.questionVisible = visible;
                     });
-                    if (visible && !d.expression) {
-                      startField("expression", "");
-                      setQuestionEditor(true);
-                    }
+                    if (visible && !d.expression)
+                      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.ag-editor input[aria-label="Question expression"]')?.focus());
                   }}
                 >
                   {d.questionVisible
@@ -727,10 +698,10 @@ export default function AlgebraGridPage({
                         width: g.width * px,
                         height: g.gridY * px,
                       }}
-                      onClick={() => {
+                      onClick={(ev) => {
                         if (blocked) return;
-                        startField("expression", d.expression);
-                        setQuestionEditor(true);
+                        closeBox();
+                        setQuestionAnchor(ev.currentTarget);
                       }}
                     />
                   )}
@@ -916,6 +887,90 @@ export default function AlgebraGridPage({
           <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Algebra grid settings">
             <ReturnToDiagram />
             {/* One folding column (the usability rollout, 22 Nov 2026): What pupils see, the task, then the print size. */}
+            <TypeMathsCard
+              tool="algebra-grid"
+              id="ag-type"
+              label="Question expression"
+              value={d.expression}
+              placeholder={d.mode === "factorise" ? "x² + 7x + 12" : d.mode === "multiply" ? "23 × 47" : "(x + 5)(x − 2)"}
+              examples={d.mode === "factorise" ? ["x² + 7x + 12", "x² + 3x − 10", "6x + 15"] : d.mode === "multiply" ? ["23 × 47", "3.4 × 2.6", "125 × 32"] : ["3(x + 4)", "(x + 5)(x − 2)", "(2x + 1)(x − 3)", "(x² + 2x + 3)(x + 4)"]}
+              summary={`${d.mode === "expand" ? "Expanding" : d.mode === "factorise" ? "Factorising" : "Grid method"}${d.expression ? ` · ${d.expression}` : ""}`}
+              help={
+                <>
+                  <p className="pt-note">Type the question as you would write it: 3(x+4), (x+5)(x-2), x^2+5x+6 or 23 × 47. It prints as a paper prints it, with spaces round + and − and a true minus sign.</p>
+                  <p className="pt-note">Set up the grid puts the question&apos;s own terms in the headings and leaves every product blank: nothing is worked out until you press Fill products.</p>
+                </>
+              }
+              chipsOf={(text) => {
+                const r = readHeadings(text, d.mode);
+                return r.error ? [{ key: "?", text: r.error, ok: false }] : r.chips;
+              }}
+              disabled={blocked}
+              onApply={typeQuestion}
+            >
+              <label className="md-type-label">
+                Task
+                <select
+                  aria-label="Task"
+                  value={d.mode}
+                  disabled={blocked}
+                  onChange={(ev) => switchMode(ev.target.value as typeof d.mode)}
+                >
+                  <option value="expand">Expanding</option>
+                  <option value="factorise">Factorising</option>
+                  <option value="multiply">Multiplying numbers (grid method)</option>
+                </select>
+              </label>
+              <div className="md-next" aria-label="Next steps">
+                {d.expression && !reading.error && d.mode !== "factorise" && !headingsMatch(e, reading) && (
+                  <button
+                    type="button"
+                    disabled={blocked}
+                    onClick={() => {
+                      try {
+                        commit(setUpGrid(e, reading), false, `set up the grid from ${d.expression}`);
+                        closeBox();
+                      } catch (err) {
+                        setMessage(errorText(err));
+                      }
+                    }}
+                  >
+                    Set up the grid from {d.expression}
+                  </button>
+                )}
+                {d.expression && !reading.error && d.mode === "factorise" && (
+                  <button
+                    type="button"
+                    disabled={blocked}
+                    onClick={() => {
+                      try {
+                        commit(sizeForFactorising(e, d.expression), false, "empty grid for the question");
+                        closeBox();
+                      } catch (err) {
+                        setMessage(errorText(err));
+                      }
+                    }}
+                  >
+                    Empty grid for it
+                  </button>
+                )}
+                {d.expression && !d.questionVisible && (
+                  <button type="button" disabled={blocked} onClick={() => change((n) => void (n.document.questionVisible = true), "print the question")}>
+                    Print the question
+                  </button>
+                )}
+                {d.answerLines === 0 && (
+                  <button type="button" disabled={blocked} onClick={() => change((n) => void (n.document.answerLines = 1), "add an answer line")}>
+                    + Answer line
+                  </button>
+                )}
+              </div>
+              {d.mode !== "factorise" && d.expression && !reading.error && !headingsMatch(e, reading) && (
+                <p className="md-check-note" role="status">
+                  The grid&apos;s headings don&apos;t match {d.expression} yet.
+                </p>
+              )}
+            </TypeMathsCard>
             <FoldCard tool="algebra-grid" title="What pupils see" icon={Eye} defaultOpen summary={spaceSummary} help="Each cell prints its value, a pupil space or nothing. Click a cell on the grid for its own choice.">
               {(
                 [
@@ -940,47 +995,7 @@ export default function AlgebraGridPage({
                 Double-click a cell for a pupil space.
               </PupilSpaceHint>
             </FoldCard>
-            <FoldCard tool="algebra-grid" title="Teaching resource" icon={Grid3X3} defaultOpen summary={d.mode === "expand" ? "Expanding" : d.mode === "factorise" ? "Factorising" : "Grid method"}>
-              <label>
-                Task
-                <select
-                  value={d.mode}
-                  disabled={blocked}
-                  onChange={(ev) =>
-                    switchMode(ev.target.value as typeof d.mode)
-                  }
-                >
-                  <option value="expand">Expanding</option>
-                  <option value="factorise">Factorising</option>
-                  <option value="multiply">
-                    Multiplying numbers (grid method)
-                  </option>
-                </select>
-              </label>
-              <label>
-                {d.mode === "factorise"
-                  ? "Expression to factorise"
-                  : d.mode === "multiply"
-                    ? "Multiplication, such as 23 × 47"
-                    : "Question expression"}
-                <input
-                  aria-label="Question expression"
-                  aria-invalid={field?.key === "expression" && !!inputError}
-                  disabled={dimensionBlocked || questionEditor}
-                  value={
-                    field?.key === "expression" ? field.value : d.expression
-                  }
-                  onChange={(ev) => startField("expression", ev.target.value)}
-                  onKeyDown={(ev) => {
-                    if (ev.key === "Enter") applyField();
-                    if (ev.key === "Escape") {
-                      setField(null);
-                      setInputError("");
-                    }
-                  }}
-                />
-              </label>
-              {!questionEditor && settingActions("expression")}
+            <FoldCard tool="algebra-grid" title="Question and answer" icon={Grid3X3} defaultOpen summary={`${d.questionVisible ? "Question printed" : "No question printed"} · ${d.answerLines === 0 ? "no answer lines" : `${d.answerLines} answer line${d.answerLines === 1 ? "" : "s"}`}`}>
               <label>
                 <input
                   type="checkbox"
@@ -993,19 +1008,6 @@ export default function AlgebraGridPage({
                   }
                 />
                 Print question
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  disabled={blocked}
-                  checked={d.gridVisible}
-                  onChange={(ev) =>
-                    change((n) => {
-                      n.document.gridVisible = ev.target.checked;
-                    })
-                  }
-                />
-                Show grid (turn off for working space only)
               </label>
               <label>
                 Answer lines
@@ -1038,6 +1040,10 @@ export default function AlgebraGridPage({
                 />
                 Print the final answer below the grid
               </label>
+              <label>
+                <input type="checkbox" disabled={blocked} checked={hideFilled} onChange={(ev) => setHideFilled(ev.target.checked)} />
+                Make what Fill products fills pupil spaces
+              </label>
               <div className="ag-actions">
                 <button disabled={blocked} onClick={fill}>
                   Fill products
@@ -1049,26 +1055,33 @@ export default function AlgebraGridPage({
                       ? "Add the products"
                       : "Collect like terms"}
                 </button>
-                <button
+              </div>
+              <p>
+                Calculations use saved entries, including hidden answers.
+              </p>
+            </FoldCard>
+            <FoldCard tool="algebra-grid" title="More options" icon={Ruler} summary={`${d.cellMm} mm cells · ${d.paper} ${d.orientation}${d.gridVisible ? "" : " · grid hidden"}`}>
+              <label>
+                <input
+                  type="checkbox"
                   disabled={blocked}
-                  onClick={() =>
-                    replace(
-                      create(d.rows.length, d.columns.length),
-                      "Open a blank grid?",
-                    )
+                  checked={d.gridVisible}
+                  onChange={(ev) =>
+                    change((n) => {
+                      n.document.gridVisible = ev.target.checked;
+                    })
                   }
-                >
+                />
+                Show grid (turn off for working space only)
+              </label>
+              <div className="ag-actions">
+                <button disabled={blocked} onClick={() => commit(create(d.rows.length, d.columns.length), false, "start a blank grid")}>
                   Blank grid
                 </button>
                 <button disabled={blocked} onClick={openWorked}>
                   Use worked version
                 </button>
               </div>
-              <p>
-                Calculations use saved entries, including hidden answers.
-              </p>
-            </FoldCard>
-            <FoldCard tool="algebra-grid" title="Print size" icon={Ruler} summary={`${d.cellMm} mm cells · ${d.paper} ${d.orientation}`}>
               <div className="ag-presets">
                 {[
                   [12, "Compact"],
@@ -1214,36 +1227,45 @@ export default function AlgebraGridPage({
             </FoldCard>
           </aside>
         </section>
-        {questionEditor && field?.key === "expression" && (
-          <CellEditor
-            anchor={g.question ? "question" : "question-toggle"}
-            active={active}
-            title="Edit printed question"
+        {questionAnchor && questionAnchor.isConnected && (
+          <OptionsBox
+            anchor={questionAnchor}
+            anchorKey="question"
+            hidden={!active}
+            focusField={!coarse}
+            placeBy={questionAnchor.closest<HTMLElement>(".ag-resource")}
+            bounds={questionAnchor.closest<HTMLElement>(".editor-card")}
+            title="The printed question"
+            // Unusable text keeps the box open, so its message stays in view until it is fixed or Escape puts it back.
+            onClose={() => !questionRefused.current && setQuestionAnchor(null)}
           >
-            <strong>Edit question</strong>
-            <label>
-              {d.mode === "factorise"
-                ? "Expression to factorise"
-                : d.mode === "multiply"
-                  ? "Multiplication to work out"
-                  : "Expression to expand"}
-              <input
-                aria-label="Printed question expression"
-                aria-invalid={!!inputError}
-                value={field.value}
-                onChange={(ev) => startField("expression", ev.target.value)}
-                onKeyDown={(ev) => {
-                  if (ev.key === "Enter") applyField();
-                  if (ev.key === "Escape") cancelField();
-                }}
-              />
-            </label>
-            {inputError && <p role="alert">{inputError}</p>}
-            <div className="ag-actions">
-              <button onClick={applyField}>Apply question</button>
-              <button onClick={cancelField}>Cancel question</button>
+            <div className="ag-box">
+              <label>
+                {d.mode === "factorise" ? "Expression to factorise" : d.mode === "multiply" ? "Multiplication to work out" : "Expression to expand"}
+                <LiveBoxField
+                  id="ag-question-box"
+                  label="Printed question expression"
+                  value={d.expression}
+                  maxLength={160}
+                  disabled={blocked}
+                  onInvalidChange={(bad) => (questionRefused.current = bad)}
+                  apply={(text) => {
+                    typeQuestion(text);
+                    // An emptied question no longer prints: the box goes, and the settings field takes the cursor.
+                    if (!text.trim()) {
+                      setQuestionAnchor(null);
+                      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.ag-editor input[aria-label="Question expression"]')?.focus());
+                    }
+                  }}
+                  onEnter={() => {
+                    const back = questionAnchor;
+                    setQuestionAnchor(null);
+                    requestAnimationFrame(() => back?.focus());
+                  }} />
+              </label>
+              <p>Prints as a paper does: spaces round + and −, a true minus sign.</p>
             </div>
-          </CellEditor>
+          </OptionsBox>
         )}
         {cellBox && boxAnchor && (() => {
           const { r, c } = cellBox,
@@ -1264,10 +1286,15 @@ export default function AlgebraGridPage({
               <div className="ag-box">
                 <label>
                   Cell entry
-                  <LiveText key={`${r}-${c}`} label="Cell entry" value={cell.value ?? ""} invalid={!!boxError} onCommit={(text) => editCell(r, c, text)} onRevert={() => {
-                      refused.current = false;
-                      setBoxError("");
-                    }}
+                  <LiveBoxField
+                    key={`${r}-${c}`}
+                    id={`ag-cell-${r}-${c}`}
+                    label="Cell entry"
+                    value={cell.value ?? ""}
+                    maxLength={32}
+                    onInvalidChange={(bad) => (refused.current = bad)}
+                    onVisitStart={() => (cellAtStart.current = { hidden: cell.hidden, omit: !!cell.omit })}
+                    apply={(text) => typeCell(r, c, text)}
                   />
                 </label>
                 <VisibilitySwitch

@@ -18,8 +18,8 @@ test("types bubbles and a line, makes the line a pupil space and undoes", async 
   const open = (name: string) => page.getByRole("button", { name: new RegExp(`^Edit the ${name}\\b`) });
   await open("left bubble of step 1").click();
   await expect(page.getByRole("textbox", { name: "Text of the left bubble of step 1" })).toBeFocused();
+  // The bubble applies as it is typed (no Enter needed); Enter would move on to the next item.
   await page.keyboard.type("-3");
-  await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Write it in both bubbles" }).click();
   expect((await saved(page)).document.steps[0].right.op.text).toBe("-3");
   await expect(art(page).locator("text", { hasText: "−3" })).toHaveCount(2);
