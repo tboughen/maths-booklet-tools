@@ -131,13 +131,13 @@ test("a change is kept for Carry on without fetching anything more, so leaving s
 
 test("Carry on lists the paper being built and drops it when the paper is cleared", async ({ page }) => {
   await page.goto("/question-bank?bankView=topics");
-  await page.getByRole("searchbox", { name: "Search codes or topics" }).fill("U538");
-  await page.getByRole("checkbox", { name: "Include questions for U538", exact: true }).check();
+  await page.getByRole("searchbox", { name: "Search codes or topics" }).fill("NP9.12");
+  await page.getByRole("checkbox", { name: "Include questions for NP9.12", exact: true }).check();
   await page.getByRole("link", { name: "Maths Dock home", exact: true }).click();
   const paper = carryOn(page).getByRole("link");
   await expect(paper).toHaveCount(1);
   await expect(paper).toContainText("Paper in progress");
-  await expect(paper).toContainText("1 Sparx code · changed today");
+  await expect(paper).toContainText("1 scheme code · changed today");
   await paper.click();
   await expect(page).toHaveURL(/bankView=topics/);
   await page.getByRole("button", { name: "Clear paper", exact: true }).click();

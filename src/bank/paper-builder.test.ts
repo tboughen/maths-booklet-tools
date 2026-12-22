@@ -59,10 +59,10 @@ describe("shared paper draft",()=>{
     expect(draftEntries(scope,state).map(e=>e.key)).toEqual(expected);
     expect(expected).toEqual([keys[0],keys[2],keys[1]]);
   });
-  it("reconciles aliases and removed questions when the catalogue changes",()=>{
-    let state=draftReducer(draftReducer(emptyDraft("old"),tick("OLD")),{type:"add",questions:[h,extra]});
+  it("keeps scheme codes, drops Sparx codes and removed questions when the catalogue changes",()=>{
+    let state=[tick("OLD"),tick("U1"),tick("a7.3"),tick("SP3")].reduce(draftReducer,draftReducer(emptyDraft("old"),{type:"add",questions:[h,extra]}));
     state=draftReducer(state,{type:"reconcile",catalogue:{...fixture,version:"new",questions:[f,h,shared]}});
-    expect(state.codes).toEqual(["U1"]);expect(state.version).toBe("new");expect(Object.values(state.manual)).toEqual(["q2"]);
+    expect(state.codes).toEqual(["A7.03","SP3"]);expect(state.version).toBe("new");expect(Object.values(state.manual)).toEqual(["q2"]);
   });
   it("preserves topics routes and defaults old direct links to the viewer",()=>{
     expect(readRoute("?tool=question-bank&code=U1&question=q1",fixture).bankView).toBe("questions");

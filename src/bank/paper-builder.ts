@@ -1,6 +1,7 @@
-import { normalizeCode, questionIdentity, type BankCatalogue, type BankListQuestion } from "./model";
+import { questionIdentity, type BankCatalogue, type BankListQuestion } from "./model";
 import type { Coverage } from "./coverage";
 import { compareAccessibility } from "./performance";
+import { normalizeSchemeCode, SCHEME_CODE } from "./schemeCodes";
 
 /** `partsOnly`: print only the parts that match the ticked codes (with the parts and stems they need), not whole questions. */
 export interface PaperDraft { codes: string[]; manual: Record<string,string>; excluded: string[]; order: string[]; version: string; manuallyOrdered?: boolean; partsOnly?: boolean }
@@ -50,8 +51,9 @@ export function draftReducer(state: PaperDraft, action: DraftAction): PaperDraft
     }
     case "reconcile": {
       const identities = new Set(action.catalogue.questions.map(questionIdentity)), byId = new Map(action.catalogue.questions.map(q => [q.id,q]));
-      const topics = new Set(action.catalogue.topics.map(t => t.code));
-      const codes = [...new Set(state.codes.map(c => action.catalogue.aliases[normalizeCode(c)] || normalizeCode(c)))].filter(c => topics.has(c));
+      // Papers are built from school scheme codes (A7, A7.03). Codes of any other kind, such as the Sparx codes papers
+      // were once built from, are dropped; questions added by hand stay.
+      const codes = [...new Set(state.codes.map(normalizeSchemeCode))].filter(c => SCHEME_CODE.test(c));
       const manual: Record<string,string> = {};
       for (const id of Object.values(state.manual)) { const q = byId.get(id); if (q) manual[questionIdentity(q)] = id; }
       return {...state, codes, manual, excluded: state.excluded.filter(k => identities.has(k)), order: state.order.filter(k => identities.has(k)), version: action.catalogue.version};
