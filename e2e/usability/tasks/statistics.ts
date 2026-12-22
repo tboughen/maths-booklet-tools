@@ -47,6 +47,16 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
     pupilHas: ["3", "9", "15", "2", "4", "1", "5"],
     async run(n) {
       const p = n.page;
+      const middle = p.getByRole("button", { name: /^Edit region: A and B(, pupil space)?$/ });
+      // Wave A: type the sets as on the board, then Sort places the numbers (one teacher-only step).
+      const typed = settingsColumn(p).getByRole("textbox", { name: "Type the sets" });
+      if (await n.has(typed)) {
+        await n.type(typed, "ξ = 1-20, A = multiples of 3, B = even", "Type the sets");
+        await n.click(settingsColumn(p).getByRole("button", { name: /^(Sort the numbers into regions|Sorted:)/ }), "Sort the numbers into regions");
+        if (!/pupil space/.test((await middle.getAttribute("aria-label")) ?? ""))
+          await n.dblclick(middle, "double-click the intersection for a pupil space");
+        return;
+      }
       const regions: [string, string][] = [
         ["A and B", "6, 12, 18"],
         ["A, outside B", "3, 9, 15"],
@@ -55,7 +65,6 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
       ];
       // A region's button name gains ", pupil space" when it is one (the opening example already has the intersection as one).
       for (const [region, members] of regions) await relabel(n, new RegExp(`^Edit region: ${region}(, pupil space)?$`), members);
-      const middle = p.getByRole("button", { name: /^Edit region: A and B(, pupil space)?$/ });
       if (!/pupil space/.test((await middle.getAttribute("aria-label")) ?? ""))
         await n.dblclick(middle, "double-click the intersection for a pupil space");
     },

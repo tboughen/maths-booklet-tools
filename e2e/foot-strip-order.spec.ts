@@ -19,11 +19,16 @@ for (const tool of tools) {
             : child.className.split(" ")[0] || `${child.tagName.toLowerCase()}:${child.textContent?.trim()}`,
         ),
     );
-    expect(order.slice(0, 3), order.join(", ")).toEqual(["preview-zoom", "preview-detail", "resource-size"]);
+    // On the honest answer model (APP-HOUSE-STYLE.md) the status line ("Pupil copy · …", md-copy-status) reads just
+    // before the print size, and its amber "no answer saved" flag (md-copy-missing) may follow it.
+    const status = order[2] === "md-copy-status" ? 1 : 0;
+    const head = ["preview-zoom", "preview-detail", ...(status ? ["md-copy-status"] : []), "resource-size"];
+    expect(order.slice(0, head.length), order.join(", ")).toEqual(head);
     expect(order.at(-1), order.join(", ")).toBe("editor-foot-note");
     // Between the size and the note, only view controls: toggles that change what the screen shows (editing
     // guides) and the number line's "Finish drawing". Anything that changes the resource belongs in the inspector.
-    const slot = order.slice(3, -1);
+    const rest = order.slice(head.length, -1);
+    const slot = status && rest[0] === "md-copy-missing" ? rest.slice(1) : rest;
     expect(slot.every((name) => viewOnly.has(name)), slot.join(", ")).toBe(true);
   });
 

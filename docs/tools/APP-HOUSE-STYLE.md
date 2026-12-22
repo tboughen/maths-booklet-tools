@@ -341,9 +341,13 @@ shared shell; a tool adopts it with a few lines. Pink is teacher only; red #cc00
 - **Words**: What pupils see is always Show / Pupil space / Leave out (NUM-24); a variant says so in brackets
   ("Pupil space (no answer)").
 
-Bar model, Venn, charts, constructions, maps, the graph, number lines and ratio tables are on it (wave B, 22 Dec
-2026); solids and elevations still show the pink corner label. The graph, number lines and ratio tables gained the
-Show answers switch then: off, the graph draws what pupils draw as a pink dashed ghost; on, in answer red.
+Bar model, Venn, charts, constructions, maps, the graph, number lines, ratio tables and Plotting quadratics are on it
+(wave B, 22 Dec 2026); solids and elevations still show the pink corner label. The graph, number lines, ratio tables
+and Plotting quadratics gained the Show answers switch then: off, the graph draws what pupils draw as a pink dashed
+ghost; on, in answer red. Plotting quadratics saves no answers, so its answers copy is the worked version made on the
+fly (`workedVersion` in `src/value-graph/export.ts`: each pupil-space y value from the equation, the table plotted,
+the curve drawn), never saved; the pupil table keeps its blanks. The number line draws a typed inequality at once
+(the step note names it), with no "Replace current drawing?".
 
 - **Step note** (`useUndoNote` in `src/editor-kit/undoNote.ts`): any other undoable step that used to ask "Are you
   sure?" (Venn's Separate, charts' pasted rows, Plotting quadratics' Fill over typed values) says what it did in the
