@@ -37,13 +37,15 @@ export function DraftField({
 }) {
   const [draft, setDraft] = useState(value);
   const before = useRef<string | null>(null);
+  /** This typing's own name, so typing again after Enter or leaving is a new undo step. */
+  const session = useRef("");
   useEffect(() => {
     if (before.current === null) setDraft(value);
   }, [value]);
   const key = id ?? label;
   const end = () => {
     before.current = null;
-    if (fieldTyping.key === key) fieldTyping.key = null;
+    if (fieldTyping.key === session.current) fieldTyping.key = null;
   };
   return (
     <input
@@ -57,9 +59,12 @@ export function DraftField({
       placeholder={placeholder}
       aria-invalid={invalid || undefined}
       onChange={(ev) => {
-        if (before.current === null) before.current = value;
+        if (before.current === null) {
+          before.current = value;
+          session.current = `${key}#${++fieldTyping.count}`;
+        }
         setDraft(ev.target.value);
-        fieldTyping.key = key;
+        fieldTyping.key = session.current;
         onCommit(ev.target.value);
       }}
       onBlur={() => {

@@ -595,15 +595,17 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     try {
       const n = structuredClone(e);
       update(n.document);
-      fieldTyping.key = key;
+      fieldTyping.key = `${key}#${typingSession.current}`;
       commit(n, label);
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
     }
   }
+  const typingSession = useRef(0);
   const endTyping = () => {
     fieldTyping.key = null;
+    typingSession.current++;
   };
   /** An axis value the teacher types: the axis stops fitting itself. */
   function axisEdit(update: (n: Doc) => void) {
@@ -736,7 +738,8 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   // A box whose bar or label has gone (fewer categories, another chart type, undo) closes.
   useEffect(() => {
     if (!box) return;
-    const gone = !boxAnchor?.isConnected || box.category >= d.categories.length || (!box.label && !d.series[box.series]);
+    // A sector or bar typed blank loses its target for a moment: the box stays while its value is being typed.
+    const gone = (!boxAnchor?.isConnected && !fieldTyping.key?.startsWith(`${box.key}#`)) || box.category >= d.categories.length || (!box.label && !d.series[box.series]);
     if (gone) {
       setBox(null);
       setBoxAnchor(null);
@@ -2042,8 +2045,8 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
             anchorKey={box.key}
             hidden={!active}
             focusField={!coarse}
-            placeBy={boxAnchor.closest<HTMLElement>(".ch-resource")}
-            bounds={boxAnchor.closest<HTMLElement>(".editor-card")}
+            // Beside the bar itself, inside the chart's area, so it never covers the toolbar or the settings.
+            bounds={boxAnchor.closest<HTMLElement>(".ch-scroll")}
             title={
               box.label
                 ? `Category ${box.category + 1} label`

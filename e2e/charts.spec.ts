@@ -15,29 +15,44 @@ const key = "maths-booklet-tools:charts:v1";
 async function boot(page: Page, e?: Envelope) {
   if (e) await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, canonical(e)]);
   await page.goto("/tools/charts");
-  await expect(page.getByTestId("chart-resource").locator("svg")).toBeVisible();
+  // A cold dev server can take a while to compile the charts chunk.
+  await expect(page.getByTestId("chart-resource").locator("svg")).toBeVisible({ timeout: 20000 });
 }
 const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), key);
+/** The chart type is one line with Change… (campaign change 3): pick a type from its pictures. */
+async function chartType(page: Page, name: string) {
+  await page.getByRole("button", { name: "Change…" }).click();
+  await page.getByRole("group", { name: "Chart type" }).getByRole("button", { name, exact: true }).click();
+}
+/** Everything after the data sits in one folded card, More options. */
+async function moreOptions(page: Page) {
+  const fold = page.getByRole("button", { name: "More options", exact: true });
+  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+}
 const bars = (page: Page) => page.getByTestId("chart-resource").locator("svg rect[stroke-width='0.3']:not([width='8'])");
 
 test("edits a bar from the chart, keeps invalid drafts visible and undoes", async ({ page }) => {
   await boot(page);
   await expect(bars(page)).toHaveCount(8);
+  // A click opens the options box beside the chart with the value ready to type (change 6).
   await page.getByRole("button", { name: "Edit bar: Walk, girls" }).click();
-  const field = page.getByLabel("Value for Walk, girls");
+  const field = page.getByRole("dialog", { name: "Walk, girls" }).getByLabel("Value");
   await expect(field).toBeFocused();
+  // Live as typed (change 2): a wrong value keeps its message and the exports use the last good chart.
   await field.fill("six");
-  await field.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Walk, girls: enter a number" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("alert").filter({ hasText: "use the last good chart" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await expect(field).toHaveValue("six");
+  await field.press("Enter");
   await field.fill("9");
   await field.press("Enter");
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
   expect((await saved(page)).document.series[1].values[2].value).toBe("9");
+  await expect(page.getByLabel("Value for Walk, girls")).toHaveValue("9");
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(field).toHaveValue("6");
+  await expect(page.getByLabel("Value for Walk, girls")).toHaveValue("6");
 });
 
 test("hidden values stay saved answers and switching type keeps every data set", async ({ page }) => {
@@ -46,11 +61,11 @@ test("hidden values stay saved answers and switching type keeps every data set",
   await page.getByLabel("Teacher copy: show answers").check();
   await expect(bars(page)).toHaveCount(10);
   await page.getByLabel("Teacher copy: show answers").uncheck();
-  await page.getByRole("button", { name: "Bar chart", exact: true }).click();
-  await expect(page.getByText(/draws only the first data set/)).toBeVisible();
-  await page.getByRole("button", { name: "Vertical line chart" }).click();
+  await chartType(page, "Bar chart");
+  await expect(page.getByText(/Shows the first data set/)).toBeVisible();
+  await chartType(page, "Vertical line chart");
   await expect(page.getByTestId("chart-resource").locator("svg line[stroke-width='0.6']")).toHaveCount(5);
-  await expect(page.getByText(/vertical line chart draws only the first data set/)).toBeVisible();
+  await expect(page.getByText(/Shows the first data set/)).toBeVisible();
   const doc = (await saved(page)).document;
   expect(doc.series).toHaveLength(2);
   expect(doc.series[1].values[2]).toEqual({ value: "3", show: "hidden" });
@@ -95,6 +110,7 @@ test("bold lines are saved, printed and undoable; the grid keeps its weight (U11
   const grid = async () => (await art.innerHTML()).match(/stroke="#a6a6a6" stroke-width="([\d.]+)"/)?.[1];
   const normal = await axis(),
     gridWeight = await grid();
+  await moreOptions(page);
   const lines = page.getByLabel("Lines", { exact: true });
   await lines.selectOption("bold");
   await expect.poll(async () => (await saved(page))?.document.lines).toBe("bold");
@@ -147,21 +163,22 @@ test("pie charts: switching type keeps the data, sectors edit from the chart and
   await expect(art).toContainText("rugby");
   await page.getByLabel("Teacher copy: show answers").uncheck();
   await page.getByRole("button", { name: "Edit sector: tennis" }).click();
-  const field = page.getByLabel("Value for tennis");
+  const field = page.getByRole("dialog", { name: "tennis" }).getByLabel("Value");
   await expect(field).toBeFocused();
   await field.fill("");
-  await field.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "tennis: enter a number" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
-  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
+  await field.press("Escape");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await moreOptions(page);
   await page.getByLabel("Sector labels").selectOption("name-angle");
   await expect(art).toContainText("144°");
   await page.getByLabel("Pie chart radius").selectOption("60");
   await expect.poll(async () => (await saved(page)).document.pie).toEqual({ radiusMm: 60, labels: "name-angle" });
   await expect(page.getByRole("heading", { name: "Axes and grid" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Bar chart", exact: true }).click();
+  await chartType(page, "Bar chart");
   await expect(bars(page)).toHaveCount(2);
-  await page.getByRole("button", { name: "Pie chart" }).click();
+  await chartType(page, "Pie chart");
   const doc = (await saved(page)).document;
   expect(doc.series[0].values[2]).toEqual({ value: "12", show: "hidden" });
 });
@@ -179,11 +196,13 @@ test("pictograms: rows edit from the chart, the key can be hidden and hidden row
   await expect(art.locator("[stroke='#cc0000']")).toHaveCount(6);
   await page.getByLabel("Teacher copy: show answers").uncheck();
   await page.getByRole("button", { name: "Edit row: Tuesday" }).click();
-  const field = page.getByLabel("Value for Tuesday");
+  const field = page.getByRole("dialog", { name: "Tuesday" }).getByLabel("Value");
   await expect(field).toBeFocused();
   await field.fill("8");
   await field.press("Enter");
   await expect(symbols()).toHaveCount(8);
+  await field.press("Escape");
+  await moreOptions(page);
   await page.getByLabel("Symbol", { exact: true }).selectOption("square");
   await expect(art.locator("rect[stroke='black'][fill='white']")).not.toHaveCount(0);
   await page.getByLabel("Hide the key value (pupils complete the key)").uncheck();
@@ -192,10 +211,10 @@ test("pictograms: rows edit from the chart, the key can be hidden and hidden row
   await page.getByLabel("Key value", { exact: true }).fill("0");
   await page.getByLabel("Key value", { exact: true }).press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "The key value must be a positive number." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await page.getByRole("button", { name: "Undo" }).click();
-  await page.getByRole("button", { name: "Bar chart", exact: true }).click();
-  await page.getByRole("button", { name: "Pictogram" }).click();
+  await chartType(page, "Bar chart");
+  await chartType(page, "Pictogram");
   expect((await saved(page)).document.series[0].values[4]).toEqual({ value: "15", show: "hidden" });
 });
 
@@ -215,7 +234,7 @@ test("scatter graphs: points edit from the graph, hidden answers stay saved and 
   await x.fill("9");
   await x.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Point 1: (9, 1) is outside the axes." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(x).toHaveValue("2");
   await page.getByRole("button", { name: "Add a point at the end" }).click();
@@ -226,11 +245,12 @@ test("scatter graphs: points edit from the graph, hidden answers stay saved and 
   await page.getByLabel("Point 13 y").press("Enter");
   await page.getByLabel("Ring point 13 (outlier)").check();
   await expect(art.locator("circle")).toHaveCount(1);
+  await moreOptions(page);
   await page.getByLabel("Hide the line (pupils draw it)").uncheck();
   await expect(art.locator("line[stroke='black']")).toHaveCount(1);
   await expect.poll(async () => (await saved(page)).document.scatter.points[12]).toEqual({ x: "1", y: "5", show: "show", ring: true });
-  await page.getByRole("button", { name: "Bar chart", exact: true }).click();
-  await page.getByRole("button", { name: "Scatter graph" }).click();
+  await chartType(page, "Bar chart");
+  await chartType(page, "Scatter graph");
   expect((await saved(page)).document.scatter.points).toHaveLength(13);
 });
 
@@ -242,6 +262,7 @@ test("scatter graphs: a table of values and a broken axis are options that undo"
   await expect(art.locator("text", { hasText: /^4\.6$/ })).toHaveCount(1);
   await expect(art.locator("text", { hasText: /^5\.5$/ })).toHaveCount(0);
   await expect.poll(async () => (await saved(page)).document.scatter.table).toBe("plot");
+  await moreOptions(page);
   await page.getByLabel("Vertical axis start").fill("1");
   await page.getByLabel("Vertical axis start").press("Enter");
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -267,11 +288,12 @@ test("histograms, frequency polygons and cumulative frequency share one class ta
   await f.fill("20");
   await f.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Class 1: the frequency density 8 is above the vertical axis." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(f).toHaveValue("3");
   // The same classes draw a frequency polygon and a cumulative frequency graph, each on its own vertical axis.
-  await page.getByRole("button", { name: "Frequency polygon" }).click();
+  await chartType(page, "Frequency polygon");
+  await moreOptions(page);
   await page.getByLabel("Vertical axis end").fill("16");
   await page.getByLabel("Vertical axis end").press("Enter");
   await page.getByLabel("Vertical axis step", { exact: true }).fill("2");
@@ -279,7 +301,7 @@ test("histograms, frequency polygons and cumulative frequency share one class ta
   await page.getByLabel("Vertical axis step length").selectOption("10");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(art.locator("path[stroke-width='0.353']")).toHaveCount(2 + 4); // the hidden class hides both lines that reach it: 2 lines and 4 crosses
-  await page.getByRole("button", { name: "Cumulative frequency graph" }).click();
+  await chartType(page, "Cumulative frequency graph");
   await page.getByLabel("Vertical axis end").fill("40");
   await page.getByLabel("Vertical axis end").press("Enter");
   await page.getByLabel("Vertical axis step", { exact: true }).fill("5");
@@ -312,7 +334,7 @@ test("box plots: values edit from the plot, hidden values stay answers and an em
   await median.fill("150");
   await median.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Box plot 2: the median is less than the lower quartile." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(median).toHaveValue("158");
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -321,6 +343,7 @@ test("box plots: values edit from the plot, hidden values stay answers and an em
   await expect(page.getByLabel("Box plot 3 smallest value")).toBeFocused();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(ends("black")).toHaveCount(5);
+  await moreOptions(page);
   await page.getByLabel("Axis line").selectOption("line");
   const doc = (await saved(page)).document;
   expect(doc.boxplot.rows).toHaveLength(3);
@@ -345,7 +368,7 @@ test("stem-and-leaf diagrams: rows edit from the diagram, hidden leaves and an e
   await leaves.fill("2 4 66 7 9");
   await leaves.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Row 2: each leaf is one digit, 0 to 9." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(leaves).toHaveValue("2 4 6 6 7 9");
   // Show all prints the diagram and the key.
@@ -377,7 +400,7 @@ test("time series graphs: values edit from the graph, hidden values stay answers
   await value.fill("lots");
   await value.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Time 1 (1): enter a number for the value, or leave it blank." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(value).toHaveValue("34");
   // Show all prints the graph; relabelling keeps the values and groups.
@@ -397,6 +420,7 @@ test("time series graphs: values edit from the graph, hidden values stay answers
 test("frequency polygon mistakes and a second polygon, and misleading time series options, undo", async ({ page }) => {
   await boot(page, examples.find((x) => x.id === "polygon-mistakes")!.make(false));
   const art = page.getByTestId("chart-resource").locator("svg").first();
+  await moreOptions(page);
   await page.getByLabel("Plot points at").selectOption("lower");
   await page.getByText("Join the last point to the first (mistake)").click();
   await page.getByLabel("Table with the graph").selectOption("none");
@@ -419,6 +443,7 @@ test("frequency polygon mistakes and a second polygon, and misleading time serie
   expect(doc.grouped.classes[1].frequency2).toBe("");
 
   await boot(page, examples.find((x) => x.id === "timeseries-gas")!.make(false));
+  await moreOptions(page);
   await page.getByLabel("Join the points with").selectOption("curve");
   await page.getByLabel("Hide the label for time 3 for pupils").check();
   await expect(art.locator("text", { hasText: /^Mar$/ })).toHaveCount(0);
@@ -429,6 +454,7 @@ test("frequency polygon mistakes and a second polygon, and misleading time serie
 
 test("a deliberately wrong scale prints as typed, keeps an invalid draft visible and undoes", async ({ page }) => {
   await boot(page);
+  await moreOptions(page);
   const box = page.getByLabel("This chart has a deliberately wrong scale");
   await box.check();
   const field = page.getByLabel("Deliberately wrong scale numbers");
@@ -440,7 +466,7 @@ test("a deliberately wrong scale prints as typed, keeps an invalid draft visible
   await field.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "at most 12 characters" })).toBeVisible();
   await expect(field).toHaveValue("0, 1, 2, abcdefghijklmnop");
-  await expect(page.getByRole("button", { name: "Copy image" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   await field.fill(wrong.join(", "));
   await field.press("Enter");
   expect((await saved(page)).document.wrongScale).toEqual(wrong);
@@ -462,4 +488,75 @@ test("double-clicking a histogram bar leaves that class for pupils, and What pup
   expect((await saved(page)).document.grouped.classes[0].graph).toBe("show");
   await page.getByRole("button", { name: "Undo" }).click();
   expect((await saved(page)).document.grouped.classes[0].graph).toBe("hidden");
+});
+
+test("type the data in one line: a bar chart on a fitted axis; double-click leaves bars for pupils (campaign T1)", async ({ page }) => {
+  await boot(page);
+  const box = page.getByRole("textbox", { name: "Type or paste your data" });
+  await box.fill("Apple 12, Banana 7, Orange 9, Grape 4, Pear 6");
+  await expect(page.getByRole("list", { name: "How MathsDock read it" })).toContainText("5 categories");
+  let doc = (await saved(page)).document;
+  expect(doc.kind).toBe("bar");
+  expect(doc.categories).toEqual(["Apple", "Banana", "Orange", "Grape", "Pear"]);
+  expect(doc.axis).toMatchObject({ min: "0", max: "12", step: "2" });
+  expect(doc.series[0].name).toBe("Frequency");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Edit bar: Orange/ }).dblclick();
+  await page.getByRole("button", { name: /^Edit bar: Pear/ }).dblclick();
+  doc = (await saved(page)).document;
+  expect(doc.series[0].values.map((c: { show: string }) => c.show)).toEqual(["show", "show", "hidden", "show", "hidden"]);
+  // The pupil spaces show as the shared pink ghosts in the editor, never in the drawing.
+  await expect(page.locator(".ch-target.pt-hidden-answer")).toHaveCount(2);
+  await expect(page.getByTestId("chart-resource").locator("svg .pt-hidden-answer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect((await saved(page)).document.categories).toEqual(["Car", "Bus", "Walk", "Cycle"]);
+});
+
+test("a spreadsheet table pasted into the data grid spreads over the cells as one undo step (STA-06)", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await boot(page);
+  await page.evaluate(() => navigator.clipboard.writeText("Sport\tFrequency\nFootball\t11\nTennis\t6\nSwimming\t8\nRugby\t4\nNetball\t7\n"));
+  await page.getByLabel("Category 1 label").click();
+  await page.keyboard.press("Control+V");
+  await expect(page.getByRole("status").filter({ hasText: "Pasted 5 rows" })).toBeVisible();
+  const doc = (await saved(page)).document;
+  expect(doc.categories).toEqual(["Football", "Tennis", "Swimming", "Rugby", "Netball"]);
+  expect(doc.xTitle).toBe("Sport");
+  expect(doc.axis).toMatchObject({ max: "12", step: "2" });
+  // Enter moves down a column.
+  await page.getByLabel("Value for Football").click();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Value for Tennis")).toBeFocused();
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  expect((await saved(page)).document.categories).toEqual(["Car", "Bus", "Walk", "Cycle"]);
+});
+
+test("a value above a fixed axis offers Extend, and exports stay on (STA-07)", async ({ page }) => {
+  await boot(page);
+  await moreOptions(page);
+  // Typing an axis end fixes the axis.
+  await page.getByLabel("Axis end").fill("12");
+  await page.getByLabel("Axis end").press("Enter");
+  await page.getByLabel("Value for Walk, boys").fill("14");
+  await page.getByLabel("Value for Walk, boys").press("Enter");
+  await expect(page.getByRole("button", { name: "Extend to 14" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
+  await page.getByRole("button", { name: "Extend to 14" }).click();
+  expect((await saved(page)).document.axis).toMatchObject({ max: "14", step: "2" });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  // While the axis fits the data, it grows by itself.
+  await page.getByLabel("Value for Car, girls").fill("19");
+  await page.getByLabel("Value for Car, girls").press("Enter");
+  expect((await saved(page)).document.axis).toMatchObject({ max: "20", step: "2" });
+});
+
+test("every chart type opens on its plain example, never empty or in an error (STA-09)", async ({ page }) => {
+  await boot(page);
+  for (const name of ["Scatter graph", "Histogram", "Box plot", "Stem-and-leaf diagram", "Time series graph", "Pie chart", "Pictogram", "Composite bar chart"]) {
+    await chartType(page, name);
+    await expect(page.getByRole("alert"), name).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
+  }
 });
