@@ -189,16 +189,3 @@ export function useLiveDrafts() {
 
 /** The small note beside the exports while some field holds text that is not drawn. */
 export const LAST_GOOD_NOTE = "A field above has a value that can't be drawn yet. The diagram, Copy and Download keep the last good version.";
-
-/**
- * Read a length typed with or without a unit: "7", "7cm", "7 cm", "2.5 m". A unit that is not the diagram's
- * unit is an error worded for the teacher. Returns the number text without the unit.
- */
-export function stripUnit(text: string, unit: string, units: readonly string[] = ["mm", "cm", "m", "km", "in", "ft"]): string {
-  const match = /^\s*(.*?)\s*([a-zA-Zµ]+)\s*$/.exec(text);
-  if (!match || !match[1]) return text.trim();
-  const typed = match[2].toLowerCase();
-  if (!units.includes(typed)) return text.trim();
-  if (typed !== unit.toLowerCase()) throw Error(`This diagram is in ${unit}. Type the length in ${unit}, such as 7 or 7 ${unit}, or change the units.`);
-  return match[1];
-}

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { createHistory, pushHistory, undoHistory } from "./history";
 import { useDocumentHistory } from "./useDocumentHistory";
-import { LIVE_MESSAGE_DELAY, runLiveEdit, stripUnit, useLiveField } from "./liveField";
+import { LIVE_MESSAGE_DELAY, runLiveEdit, useLiveField } from "./liveField";
 
 describe("live typing history", () => {
   it("keeps one typing session as one undo step", () => {
@@ -32,18 +32,6 @@ describe("live typing history", () => {
     h = pushHistory(h, 2);
     h = pushHistory(h, 3, { merge: "a#1" });
     expect(h.past).toEqual([0, 1, 2]);
-  });
-});
-
-describe("stripUnit", () => {
-  it("accepts the diagram's unit and plain numbers", () => {
-    expect(stripUnit("7 cm", "cm")).toBe("7");
-    expect(stripUnit("7cm", "cm")).toBe("7");
-    expect(stripUnit(" 2.5 ", "cm")).toBe("2.5");
-    expect(stripUnit("x", "cm")).toBe("x");
-  });
-  it("words a different unit for the teacher", () => {
-    expect(() => stripUnit("7 m", "cm")).toThrow(/This diagram is in cm/);
   });
 });
 

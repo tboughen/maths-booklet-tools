@@ -6,6 +6,7 @@ import { housePreference, setLines } from "../site/houseStyle";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { cuboidGallery } from "../examples/galleryCatalogue";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
@@ -96,7 +97,10 @@ const labelSees = (mode: Label["mode"] | Appearance["area"]["mode"]): Visibility
 const isEdge = (k: string) => (axes as readonly string[]).includes(k);
 const KEY_NAMES: Record<Target["key"], string> = { width: "Width", depth: "Depth", height: "Height", front: "Front face", top: "Top face", side: "Side face", area: "Face area" };
 
+/** The Start from strip's pictures (campaign change 3). A first visit already opens on a plain labelled cuboid. */
+const START_FROM = ["cuboid-plain-cuboid", "cuboid-plain-cube", "cuboid-plain-cubes", "cuboid-plain-layers", "cuboid-missing-height", "cuboid-base-area"];
 export default function CuboidPage({ active = true }: { active?: boolean }) {
+  const [startedFrom, setStartedFrom] = useState<{ id: string; e: Envelope } | null>(null);
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
     { history, setHistory } = documentHistory;
@@ -141,7 +145,8 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     s = d.shapes.find((x) => x.id === selected) ?? d.shapes[0],
     l = s.labels[labelKey];
   const a = appearance(s);
-  const blocked = busy || recovery !== null || dirty.size > 0,
+  // Fields apply as typed (campaign change 2): an unfinished field never locks the page.
+  const blocked = busy || recovery !== null,
     issue = exportIssue(e);
   let m: ReturnType<typeof layout> | null = null;
   try {
@@ -363,9 +368,7 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
         value={value}
         onApply={onApply}
         pending={inputPending}
-        disabled={
-          busy || recovery !== null || (dirty.size > 0 && !dirty.has(label))
-        }
+        disabled={busy || recovery !== null}
       />
     );
   }
@@ -591,6 +594,23 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                 {issue}
               </p>
             )}
+            <StartFromStrip
+              tool="cuboids"
+              examples={cuboidGallery}
+              ids={START_FROM}
+              current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, _title, id) => {
+                try {
+                  closeEditor();
+                  commit(resource, "use example");
+                  setSelected(resource.document.shapes[0].id);
+                  setStartedFrom({ id, e: resource });
+                } catch (err) {
+                  setMessage(err instanceof Error ? err.message : String(err));
+                }
+              }}
+            />
             <div
               className="cb-scroll editor-stage"
               ref={fitted.ref}
@@ -717,13 +737,6 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                   />
                 ))}
             </div>
-            {dirty.size > 0 && (
-              <p className="cb-message cb-error" role="status">
-                Finish the box you are typing in first: press Enter to use it,
-                or Escape to put it back. Then you can export or change other
-                settings.
-              </p>
-            )}
             {recovery !== null && (
               <div className="cb-message">
                 <p>Protect the recovery data before starting afresh.</p>
