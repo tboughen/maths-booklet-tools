@@ -246,7 +246,15 @@ export const groupedSchema = z
     table: z.enum(groupedTableChoices),
     /** The table to the right of the graph instead of above it, for a shorter worksheet card. */
     tableBeside: z.boolean(),
-    histogram: z.object({ yAxis: paperAxisSchema, fill: z.enum(histogramFillChoices) }).strict(),
+    histogram: z
+      .object({
+        yAxis: paperAxisSchema,
+        fill: z.enum(histogramFillChoices),
+        /** An unnumbered frequency density axis (N23 2H Q15, N18 3H Q17): no numbers or tick marks on
+         * the vertical axis, so pupils work out its scale from a bar. Absent means numbered. */
+        numbersHidden: z.boolean().optional(),
+      })
+      .strict(),
     polygon: z
       .object({
         yAxis: paperAxisSchema,
@@ -270,6 +278,10 @@ export const groupedSchema = z
         crosses: z.boolean(),
         /** Dashed guides from a value on one axis to the curve and across (or down) to the other. */
         readings: z.array(z.object({ axis: z.enum(["x", "y"]), value: z.string().max(12), show: shown }).strict()).max(MAX_GROUPED_READINGS),
+        /** A smooth curve that leaves its first point flat (start), comes into its last point flat
+         * (end), or both, as hand-drawn S-shaped curves do (N17 3H Q11). Absent means the usual
+         * monotone curve. Straight lines ignore it. */
+        flat: z.enum(["start", "end", "both"]).optional(),
       })
       .strict(),
   })
