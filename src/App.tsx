@@ -70,7 +70,7 @@ import {
   downloadDiagramPng,
   downloadDiagramSvg,
 } from "./export/clipboard";
-import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName } from "./editor-kit";
+import { LAST_GOOD_NOTE, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName } from "./editor-kit";
 
 
 interface ToastState {
@@ -162,8 +162,9 @@ export default function App({ active = true }: { active?: boolean }) {
   const [previewZoom, setPreviewZoom] = useState(0);
   // Told by the canvas once it has measured its space; 0 until then.
   const [viewScale, setViewScale] = useState(0);
-  const blocked = recoveryConflict || copying || drafts.pending;
-  const locked = () => recoveryConflict || copying || hasPendingDraft();
+  // Fields apply as typed (campaign change 2): an unfinished field never locks the page.
+  const blocked = recoveryConflict || copying;
+  const locked = () => recoveryConflict || copying;
   const act = (action: () => void) => {
     if (!locked()) action();
   };
@@ -191,14 +192,14 @@ export default function App({ active = true }: { active?: boolean }) {
   const replaceWithoutHistory = replacePresentDocument;
 
   const undo = useCallback(() => {
-    if (hasPendingDraft() || recoveryConflict) return;
+    if (recoveryConflict) return;
     stepBack();
-  }, [hasPendingDraft, recoveryConflict, stepBack]);
+  }, [recoveryConflict, stepBack]);
 
   const redo = useCallback(() => {
-    if (hasPendingDraft() || recoveryConflict) return;
+    if (recoveryConflict) return;
     stepForward();
-  }, [hasPendingDraft, recoveryConflict, stepForward]);
+  }, [recoveryConflict, stepForward]);
 
   useEffect(() => {
     if (recoveryConflict) {
@@ -260,7 +261,7 @@ export default function App({ active = true }: { active?: boolean }) {
       const target = event.target as HTMLElement | null;
       if (target?.matches("input, textarea, select, [contenteditable='true']"))
         return;
-      if (hasPendingDraft() || recoveryConflict) return;
+      if (recoveryConflict) return;
       if (handleUndoKeys(event, { undo, redo })) return;
       if (event.key === "Escape") {
         setTool("select");
@@ -373,7 +374,6 @@ export default function App({ active = true }: { active?: boolean }) {
     replaceWithoutHistory,
     selectedObject,
     undo,
-    hasPendingDraft,
     recoveryConflict,
   ]);
 
@@ -391,10 +391,15 @@ export default function App({ active = true }: { active?: boolean }) {
   const [boxOpen, setBoxOpen] = useState(false);
   const boxFocus = useRef(false);
   const lastSelected = useRef(document.selectedObjectId);
+  const knownIds = useRef(new Set(document.objects.map((o) => o.id)));
   useEffect(() => {
-    if (document.selectedObjectId && document.selectedObjectId !== lastSelected.current) setBoxOpen(true);
-    lastSelected.current = document.selectedObjectId;
-  }, [document.selectedObjectId]);
+    // A newly drawn object is selected but its box stays shut, so the teacher sees what was drawn (ALG-07);
+    // a click on it opens the box.
+    const id = document.selectedObjectId;
+    if (id && id !== lastSelected.current && knownIds.current.has(id)) setBoxOpen(true);
+    lastSelected.current = id;
+    knownIds.current = new Set(document.objects.map((o) => o.id));
+  }, [document.selectedObjectId, document.objects]);
   function closeBox(how: "escape" | "away" | "button") {
     // Escape and Close put back an unfinished field; a press elsewhere keeps it, and the box, open.
     if (how !== "away") drafts.clear();
@@ -683,7 +688,7 @@ export default function App({ active = true }: { active?: boolean }) {
           <ResourceSaveStatus
             text={saveMessage}
             state={
-              saveState === "saved" && drafts.pending ? "pending" : saveState
+              saveState
             }
           />
         </PageHeading>
@@ -766,8 +771,7 @@ export default function App({ active = true }: { active?: boolean }) {
             {worked.dialog}
             {drafts.pending && (
               <p className="graph-pending-note" role="status">
-                Unapplied changes. Apply or cancel the unfinished field before
-                exporting or changing this graph.
+                {LAST_GOOD_NOTE}
               </p>
             )}
             {/* A press on the graph moves the box to the object pressed rather than closing it (the stage is an options anchor). */}
@@ -802,7 +806,8 @@ export default function App({ active = true }: { active?: boolean }) {
                 }
                 anchorKey={selectedObject.id}
                 placeBy={globalThis.document.querySelector<HTMLElement>(".graph-stage svg") as HTMLElement | null}
-                bounds={globalThis.document.querySelector<HTMLElement>(".graph-editor .editor-card")}
+                // Across the whole workspace, so with no room beside the graph the box sits over the settings, not the graph (ALG-07).
+                bounds={globalThis.document.querySelector<HTMLElement>(".graph-editor .workspace")}
                 takeFocus={boxFocus.current}
                 hidden={!active}
                 title="Selected object"
@@ -885,11 +890,6 @@ export default function App({ active = true }: { active?: boolean }) {
               <EquationPanel
                 key={`${editingEquationId ?? "new"}-${equationRevision}`}
                 disabled={recoveryConflict || copying}
-                onPending={(pending) =>
-                  pending
-                    ? drafts.edit("equation", "pending", "")
-                    : drafts.cancel("equation")
-                }
                 editing={editingStraight}
                 onSubmit={submitEquation}
                 onClose={() => {

@@ -78,7 +78,7 @@ export function AxisSettings({
               {scales.map((scale) => (
                 <button
                   key={scale.value}
-                  disabled={disabled || drafts.pending}
+                  disabled={disabled}
                   className={active === scale.value ? "active" : ""}
                   aria-pressed={active === scale.value}
                   onClick={() => onChange(axis, scale.value)}
@@ -179,7 +179,7 @@ export function AxisSettings({
                 <button
                   key={grid.value}
                   // A plain grid with no axes cannot also drop its grid.
-                  disabled={disabled || drafts.pending || (grid.value === "none" && document.axesHidden === true)}
+                  disabled={disabled || (grid.value === "none" && document.axesHidden === true)}
                   className={active ? "active" : ""}
                   aria-pressed={active}
                   onClick={() => {
@@ -209,7 +209,7 @@ export function AxisSettings({
                 <button
                   key={String(hidden)}
                   // A sketch is only its axes, so it keeps them.
-                  disabled={disabled || drafts.pending || (hidden && document.grid === "none")}
+                  disabled={disabled || (hidden && document.grid === "none")}
                   className={active ? "active" : ""}
                   aria-pressed={active}
                   onClick={() => {
@@ -233,7 +233,7 @@ export function AxisSettings({
               return (
                 <button
                   key={label}
-                  disabled={disabled || drafts.pending}
+                  disabled={disabled}
                   className={active ? "active" : ""}
                   aria-pressed={active}
                   onClick={() => {
@@ -257,7 +257,7 @@ export function AxisSettings({
               return (
                 <button
                   key={weight}
-                  disabled={disabled || drafts.pending}
+                  disabled={disabled}
                   className={active ? "active" : ""}
                   aria-pressed={active}
                   onClick={() => {
@@ -304,7 +304,7 @@ export function AxisSettings({
                   <input
                     type="checkbox"
                     checked={config.titleAbove === true}
-                    disabled={disabled || drafts.pending}
+                    disabled={disabled}
                     onChange={(e) =>
                       onDocument(
                         editAxis(document, "y", (c) =>
@@ -370,7 +370,7 @@ export function AxisSettings({
                 <span>Numbers</span>
                 <select
                   aria-label={axis + "-axis numbering"}
-                  disabled={disabled || drafts.pending}
+                  disabled={disabled}
                   value={config.labelEvery ?? "auto"}
                   onChange={(event) => {
                     const value = event.target.value;
@@ -398,7 +398,7 @@ export function AxisSettings({
                   return (
                     <button
                       key={format}
-                      disabled={disabled || drafts.pending}
+                      disabled={disabled}
                       className={active ? "active" : ""}
                       aria-pressed={active}
                       onClick={() =>
