@@ -1825,6 +1825,16 @@ test("clicking overlapping printed arcs opens a named wedge chooser and only edi
       y: ((p.y - v.y) / pl) * 0.05 + ((q.y - v.y) / ql) * 0.95,
     },
     den = Math.hypot(u.x, u.y);
+  // Click once the fitted preview has stopped moving: a late refit closed the chooser in release run 51352216200.
+  let last = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await page.locator(".tr-resource").boundingBox());
+      const same = now === last;
+      last = now;
+      return same;
+    }, { intervals: [300] })
+    .toBe(true);
   const box = (await page.locator(".tr-resource").boundingBox())!;
   await page.mouse.click(
     box.x + ((v.x + (6 * u.x) / den) * box.width) / g.width,

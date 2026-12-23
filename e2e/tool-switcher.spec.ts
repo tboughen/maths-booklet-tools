@@ -299,8 +299,9 @@ test("the Diagram builder's search shows matching examples from every tool, and 
   await expect(page.getByRole("status")).toHaveText(/^\d+ examples and 1 tool found$/);
   await examples.getByRole("link", { name: "Open Triangular prism in 3D solids" }).click();
   await expect(page).toHaveURL(/\/tools\/solids$/);
-  await page.getByRole("button", { name: "Use this drawing" }).click();
-  await expect(shown(page).getByRole("button", { name: /^Undo/ })).toHaveAttribute("title", /Undo open Triangular prism/);
+  // The tool's untouched opening example is replaced without asking (wave B, #858), so no "Use this drawing" check.
+  await expect(shown(page).getByRole("button", { name: "Undo", exact: true })).toHaveAttribute("title", /^Undo use example Triangular prism/);
+  await expect(shown(page).getByRole("button", { name: "Undo loading the example" })).toBeVisible();
   // The tool's own gallery leads with the same plain shapes.
   await shown(page).getByRole("button", { name: "Examples", exact: true }).click();
   await expect(page.locator(".example-gallery-group-title")).toHaveText(["Plain shapes", "Exam-style examples"]);
