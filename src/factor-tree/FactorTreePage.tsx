@@ -55,6 +55,7 @@ import {
 import { LINK_PREFIX, parseFactorTreeLink, factorTreeLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { liveEditSession, useLiveField } from "../editor-kit/liveField";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
@@ -63,7 +64,10 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Eye, ListTree, Ruler, Wand2 } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { parseSplit } from "./split";
+import "./factor-tree-editor.css";
+import { Eye, ListTree, SlidersHorizontal } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:factor-tree:v1");
 type Doc = Envelope["document"];
@@ -76,20 +80,31 @@ function fresh() {
   if (housePreference().lines === "bold") e.document.lines = "bold";
   return e;
 }
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3, NUM-18). */
+const FIRST_EXAMPLE = "ft-plain-sixty";
+const START_FROM = [FIRST_EXAMPLE, "ft-plain-seventy-two", "ft-plain-three-sixty", "ft-product-of-primes", "ft-two-ways-84"];
+function firstExample() {
+  const plain = factorTreeGallery.find((x) => x.id === FIRST_EXAMPLE);
+  if (!plain) return { e: fresh(), example: null };
+  const e = plain.make(false);
+  if (housePreference().lines === "bold") e.document.lines = "bold";
+  return { e, example: FIRST_EXAMPLE as string | null };
+}
 function initial() {
   try {
     const raw = localStorage.getItem(STORAGE);
     if (raw) {
       try {
-        return { e: parseFile(raw), recovery: null, message: "" };
+        return { e: parseFile(raw), recovery: null, message: "", example: null };
       } catch {
-        return { e: fresh(), recovery: raw, message: "Saved factor tree data needs recovery. Download the original before starting afresh." };
+        return { e: fresh(), recovery: raw, message: "Saved factor tree data needs recovery. Download the original before starting afresh.", example: null };
       }
     }
   } catch {
-    return { e: fresh(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
+    return { ...firstExample(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
   }
-  return { e: fresh(), recovery: null, message: "" };
+  // Nothing saved on this device: open on a finished plain tree rather than a blank one.
+  return { ...firstExample(), recovery: null, message: "" };
 }
 
 /** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
@@ -98,8 +113,9 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   report: () => undefined,
 });
 /**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
+ * A live field (campaign change 2): what is typed applies as it is typed, one undo step per visit. Text that cannot
+ * be drawn stays in the field with its reason beside it, and the diagram keeps its last good version. Escape puts back
+ * exactly what the visit began with; with nothing typed it passes on, so it closes an options box.
  */
 function DraftField({
   id,
@@ -113,67 +129,51 @@ function DraftField({
   onFocus,
   onHistory,
 }: {
-  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
   id?: string;
   label: string;
   value: string;
+  /** Use the typed text; false when it cannot be drawn (the page's last error says why). */
   onCommit: (value: string) => boolean;
   disabled?: boolean;
   maxLength: number;
   className?: string;
   inputMode?: "decimal" | "text";
+  /** A visit begins: read what the value showed before typing, so a pupil space retyped stays a pupil space. */
   onFocus?: () => void;
+  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
+  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const field = useLiveField({
+    id: id ?? `ft-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    value,
+    onVisitStart: onFocus,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || "This can't be drawn yet.");
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        className={className}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="pt-error md-live-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -192,7 +192,8 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
     [selected, setSelected] = useState<Address | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [hideFilled, setHideFilled] = useState(true),
-    [factors, setFactors] = useState<[string, string]>(["", ""]),
+    [splitText, setSplitText] = useState(""),
+    [startedFrom, setStartedFrom] = useState(() => ({ id: startup.example, e: startup.e })),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
@@ -239,7 +240,7 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!liveEditSession()) setMessage(lastError.current);
       return false;
     }
   }
@@ -267,6 +268,7 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
     commit(p.e, label);
     setPending(null);
     setSelected(null);
+    setBoxAnchor(null);
     setView("pupil");
   }
   const treeName = (treeId: string) => (d.trees.length > 1 ? `tree ${d.trees.findIndex((t) => t.id === treeId) + 1}, ` : "");
@@ -278,8 +280,18 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
     const label = n.value.text && (n.value.show !== "hidden" || view === "answer") ? n.value.text : n.value.text ? "hidden number" : "blank";
     return `${treeName(t.id)}${n.parent ? `level ${depthOf(t, n.id)}` : "top"} ${label}`;
   };
+  /** What a value showed before this visit to its field typed anything, so a pupil space retyped stays one. */
+  const visitShow = useRef<Visibility | null>(null);
+  /** "Number 2 (level 2)" (NUM-19). */
+  const boxTitle = (a: Address) => {
+    const t = d.trees.find((x) => x.id === a.tree),
+      n = t?.nodes.find((x) => x.id === a.node);
+    if (!t || !n) return "";
+    const label = n.value.text && (n.value.show !== "hidden" || view === "answer") ? `Number ${n.value.text}` : n.value.text ? "Hidden number" : "Blank number";
+    return `${label} (${treeName(t.id)}${n.parent ? `level ${depthOf(t, n.id)}` : "top"})`;
+  };
   function choose(a: Address, anchor: HTMLElement) {
-    if (selected?.tree !== a.tree || selected.node !== a.node) setFactors(["", ""]);
+    if (selected?.tree !== a.tree || selected.node !== a.node) setSplitText("");
     setSelected(a);
     setBoxAnchor(anchor);
   }
@@ -306,6 +318,25 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
         if (t.product?.show === "hidden") t.product.show = "show";
       }
     });
+  }
+  /**
+   * Split the chosen number as typed: "6 x 10", "6, 10" or "60 = 6 × 10" (change 4). The teacher picks the factors;
+   * nothing is worked out. "60 =" also sets the number; a factor left out ("6 x") is a blank for pupils.
+   */
+  function splitAs(a: Address, typed: string) {
+    const read = parseSplit(typed);
+    if (typeof read === "string") return setMessage(read);
+    const ok = commit(() => {
+      const named = read.number !== null ? setNode(e, a.tree, a.node, { text: read.number }) : e;
+      return split(named, a.tree, a.node, read.factors);
+    }, `split ${read.number ?? "number"} as ${read.factors.map((f) => f || "blank").join(" × ")}`);
+    if (ok) setSplitText("");
+  }
+  /** End numbers with a number that are not circled yet: the chip offers to circle them (layout only, change 5). */
+  const uncircledEnds = d.trees.flatMap((t) => t.nodes.filter((x) => x.parent && isLeaf(t, x.id) && x.value.text && !x.circled).map((x) => ({ tree: t.id, node: x.id })));
+  function circleEnds() {
+    if (!uncircledEnds.length) return;
+    commit(() => uncircledEnds.reduce((acc, a) => setNode(acc, a.tree, a.node, { circled: true }), e), `circle ${uncircledEnds.length} end number${uncircledEnds.length === 1 ? "" : "s"}`);
   }
   // The box closes when its number goes (a smaller tree, a new diagram, or Reset).
   const selectedDrawn = !!selectedNode;
@@ -483,6 +514,17 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="factor-tree"
+              examples={factorTreeGallery}
+              ids={START_FROM}
+              current={startedFrom.id && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -524,7 +566,7 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
                     anchor={boxAnchor}
                     anchorKey={`${selected.tree}:${selected.node}`}
                     focusField={!coarse}
-                    title={`The number at ${nodeName(selected)}`}
+                    title={boxTitle(selected)}
                     onClose={() => setBoxAnchor(null)}
                   >
                     <VisibilitySwitch name="What pupils see" caption="What pupils see" value={selectedNode.value.show} disabled={blocked} onChange={(v) => setVisibility(selected, v)} />
@@ -541,7 +583,11 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
                         maxLength={MAX_DIGITS}
                         inputMode="decimal"
                         disabled={blocked}
-                        onCommit={(v) => commit(() => setNode(e, selected.tree, selected.node, { text: v }))}
+                        onFocus={() => (visitShow.current = null)}
+                        onCommit={(v) => {
+                          const was = (visitShow.current ??= selectedNode.value.show);
+                          return commit(() => setNode(e, selected.tree, selected.node, { text: v, show: v.trim() && was === "hidden" ? "hidden" : undefined }), "change number");
+                        }}
                       />
                     </label>
                   </div>
@@ -568,28 +614,29 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
                   ) : null}
                   {isLeaf(selectedTree, selectedNode.id) ? (
                     <>
-                      <div className="pt-fields ft-factors">
+                      <form
+                        className="ft-split-form"
+                        onSubmit={(ev) => {
+                          ev.preventDefault();
+                          splitAs(selected, splitText);
+                        }}
+                      >
                         <label>
-                          First factor
-                          <input aria-label="First factor" value={factors[0]} maxLength={MAX_DIGITS} inputMode="decimal" disabled={blocked} onChange={(ev) => setFactors([ev.target.value, factors[1]])} />
+                          Split as
+                          <input
+                            aria-label="Split as"
+                            value={splitText}
+                            maxLength={40}
+                            placeholder={selectedNode.value.text ? `${selectedNode.value.text} = 6 x 10` : "60 = 6 x 10"}
+                            disabled={blocked}
+                            onChange={(ev) => setSplitText(ev.target.value)}
+                          />
                         </label>
-                        <label>
-                          Second factor
-                          <input aria-label="Second factor" value={factors[1]} maxLength={MAX_DIGITS} inputMode="decimal" disabled={blocked} onChange={(ev) => setFactors([factors[0], ev.target.value])} />
-                        </label>
-                      </div>
-                      <div className="md-options-actions">
-                        <button
-                          type="button"
-                          disabled={blocked || depthOf(selectedTree, selectedNode.id) >= MAX_DEPTH || selectedTree.nodes.length + 2 > MAX_NODES}
-                          onClick={() => {
-                            if (commit(() => split(e, selected.tree, selected.node, factors), "split number")) setFactors(["", ""]);
-                          }}
-                        >
+                        <button type="submit" disabled={blocked || depthOf(selectedTree, selectedNode.id) >= MAX_DEPTH || selectedTree.nodes.length + 2 > MAX_NODES}>
                           Split into two
                         </button>
-                      </div>
-                      <p className="pt-note">Leave a factor empty to give pupils a blank. Nothing is worked out for you.</p>
+                      </form>
+                      <p className="pt-note">Type the two factors, such as 6 x 10. Leave one out (6 x) to give pupils a blank. Nothing is worked out for you.</p>
                     </>
                   ) : (
                     <div className="md-options-actions">
@@ -611,7 +658,7 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
               size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={shownMessage}
               hint={
-                <EditorHint tool="factor-tree">Click a number to type, split or circle it. Double-click it for a pupil space.</EditorHint>
+                <EditorHint tool="factor-tree">Click a number to type, split (6 x 10) or circle it. Double-click it for a pupil space.</EditorHint>
               }
             >
             </EditorFoot>
@@ -688,7 +735,11 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
                             value={t.product.text.replace(/\^/g, "^")}
                             maxLength={MAX_PRODUCT + 12}
                             disabled={blocked}
-                            onCommit={(v) => commit(() => setProduct(e, t.id, { text: v }))}
+                            onFocus={() => (visitShow.current = null)}
+                            onCommit={(v) => {
+                              const was = (visitShow.current ??= t.product!.show);
+                              return commit(() => setProduct(e, t.id, { text: v, show: v.trim() && was === "hidden" ? "hidden" : undefined }), "change answer");
+                            }}
                           />
                         </label>
                       </div>
@@ -714,6 +765,13 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
                   )}
                 </fieldset>
               ))}
+              {uncircledEnds.length > 0 && (
+                <div className="ft-chips" role="group" aria-label="Next step">
+                  <button type="button" className="ft-chip" disabled={blocked} title="Circles the end numbers you typed. Nothing is worked out." onClick={circleEnds}>
+                    Circle the {uncircledEnds.length} end number{uncircledEnds.length === 1 ? "" : "s"}
+                  </button>
+                </div>
+              )}
               <div className="pt-add-row">
                 <button type="button" className="pt-link" aria-disabled={blocked || d.trees.length >= MAX_TREES || undefined} onClick={() => !blocked && d.trees.length < MAX_TREES && commit(() => addTree(e), "add tree")}>
                   + Tree for the same number
@@ -722,39 +780,15 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
             </FoldCard>
             <FoldCard
               tool="factor-tree"
-              title="Complete the trees"
-              icon={Wand2}
-              summary={hideFilled ? "Fills blanks and keeps them as answers" : "Fills blanks for pupils to see"}
-              help={<p className="pt-note">Complete fills blanks from the numbers around them, splits every number that is not prime by its smallest prime, circles the primes and writes an empty answer line in index form. Numbers you entered are kept. Nothing happens until you press the button, and it can be undone.</p>}
-            >
-              <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={hideFilled} onChange={(ev) => setHideFilled(ev.target.checked)} />
-                Hide what it fills (keep as answers)
-              </label>
-              <div className="pt-row">
-                <button
-                  type="button"
-                  disabled={blocked}
-                  onClick={() => {
-                    try {
-                      const r = completeTree(e, undefined, hideFilled);
-                      if (r.filled) commit(r.envelope, "complete trees");
-                      else setMessage("There is nothing to complete. Enter a number to split first.");
-                    } catch (err) {
-                      setMessage(err instanceof Error ? err.message : String(err));
-                    }
-                  }}
-                >
-                  Complete trees
-                </button>
-              </div>
-            </FoldCard>
-            <FoldCard
-              tool="factor-tree"
-              title="Layout"
-              icon={Ruler}
-              summary={`${d.levelMm} mm levels · ${d.blankStyle === "box" ? "boxes" : "dotted lines"}${d.intentionalError ? " · deliberate error" : ""}`}
-              help={<p className="pt-note">Up to {MAX_TREES} trees, {MAX_DEPTH} levels and {MAX_NODES} numbers in each. Copy for Word carries the physical size shown under the trees; preview zoom never changes it.</p>}
+              title="More options"
+              icon={SlidersHorizontal}
+              summary={`${d.levelMm} mm levels · ${d.blankStyle === "box" ? "boxes" : "dotted lines"}${d.intentionalError ? " · deliberate error" : ""} · complete the trees`}
+              help={
+                <>
+                  <p className="pt-note">Up to {MAX_TREES} trees, {MAX_DEPTH} levels and {MAX_NODES} numbers in each. Copy for Word carries the physical size shown under the trees; preview zoom never changes it.</p>
+                  <p className="pt-note">Complete the trees works the trees out: it fills blanks from the numbers around them, splits every number that is not prime by its smallest prime, circles the primes and writes the answer in index form. Numbers you entered are kept. Nothing happens until you press the pink button, and it can be undone.</p>
+                </>
+              }
             >
               <div className="pt-fields">
                 <label>
@@ -789,10 +823,31 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
                 <input type="checkbox" disabled={blocked} checked={d.intentionalError} onChange={(ev) => patch((n) => void (n.intentionalError = ev.target.checked))} />
                 This diagram has a deliberate error
               </label>
-              <label className="pt-hide" title="For a spot-the-mistake task: wrong splits, circles and answers raise no teacher note.">
-                <input type="checkbox" disabled={blocked} checked={d.intentionalError} onChange={(ev) => patch((n) => void (n.intentionalError = ev.target.checked))} />
-                This diagram has a deliberate error
-              </label>
+              <fieldset className="md-kit-group">
+                <legend>Work the trees out (teacher only)</legend>
+                <label className="pt-hide">
+                  <input type="checkbox" disabled={blocked} checked={hideFilled} onChange={(ev) => setHideFilled(ev.target.checked)} />
+                  Hide what it fills (keep as answers)
+                </label>
+                <div className="pt-row">
+                  <button
+                    type="button"
+                    className="ft-workout-button"
+                    disabled={blocked}
+                    onClick={() => {
+                      try {
+                        const r = completeTree(e, undefined, hideFilled);
+                        if (r.filled) commit(r.envelope, "complete trees");
+                        else setMessage("There is nothing to complete. Enter a number to split first.");
+                      } catch (err) {
+                        setMessage(err instanceof Error ? err.message : String(err));
+                      }
+                    }}
+                  >
+                    Complete trees
+                  </button>
+                </div>
+              </fieldset>
             </FoldCard>
           </aside>
         </section>

@@ -1,0 +1,8 @@
+/* Loaded with the coins and notes page only (first-load CSS is at its budget). */
+.money-type { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; }
+.money-type label { display: grid; gap: 4px; }
+.money-type input { width: 100%; }
+.money-rows { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.money-rows li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 30px; gap: 6px; align-items: center; }
+.money-row-letter { font-weight: 600; text-align: center; }
+.money-row-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

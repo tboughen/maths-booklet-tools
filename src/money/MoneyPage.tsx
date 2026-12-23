@@ -65,6 +65,7 @@ import {
 import { LINK_PREFIX, moneyLink, parseMoneyLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { liveEditSession, useLiveField } from "../editor-kit/liveField";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
@@ -73,11 +74,16 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Coins, Eye, Ruler } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { parseCoins } from "./typedCoins";
+import "./money-editor.css";
+import { Coins, Eye, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:money:v1");
 /** A label on the diagram: an item's label (a space's answer), or the total line's value. */
 type Address = { itemId: string } | "total";
 const LETTERS = "ABCDEFGHIJKL";
+/** The Start from strip's pictures (campaign change 3); a first visit opens on the default four coins. */
+const START_FROM = ["money-plain-all-coins", "money-how-much", "money-make-an-amount", "money-name-the-coins", "money-plain-one-note"];
 
 /** A new diagram starts from the house style's lines (U111). */
 function fresh() {
@@ -106,71 +112,68 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. A refused draft stays, marked invalid. */
+/**
+ * A live field (campaign change 2): what is typed applies as it is typed, one undo step per visit. Text that cannot
+ * be drawn stays in the field with its reason beside it, and the diagram keeps its last good version. Escape puts back
+ * exactly what the visit began with; with nothing typed it passes on, so it closes an options box.
+ */
 function DraftField({
+  id,
   label,
   value,
   onCommit,
   disabled,
   maxLength,
+  className,
   inputMode,
+  onFocus,
   onHistory,
 }: {
+  id?: string;
   label: string;
   value: string;
+  /** Use the typed text; false when it cannot be drawn (the page's last error says why). */
   onCommit: (value: string) => boolean;
   disabled?: boolean;
   maxLength: number;
+  className?: string;
   inputMode?: "decimal" | "text";
+  /** A visit begins: read what the value showed before typing, so a pupil space retyped stays a pupil space. */
+  onFocus?: () => void;
+  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  useEffect(() => () => errors.report(label, null), [errors, label]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const field = useLiveField({
+    id: id ?? `money-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    value,
+    onVisitStart: onFocus,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || "This can't be drawn yet.");
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        className={className}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="pt-error md-live-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -197,6 +200,9 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<Address | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
+    [typed, setTyped] = useState(""),
+    [typedError, setTypedError] = useState(""),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope }>(() => ({ id: null, e: startup.e })),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
@@ -248,7 +254,7 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!liveEditSession()) setMessage(lastError.current);
       return false;
     }
   }
@@ -325,6 +331,33 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
           : { ...newNote(item.id, choice.slice(5) as NoteName), label: { ...keep } };
     commit(() => replaceItem(e, item.id, next), `change ${LETTERS[d.items.indexOf(item)]} to ${choiceName(choice)}`);
   }
+  /**
+   * Draw the coins and notes typed in the box, in order, as one undo step (change 4). An item that stays the same
+   * coin or note keeps its label; a changed or new one gets a blank label line for pupils. Nothing is added up.
+   */
+  function drawTyped(text: string) {
+    const read = parseCoins(text, MAX_ITEMS);
+    if (typeof read === "string") return setTypedError(read);
+    setTypedError("");
+    const ok = commit(() => {
+      const n = structuredClone(e);
+      n.document.items = read.map((t, k) => {
+        const id = `m${k + 1}`,
+          old = d.items[k];
+        if (t.type === "space") return old?.type === "space" ? { ...old, id } : newSpace(id);
+        const same = old && old.type === t.type && (t.type === "coin" ? old.type === "coin" && old.coin === t.coin : old.type === "note" && old.note === t.note);
+        const label = same ? slotOf(old) : value();
+        return t.type === "coin" ? { ...newCoin(id, t.coin, old?.type === "coin" ? old.face : "value"), label } : { ...newNote(id, t.note), label };
+      });
+      return n;
+    }, `draw ${read.length} item${read.length === 1 ? "" : "s"}`);
+    if (ok) {
+      setSelected(null);
+      setBoxAnchor(null);
+    }
+  }
+  /** What a label showed before this visit to its field typed anything, so a pupil space retyped stays one. */
+  const visitShow = useRef<Visibility | null>(null);
   // The box closes when its label goes (a removed item, a removed total, a new diagram, or Reset).
   const selectedDrawn = !!selectedValue;
   useEffect(() => {
@@ -437,7 +470,11 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
             value={slotOf(selectedItem).text}
             maxLength={MAX_TEXT}
             disabled={blocked}
-            onCommit={(v) => commit(() => setValue(e, { itemId: selectedItem.id }, { text: v }), "change label")}
+            onFocus={() => (visitShow.current = null)}
+            onCommit={(v) => {
+              const was = (visitShow.current ??= slotOf(selectedItem).show);
+              return commit(() => setValue(e, { itemId: selectedItem.id }, { text: v, show: v.trim() && was === "hidden" ? "hidden" : undefined }), "change label");
+            }}
           />
         </label>
         <label>
@@ -493,6 +530,25 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
           </button>
         </div>
       )}
+      <div className="md-options-actions">
+        <button type="button" disabled={blocked || d.items[0]?.id === selectedItem.id} onClick={() => commit(() => moveItem(e, selectedItem.id, -1), "move left")}>
+          Move left
+        </button>
+        <button type="button" disabled={blocked || d.items.at(-1)?.id === selectedItem.id} onClick={() => commit(() => moveItem(e, selectedItem.id, 1), "move right")}>
+          Move right
+        </button>
+        {d.items.length > 1 && (
+          <button
+            type="button"
+            disabled={blocked}
+            onClick={() => {
+              if (commit(() => removeItem(e, selectedItem.id), `remove ${kindWords(selectedItem)}`)) setSelected(null);
+            }}
+          >
+            Remove
+          </button>
+        )}
+      </div>
       {!slotOf(selectedItem).text && slotOf(selectedItem).show === "show" && (
         <p className="pt-note">{selectedItem.type === "space" ? "An empty space for pupils to draw in." : "This label is a blank with no answer: pupils already see a space."}</p>
       )}
@@ -576,6 +632,17 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
                   if (upload) void importFile(upload);
                 }}
               />
+              <StartFromStrip
+                tool="money"
+                examples={moneyGallery}
+                ids={START_FROM}
+                current={startedFrom.id && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+                disabled={blocked}
+                onUse={(resource, title, id) => {
+                  accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                  setStartedFrom({ id, e: resource });
+                }}
+              />
               <div className="pt-scroll editor-stage" ref={fitted.ref}>
                 <div className="pt-stage">
                   <div className="pt-resource" data-testid="money-resource" style={{ width: ((g.width * 96) / 25.4) * fitted.scale, height: ((g.height * 96) / 25.4) * fitted.scale }}>
@@ -648,7 +715,11 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
                                 value={d.total.value.text}
                                 maxLength={MAX_TEXT}
                                 disabled={blocked}
-                                onCommit={(v) => commit(() => setValue(e, "total", { text: v }), "change total")}
+                                onFocus={() => (visitShow.current = null)}
+                                onCommit={(v) => {
+                                  const was = (visitShow.current ??= d.total!.value.show);
+                                  return commit(() => setValue(e, "total", { text: v, show: v.trim() && was === "hidden" ? "hidden" : undefined }), "change total");
+                                }}
                               />
                             </label>
                           </div>
@@ -706,59 +777,107 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
                   Double-click a label for a pupil space.
                 </PupilSpaceHint>
               </FoldCard>
-              <FoldCard tool="money" title="Coins and notes" icon={Coins} defaultOpen summary={`${d.items.length} item${d.items.length === 1 ? "" : "s"}${headsCount ? `, ${headsCount} heads` : ""}`}>
-                {d.items.map((item, k) => (
-                  <fieldset key={item.id} className="md-kit-group">
-                    <legend>
-                      {LETTERS[k]}: {kindWords(item)}
-                    </legend>
-                    <div className="pt-fields">
-                      <label>
-                        Item
-                        <select aria-label={`Item ${LETTERS[k]}`} value={choiceOf(item)} disabled={blocked} onChange={(ev) => swap(item, ev.target.value)}>
-                          {CHOICES.map((c) => (
-                            <option key={c} value={c}>
-                              {choiceName(c)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      {item.type === "coin" && (
-                        <label>
-                          Side
-                          <select
-                            aria-label={`Item ${LETTERS[k]}: side`}
-                            value={item.face}
-                            disabled={blocked}
-                            onChange={(ev) => commit(() => updateItem(e, item.id, (i) => void ((i as typeof item).face = ev.target.value as typeof item.face)), "turn coin over")}
-                          >
-                            <option value="value">Value side</option>
-                            <option value="heads">Heads</option>
-                          </select>
-                        </label>
-                      )}
-                    </div>
-                    <div className="pt-row">
-                      <button type="button" disabled={blocked || k === 0} onClick={() => commit(() => moveItem(e, item.id, -1), "move left")}>
-                        Move {LETTERS[k]} left
-                      </button>
-                      <button type="button" disabled={blocked || k === d.items.length - 1} onClick={() => commit(() => moveItem(e, item.id, 1), "move right")}>
-                        Move {LETTERS[k]} right
-                      </button>
+              <FoldCard tool="money" title="Coins and notes" icon={Coins} defaultOpen summary={`${d.items.length} item${d.items.length === 1 ? "" : "s"}${headsCount ? `, ${headsCount} heads` : ""}${d.total ? " · total line" : ""}`}>
+                <form
+                  className="money-type"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    drawTyped(typed);
+                  }}
+                >
+                  <label>
+                    Type the coins
+                    <input
+                      aria-label="Type the coins"
+                      value={typed}
+                      maxLength={120}
+                      placeholder={d.items.map((i) => (i.type === "space" ? "?" : itemName(i))).join(" ")}
+                      disabled={blocked}
+                      aria-invalid={typedError ? true : undefined}
+                      aria-describedby={typedError ? "money-typed-error" : undefined}
+                      onChange={(ev) => {
+                        setTyped(ev.target.value);
+                        setTypedError("");
+                      }}
+                    />
+                  </label>
+                  <button type="submit" disabled={blocked || !typed.trim()}>
+                    Draw
+                  </button>
+                </form>
+                {typedError ? (
+                  <p id="money-typed-error" className="pt-error" role="alert">
+                    {typedError}
+                  </p>
+                ) : (
+                  <p className="pt-note">In order, such as 20p 10p 5p or £5 £1 ?, where ? is a space to draw a coin.</p>
+                )}
+                <label className="pt-hide">
+                  <input
+                    type="checkbox"
+                    disabled={blocked}
+                    checked={!!d.total}
+                    onChange={(ev) => commit(() => setDocument(e, { total: ev.target.checked ? { word: "Total", value: value() } : undefined }), ev.target.checked ? "add total line" : "remove total line")}
+                  />
+                  Total line
+                </label>
+                {d.total && (
+                  <div className="pt-fields">
+                    <label>
+                      Word
+                      <DraftField
+                        key="total-word"
+                        label="Total line word"
+                        value={d.total.word}
+                        maxLength={MAX_TOTAL_WORD}
+                        disabled={blocked}
+                        onCommit={(v) =>
+                          commit(() => {
+                            if (!v.trim()) throw Error("Type a word for the total line, such as Total.");
+                            return setDocument(e, { total: { ...d.total!, word: v.trim() } });
+                          }, "change total word")
+                        }
+                      />
+                    </label>
+                    <label>
+                      Answer
+                      <DraftField
+                        key="total-answer"
+                        label="Total answer"
+                        value={d.total.value.text}
+                        maxLength={MAX_TEXT}
+                        disabled={blocked}
+                        onFocus={() => (visitShow.current = null)}
+                        onCommit={(v) => {
+                          const was = (visitShow.current ??= d.total!.value.show);
+                          return commit(() => setValue(e, "total", { text: v, show: v.trim() && was === "hidden" ? "hidden" : undefined }), "change total");
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
+                <ul className="money-rows" aria-label="Coins and notes in order">
+                  {d.items.map((item, k) => (
+                    <li key={item.id}>
+                      <span className="money-row-letter">{LETTERS[k]}</span>
+                      <span className="money-row-kind">{kindWords(item)}</span>
                       {d.items.length > 1 && (
                         <button
                           type="button"
+                          className="money-row-remove"
+                          aria-label={`Remove ${LETTERS[k]}`}
+                          title={`Remove ${LETTERS[k]} (${kindWords(item)})`}
                           disabled={blocked}
                           onClick={() => {
                             if (commit(() => removeItem(e, item.id), `remove ${kindWords(item)}`)) setSelected(null);
                           }}
                         >
-                          Remove {LETTERS[k]}
+                          ×
                         </button>
                       )}
-                    </div>
-                  </fieldset>
-                ))}
+                    </li>
+                  ))}
+                </ul>
                 <div className="pt-row">
                   <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newCoin("m1")), "add coin")}>
                     Add a coin
@@ -770,25 +889,12 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
                     Add a space
                   </button>
                 </div>
-                {coinCount > 0 && (
-                  <div className="pt-row" role="group" aria-label="Coin sides">
-                    <button type="button" disabled={blocked || headsCount === 0} onClick={() => commit(() => setFaces(e, "value"), "all value side")}>
-                      All value side
-                    </button>
-                    <button type="button" disabled={blocked || headsCount === coinCount} onClick={() => commit(() => setFaces(e, "heads"), "all heads")}>
-                      All heads
-                    </button>
-                    <button type="button" disabled={blocked || coinCount < 2} onClick={() => commit(() => setFaces(e, ["value", "heads"]), "mix heads and tails")}>
-                      Mix heads and tails
-                    </button>
-                  </div>
-                )}
-                <p className="pt-note">Coins always print at actual size. Heads shows a plain profile and the year, with no value.</p>
+                <p className="pt-note">Click a coin or note on the drawing to swap, turn over, move or label it. Coins print at actual size. Nothing is ever added up for you.</p>
               </FoldCard>
               <FoldCard
                 tool="money"
-                title="Layout"
-                icon={Ruler}
+                title="More options"
+                icon={SlidersHorizontal}
                 summary={`${d.print === "colour" ? "Colour" : "Black and white"}, notes ${d.notes === "actual" ? "actual size" : "smaller"}`}
                 help={
                   <>
@@ -857,39 +963,20 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
                   <input type="checkbox" disabled={blocked} checked={d.letters} onChange={(ev) => commit(() => setDocument(e, { letters: ev.target.checked }), "change letters")} />
                   Letters A, B, C under each item
                 </label>
-                <label className="pt-hide">
-                  <input
-                    type="checkbox"
-                    disabled={blocked}
-                    checked={!!d.total}
-                    onChange={(ev) => commit(() => setDocument(e, { total: ev.target.checked ? { word: "Total", value: value() } : undefined }), ev.target.checked ? "add total line" : "remove total line")}
-                  />
-                  Total line
-                </label>
-                {d.total && (
-                  <div className="pt-fields">
-                    <label>
-                      Word
-                      <DraftField
-                        key="total-word"
-                        label="Total line word"
-                        value={d.total.word}
-                        maxLength={MAX_TOTAL_WORD}
-                        disabled={blocked}
-                        onCommit={(v) =>
-                          commit(() => {
-                            if (!v.trim()) throw Error("Type a word for the total line, such as Total.");
-                            return setDocument(e, { total: { ...d.total!, word: v.trim() } });
-                          }, "change total word")
-                        }
-                      />
-                    </label>
-                    <label>
-                      Answer
-                      <DraftField key="total-answer" label="Total answer" value={d.total.value.text} maxLength={MAX_TEXT} disabled={blocked} onCommit={(v) => commit(() => setValue(e, "total", { text: v }), "change total")} />
-                    </label>
+                {coinCount > 0 && (
+                  <div className="pt-row" role="group" aria-label="Coin sides">
+                    <button type="button" disabled={blocked || headsCount === 0} onClick={() => commit(() => setFaces(e, "value"), "all value side")}>
+                      All value side
+                    </button>
+                    <button type="button" disabled={blocked || headsCount === coinCount} onClick={() => commit(() => setFaces(e, "heads"), "all heads")}>
+                      All heads
+                    </button>
+                    <button type="button" disabled={blocked || coinCount < 2} onClick={() => commit(() => setFaces(e, ["value", "heads"]), "mix heads and tails")}>
+                      Mix heads and tails
+                    </button>
                   </div>
                 )}
+                <p className="pt-note">Heads shows a plain profile and the year, with no value.</p>
               </FoldCard>
             </aside>
           </section>

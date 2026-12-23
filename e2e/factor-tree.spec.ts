@@ -18,8 +18,8 @@ test("splits a number from the tree, hides and circles a factor, and undoes", as
   await page.getByRole("button", { name: "Edit the number at top 60" }).click();
   // The options box opens with the number selected, ready to type (typing first, 22 Nov 2026).
   await expect(page.getByRole("textbox", { name: "Text of the number at top 60" })).toBeFocused();
-  await page.getByRole("textbox", { name: "First factor" }).fill("6");
-  await page.getByRole("textbox", { name: "Second factor" }).fill("10");
+  // One box takes the split as a teacher writes it (NUM-19).
+  await page.getByRole("textbox", { name: "Split as" }).fill("6 x 10");
   await page.getByRole("button", { name: "Split into two" }).click();
   expect(tree((await saved(page)).document)).toEqual(["60", "6", "10"]);
   const ten = page.getByRole("button", { name: "Edit the number at level 1 10" });
@@ -45,7 +45,7 @@ test("splits a number from the tree, hides and circles a factor, and undoes", as
 test("completes the trees only when asked and keeps the answers hidden", async ({ page }) => {
   await boot(page, create("90"));
   expect((await saved(page)).document.trees[0].product).toEqual({ text: "", show: "show" });
-  await page.getByRole("button", { name: "Complete the trees", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("button", { name: "Complete trees" }).click();
   const t = (await saved(page)).document.trees[0];
   expect(t.product).toEqual({ text: "2 × 3^2 × 5", show: "hidden" });
@@ -69,7 +69,7 @@ test("types an answer in any common form and adds a second tree", async ({ page 
   const d = (await saved(page)).document;
   expect(d.trees).toHaveLength(2);
   expect(tree(d, 1)).toEqual(["360"]);
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Blanks" }).selectOption("box");
   expect((await saved(page)).document.blankStyle).toBe("box");
 });
@@ -88,4 +88,41 @@ test("what pupils see: number and answer-line switches, leave out prints nothing
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Clear pupil spaces" }).click();
   expect((await saved(page)).document.trees[0].nodes.every((n: { value: { show: string } }) => n.value.show === "show")).toBe(true);
+});
+
+test("a first visit opens on a finished tree; typed splits and the circle chip build a tree from Start again", async ({ page }) => {
+  await boot(page);
+  expect(tree((await saved(page)).document)).toEqual(["60", "6", "2", "3", "10", "2", "5"]);
+  await expect(page.getByRole("region", { name: "Start from an example" })).toBeVisible();
+  await page.getByRole("button", { name: "Start again" }).click();
+  expect(tree((await saved(page)).document)).toEqual([""]);
+  await page.getByRole("button", { name: /^Edit the number at top/ }).click();
+  await expect(page.getByRole("dialog", { name: "Blank number (top)" })).toBeVisible();
+  const splitAs = page.getByRole("textbox", { name: "Split as" });
+  await splitAs.fill("84 = 7 x 12");
+  await splitAs.press("Enter");
+  expect(tree((await saved(page)).document)).toEqual(["84", "7", "12"]);
+  await page.getByRole("button", { name: "Edit the number at level 1 12" }).click();
+  await expect(page.getByRole("dialog", { name: "Number 12 (level 1)" })).toBeVisible();
+  await splitAs.fill("3 x");
+  await splitAs.press("Enter");
+  expect(tree((await saved(page)).document)).toEqual(["84", "7", "12", "3", ""]);
+  // The chip circles only the end numbers typed so far; it works nothing out and fills no blank.
+  await page.getByRole("button", { name: "Circle the 2 end numbers" }).click();
+  const nodes = (await saved(page)).document.trees[0].nodes as { value: { text: string }; circled?: boolean }[];
+  expect(nodes.filter((n) => n.circled).map((n) => n.value.text)).toEqual(["7", "3"]);
+  expect(nodes[4]).toEqual(expect.objectContaining({ value: { text: "", show: "show" } }));
+  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  expect(((await saved(page)).document.trees[0].nodes as { circled?: boolean }[]).filter((n) => n.circled)).toHaveLength(0);
+});
+
+test("retyping a hidden number keeps it a pupil space", async ({ page }) => {
+  await boot(page, create("60"));
+  await page.getByRole("button", { name: "Edit the number at top 60" }).dblclick();
+  const field = page.getByRole("textbox", { name: /^Text of the number at top/ });
+  await field.fill("");
+  await field.fill("72");
+  expect((await saved(page)).document.trees[0].nodes[0].value).toEqual({ text: "72", show: "hidden" });
+  await field.press("Escape");
+  expect((await saved(page)).document.trees[0].nodes[0].value).toEqual({ text: "60", show: "hidden" });
 });
