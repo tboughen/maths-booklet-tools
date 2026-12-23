@@ -1846,10 +1846,16 @@ test("clicking overlapping printed arcs opens a named wedge chooser and only edi
   });
   await expect(chooser).toBeVisible();
   const named = refName(e, "a:T2-A");
-  await chooser.getByRole("button", { name: named, exact: true }).focus();
-  await expect(
-    page.locator('.tr-angle-active[data-tr-anchor="a:T2-A"]'),
-  ).toHaveCount(1);
+  // Move the pointer off the diagram first: the chooser appearing under a still pointer gives the diagram a late
+  // pointer move that clears the highlight after the focus set it (release run 51362800682).
+  await page.mouse.move(0, 0);
+  await expect(async () => {
+    await chooser.getByRole("button", { name: "Cancel selection", exact: true }).focus();
+    await chooser.getByRole("button", { name: named, exact: true }).focus();
+    await expect(
+      page.locator('.tr-angle-active[data-tr-anchor="a:T2-A"]'),
+    ).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 8000 });
   await chooser.getByRole("button", { name: named, exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: `${named}`, exact: true }),
