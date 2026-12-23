@@ -220,7 +220,11 @@ test("edits a card's diagram in its own tool, in a dialog over the booklet, then
   const all = b.document.lessons.flatMap((l) => l.sections.flatMap((s) => s.cards.flatMap((c) => c.items)));
   const table = all.find((i) => i.type === "diagram" && i.diagram.tool === "ratio-table")!;
   b.document.lessons[0].sections[0].cards[0].items.push(structuredClone(table));
-  await page.addInitScript(() => localStorage.setItem("maths-booklet-tools:ratio-table-envelope:v1", '{"teacher":"own work"}'));
+  await page.addInitScript(() => {
+    localStorage.setItem("maths-booklet-tools:ratio-table-envelope:v1", '{"teacher":"own work"}');
+    // Show arrows is one of the rarer settings, folded under "More options" by default (#852).
+    localStorage.setItem("mathsdock:fold:ratio-table:More options", "open");
+  });
   await boot(page, b);
   const before = JSON.stringify((await saved(page)).document.lessons[0].sections[0].cards[0].items.at(-1));
   await page.getByTestId("booklet-pages").getByRole("button", { name: "Edit question A, lesson 1" }).click();
