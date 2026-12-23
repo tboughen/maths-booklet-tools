@@ -98,14 +98,16 @@ test("graph and ratio tools work under the root base URL", async ({page}) => {
   await expect(page.getByRole("heading", {name: "Graph tool", exact: true})).toBeVisible();
   await page.getByRole("button", {name: "Line by equation"}).click();
   await page.getByRole("button", {name: "Add line", exact: true}).click();
-  await expect(page.getByRole("button", {name: /Objects 1/})).toBeVisible();
+  // The graph opens on its one-line example, so the typed line is the second object.
+  await expect(page.getByRole("button", {name: /Objects 2/})).toBeVisible();
   // The tool's name opens the switcher to every other tool.
   await page.locator(".site-page:not([hidden]) .tool-switcher-button").click();
   await page.getByRole("dialog", {name: "Switch diagram tool"}).getByRole("link", {name: "Ratio tables", exact: true}).click();
   await expect(page.getByRole("heading", {name: "Ratio tables", exact: true})).toBeVisible();
   await page.getByRole("button", {name: "Add row", exact: true}).click();
-  await expect(page.getByLabel("Row 3 x value", {exact: true})).toBeFocused();
-  await expect(page.getByLabel("Row 3 x value", {exact: true})).toHaveValue("");
+  // Ratio tables open on their three-row Pens example, so the new row is row 4.
+  await expect(page.getByLabel("Row 4 Pens value", {exact: true})).toBeFocused();
+  await expect(page.getByLabel("Row 4 Pens value", {exact: true})).toHaveValue("");
 });
 
 test("published navigation, tool startup and a synthetic HPP class export remain available", async ({page}, info) => {

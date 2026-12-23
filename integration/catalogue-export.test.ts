@@ -33,5 +33,6 @@ describe('complete released catalogue integration',()=>{
       evidence.push({preset,questionCount:result.questionCount,marks:result.marks,questionPages:q.getPageCount(),schemePages:m.getPageCount(),questionOrder:catalogue.questions.map(q=>q.id)});
     }
     await writeFile(path.join(dir,"checks.json"),JSON.stringify({version:catalogue.version,exports:evidence},null,2));
-  },300000);
+    // 220 s for 5,330 parts on 22 Dec; the practice papers (#841) took it past 300 s. Room to grow.
+  },900000);
 });
