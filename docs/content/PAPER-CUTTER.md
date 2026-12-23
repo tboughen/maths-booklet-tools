@@ -124,3 +124,20 @@ frame, so where most pages have none the cutter uses a fixed 30 pt frame and tre
 ignores the running footer, rows of underscores, black rules drawn in forms, "Answer ALL ... questions" and "TOTAL
 MARK FOR PAPER" lines, and the `*`/`ˠ` markers problem-solving sets print before question numbers. Regression: 211
 papers (GCSE, A level, Further Maths) unchanged.
+
+Later the same day (GCSE practice sets 18 to 24 and Further Maths Decision papers):
+
+- A rule under the paper's last Total line, or one that falls to the top of the next page, is a page rule, not part
+  of a question; a typed row of underscores that opens a page no longer starts the next question.
+- Two job options, set per question under `"overrides"`: `"keep_space": ["b"]` (or `[""]` for the whole question)
+  keeps printed working space that is blank paper with no answer line, and `"graphics": {"b": [[page, top y]]}` gives
+  a diagram to a part when it sits nearer the part before (practice set 21 2F/3F Q6(b)).
+- AS Decision papers from 2018 to 2021 draw no grey frame, only a white text-column box that touches the text. The
+  cutter widens that box to the margin a drawn frame keeps, so question numbers, first lines and "(n)" marks are no
+  longer clipped. A full-width rule that a crop's bottom edge runs through is left out.
+- An earlier part letter that wraps to the start of a line inside running text ("the value found in / (c) to
+  approximate ...") is read as a reference, not a new part, while the current part has no mark yet (9FM0 June 2025
+  3D Q2).
+- Decision papers have a separate answer book that is not cut. Most of its diagrams and tables are blank templates;
+  the question paper prints the data.
+- Regression: 261 GCSE, A level and Further Maths papers; only the papers above changed.
