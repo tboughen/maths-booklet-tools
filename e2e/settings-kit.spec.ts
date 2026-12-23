@@ -228,10 +228,12 @@ const TREES: [string, string, string[], string[], number][] = [
   ["/tools/probability-objects", "Objects", ["What pupils see"], ["More options"], 2],
   ["/tools/money", "Coins and notes", ["What pupils see"], ["More options"], 2],
   ["/tools/early-number", "Items", ["What pupils see"], ["More options"], 2],
-  ["/tools/function-machine", "Machines", ["What pupils see"], ["Work the machines out", "Layout"], 2],
-  ["/tools/bubble-method", "Steps", ["What pupils see"], ["Layout"], 2],
+  // Wave B: Work the machines out is a button in Type the maths; Layout became More options.
+  ["/tools/function-machine", "Machines", ["What pupils see"], ["More options"], 2],
+  ["/tools/bubble-method", "Steps", ["What pupils see"], ["More options"], 2],
   ["/tools/written-method", "Method", ["What pupils see"], ["More options"], 2],
-  ["/tools/algebra-tiles", "Tiles", ["What pupils see"], ["Expression and answer", "Layout"], 2],
+  // Wave B: the Tiles card became Tiles for in Type the maths.
+  ["/tools/algebra-tiles", "Type the maths", ["What pupils see"], ["Expression and answer", "More options"], 2],
   // Wave B (campaign change 3): printing and the rarer settings fold into More options.
   ["/tools/angles", "Figure", ["What pupils see"], ["Point names", "More options"], 2],
   ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "More options"], 2],
@@ -270,9 +272,8 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     expect((await page.locator(".editor-card").first().boundingBox())!.width, path).toBeGreaterThan(1200);
     // Some tools keep every field in a folded group: open one to measure it.
     if (path === "/tools/sample-space") await page.getByRole("button", { name: "Fill the cells", exact: true }).click();
-    if (["/tools/function-machine", "/tools/bubble-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
     // Campaign change 3 (wave B): rarer settings fold into More options.
-    if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/written-method"].includes(path)) await page.getByRole("button", { name: "More options", exact: true }).click();
+    if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/written-method", "/tools/function-machine", "/tools/bubble-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "More options", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "More options", exact: true }).click();
@@ -362,9 +363,10 @@ test("Expanding and factorising uses the kit: one folding column, with a cell's 
   await page.goto("/tools/expanding-factorising");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
-  // One column (the usability rollout, 22 Nov 2026), in the order the cards are read; Print size starts folded.
-  await page.getByRole("button", { name: "Print size", exact: true }).click();
-  const column = [await chartCard(page, "What pupils see"), await chartCard(page, "Teaching resource"), await chartCard(page, "Print size")];
+  // One column (the usability rollout, 22 Nov 2026), in the order the cards are read; More options starts folded.
+  // Wave B (campaign change 3): Teaching resource became Question and answer, and Print size More options.
+  await page.getByRole("button", { name: "More options", exact: true }).click();
+  const column = [await chartCard(page, "What pupils see"), await chartCard(page, "Question and answer"), await chartCard(page, "More options")];
   expect(Math.max(...column.map((c) => c.x)) - Math.min(...column.map((c) => c.x))).toBeLessThanOrEqual(1);
   expect(column.map((c) => c.y)).toEqual([...column.map((c) => c.y)].sort((a, b) => a - b));
   expect((await page.locator(".editor-card").first().boundingBox())!.width).toBeGreaterThan(1200);
@@ -380,13 +382,13 @@ test("Expanding and factorising uses the kit: one folding column, with a cell's 
   // A button in a row keeps its own width.
   expect((await page.getByRole("button", { name: "Fill products", exact: true }).boundingBox())!.width).toBeLessThan(column[1].width / 2);
 
-  // The buttons that apply a typed setting come under its field, at the kit's height.
+  // Wave B (campaign change 2): a typed setting applies as it is typed, with no Apply or Cancel button under it;
+  // Escape puts back what the field held.
   const cell = page.getByLabel("Cell size (mm)", { exact: true });
   await cell.fill("16");
-  const field = (await cell.boundingBox())!, apply = (await page.getByRole("button", { name: "Apply setting", exact: true }).boundingBox())!;
-  expect(apply.height).toBe(32);
-  expect(Math.abs(apply.y - (field.y + field.height) - 8)).toBeLessThanOrEqual(1);
-  await page.getByRole("button", { name: "Cancel setting", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Apply setting", exact: true })).toHaveCount(0);
+  await cell.press("Escape");
+  await expect(cell).toHaveValue("15");
 
   // A cell's options open in the box beside the grid, never over the settings, with no Apply.
   const box = page.locator(".md-options-box");
@@ -396,12 +398,12 @@ test("Expanding and factorising uses the kit: one folding column, with a cell's 
   await expect(box.getByRole("button", { name: "Apply cell", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // The help is the last thing in the Print size card, and its paragraphs keep a space between them.
+  // The help is the last thing in the More options card, and its paragraphs keep a space between them.
   const help = page.locator(".md-kit .panel-card details").filter({ hasText: "Notation and help" });
   expect(await help.locator("summary").evaluate((el) => [getComputedStyle(el).cursor, getComputedStyle(el).fontWeight])).toEqual(["pointer", "500"]);
   await help.locator("summary").click();
   expect(await help.locator("p").evaluateAll((all) => all.map((p) => getComputedStyle(p).marginTop))).toEqual(["6px", "6px", "6px", "6px"]);
-  const open = await chartCard(page, "Print size");
+  const open = await chartCard(page, "More options");
   expect((await help.boundingBox())!.y + (await help.boundingBox())!.height).toBeLessThanOrEqual(open.y + open.height);
 
   // Finger-sized controls on a phone, and the page is no wider than the window.
@@ -875,20 +877,20 @@ test("Spinners, dice and bags: each object is a named group, and More options st
   expect(await stack.evaluate((el) => el.scrollHeight <= el.clientHeight || "more" in el.dataset)).toBe(true);
 });
 
-test("Bubble method: a tick sits beside its words, and Layout stays reachable however many steps there are", async ({ page }) => {
+test("Bubble method: a tick sits beside its words, and More options stays reachable however many steps there are", async ({ page }) => {
   // The tool once shared a class prefix with Bar modelling, whose label rule stacked every tick over its words.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/bubble-method");
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   const label = page.locator(".md-kit .panel-card label").filter({ hasText: "This working has a deliberate error" });
   expect(await label.evaluate((el) => getComputedStyle(el).flexDirection)).toBe("row");
   const tick = (await label.locator("input").boundingBox())!, whole = (await label.boundingBox())!;
   expect(Math.abs(tick.y + tick.height / 2 - (whole.y + whole.height / 2))).toBeLessThanOrEqual(1);
-  // One column (22 Nov 2026): the list of steps grows and pushes Layout down; the column scrolls, with a fade.
+  // One column (22 Nov 2026): the list of steps grows and pushes More options down; the column scrolls, with a fade.
   const add = page.getByRole("button", { name: "Add a step", exact: true });
   while (await add.isEnabled()) await add.click();
   await expect(page.locator(".md-kit fieldset.md-kit-group")).toHaveCount(8);
-  const layout = await chartCard(page, "Layout"), steps = await chartCard(page, "Steps");
+  const layout = await chartCard(page, "More options"), steps = await chartCard(page, "Steps");
   expect(Math.abs(layout.x - steps.x)).toBeLessThanOrEqual(1);
   expect(layout.y).toBeGreaterThan(steps.y + steps.height);
   const stack = page.locator(".inspector-stack.md-kit");
@@ -905,7 +907,11 @@ test("Algebra tiles, Function machines and Written methods stay usable when they
   // All three are one folding column (22 Nov 2026): a full list may scroll the column, with a fade.
   const fitsOrFades = () => page.locator(".inspector-stack.md-kit").evaluate((el) => el.scrollHeight <= el.clientHeight || "more" in el.dataset);
   await page.goto("/tools/algebra-tiles");
-  await fill("Add a term");
+  // Wave B: the Tiles card's Add a term became Tiles for; the most terms a diagram holds (16) are typed there.
+  const tilesFor = page.getByRole("textbox", { name: "Tiles for", exact: true });
+  await tilesFor.fill(Array.from({ length: 16 }, (_, i) => (i % 2 ? "1" : "x")).join(" + "));
+  await tilesFor.press("Enter");
+  await expect(page.locator(".pt-hit")).toHaveCount(16);
   await page.locator(".pt-hit").first().click();
   expect(await fitsOrFades()).toBe(true);
   await page.keyboard.press("Escape");

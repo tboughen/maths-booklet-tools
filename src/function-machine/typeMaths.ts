@@ -4,6 +4,7 @@
  * start, the operations, any value written between boxes and the end. It never works anything out; "?" (or nothing)
  * is a blank for pupils, and Work the machines out stays a separate button.
  */
+import { matchPrior } from "../editor-kit/matchPrior";
 import { MAX_MACHINES, MAX_STEPS, MAX_TEXT, opLabel, readOp, validate, value, values, type Envelope, type Machine, type Value } from "../../packages/function-machine-core/src";
 
 export interface ReadMachine {
@@ -88,10 +89,15 @@ export function machinesText(e: Envelope): string {
     .join("\n");
 }
 
+/** A machine's values in reading order: start, each operation and the value after it, end. */
+const flat = (m: Machine): Value[] => [m.start, ...m.steps.flatMap((s) => (s.out ? [s.op, s.out] : [s.op])), m.end];
+const flatRead = (r: ReadMachine): string[] => [r.start, ...r.steps.flatMap((s) => (s.out === null ? [s.op] : [s.op, s.out])), r.end];
+
 /**
- * Draws a reading over the diagram. Each item keeps what pupils see from `before` (the diagram when typing began),
- * position by position, so a pupil space retyped stays a pupil space; an item emptied becomes a blank. Settings
- * (box shape, lines, direction) are kept.
+ * Draws a reading over the diagram. Each item keeps what pupils see from `before` (the diagram when typing began):
+ * machines and items are matched by text first, then by position (see matchPrior), so a pupil space stays a pupil
+ * space wherever its text lands, and inserting or deleting a step or a machine does not move states onto other
+ * items. An item emptied becomes a blank. Settings (box shape, lines, direction) are kept.
  */
 export function drawMachines(current: Envelope, reading: Reading, before: Envelope = current): Envelope {
   if (reading.error || !reading.machines.length) throw Error(reading.error ?? "Type a machine such as 7 → ×4 → +3 → ?");
@@ -101,24 +107,43 @@ export function drawMachines(current: Envelope, reading: Reading, before: Envelo
     if (!was || !text) return value(text, was && !text && was.show === "omit" ? "omit" : "show");
     return value(text, was.show);
   };
+  const lineOf = (m: Machine) => flat(m).map((v) => v.text).join("→");
+  const priors = matchPrior(
+    old,
+    reading.machines.map((r) => flatRead(r).join("→")),
+    lineOf,
+    (m, line) => {
+      const texts = new Set(flat(m).map((v) => v.text).filter(Boolean));
+      return line.split("→").filter((t) => t && texts.has(t)).length;
+    },
+  );
+  const ids = new Set(old.map((m) => m.id));
   n.document.machines = reading.machines.map((r, i): Machine => {
-    const prior = old[i];
+    const prior = priors[i];
+    const id = prior?.id ?? uniqueId(i, ids);
+    ids.add(id);
+    const texts = flatRead(r);
+    const was = prior ? matchPrior(flat(prior), texts, (v) => v.text) : texts.map(() => undefined);
+    let k = 0;
+    const next = () => keep(was[k], texts[k++]);
+    const start = next();
+    const steps = r.steps.map((s) => {
+      const op = next();
+      return { op, out: s.out === null ? null : next() };
+    });
     return {
-      id: prior?.id ?? uniqueId(i, old),
+      id,
       direction: prior?.direction ?? "right",
-      start: keep(prior?.start, r.start),
-      steps: r.steps.map((s, k) => ({
-        op: keep(prior?.steps[k]?.op, s.op),
-        out: s.out === null ? null : keep(prior?.steps[k]?.out, s.out),
-      })),
-      end: keep(prior?.end, r.end),
+      start,
+      steps,
+      end: next(),
     };
   });
   return validate(n);
 }
-function uniqueId(i: number, old: Machine[]) {
+function uniqueId(i: number, ids: Set<string>) {
   let k = i + 1;
-  while (old.some((m) => m.id === `m${k}`)) k++;
+  while (ids.has(`m${k}`)) k++;
   return `m${k}`;
 }
 

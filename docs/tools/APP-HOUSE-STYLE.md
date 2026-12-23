@@ -354,7 +354,7 @@ the curve drawn), never saved; the pupil table keeps its blanks. The number line
   toolbar's notice with **Undo this step**: `const note = useUndoNote(history)`, `note.say("Pasted 5 rows")` after the
   commit, and `stepNote={note.stepNote}` on `EditorToolbar`. It closes on the next step.
 - **Copy note**: the Download menu's last line says Copy image and Copy for Word copy the copy on screen. A tool whose
-  copy buttons ignore the screen passes `copyNote` to `EditorDownloadMenu` (`COPY_MENU_NOTE_PUPIL`).
+  copy buttons ignored the screen would pass its own `copyNote` to `EditorDownloadMenu`; every tool now copies the screen.
 
 **Adopting it in a tool** (every diagram tool is on it after wave B):
 1. `import { CopyStatus } from "../site/CopyStatus"` and `{ answersCopyNote, countPupilSpaces, pupilSpaceGhost }` from

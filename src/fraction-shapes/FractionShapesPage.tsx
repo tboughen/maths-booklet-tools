@@ -64,6 +64,7 @@ import {
   type Item,
   type ObjectKind,
 } from "../../packages/fraction-core/src";
+import { shadeOffer } from "./shadeOffer";
 import { LINK_PREFIX, fractionShapesLink, parseFractionShapesLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
@@ -83,8 +84,6 @@ const STORAGE = copyStorageKey("maths-booklet-tools:fraction-shapes:v1");
 const LETTERS = "ABCDEFGH";
 /** The Start from strip's pictures (campaign change 3); a first visit opens on the default shaded circle. */
 const START_FROM = ["fraction-shapes-plain-plain-circle", "fraction-shapes-plain-plain-grid", "fraction-shapes-plain-plain-polygon", "fraction-shapes-plain-plain-objects", "fraction-shapes-decagon-shaded"];
-/** A label typed as a fraction, such as 3/8, for the explicit "Shade 3 of 8" chip (change 5). */
-const FRACTION_LABEL = /^\s*(\d+)\s*\/\s*(\d+)\s*$/;
 const range = (a: number, b: number, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, k) => a + k * step);
 
 /** A new diagram starts from the house style's lines (U111). */
@@ -291,19 +290,6 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
   }
   /** What a label showed before this visit to its field typed anything, so a pupil space retyped stays one. */
   const visitShow = useRef<Visibility | null>(null);
-  /**
-   * A label typed as a fraction whose shape has that many parts, shaded differently: the chip offers to shade the
-   * first parts to match. It is only ever offered; the teacher presses it (change 5). Hidden labels are not read,
-   * so nothing the pupils must find is acted on.
-   */
-  function shadeOffer(item: Item): { n: number; of: number } | null {
-    const m = FRACTION_LABEL.exec(item.label.text);
-    if (!m) return null;
-    const n = Number(m[1]),
-      of = Number(m[2]);
-    if (of !== partCount(item) || n > of || (item.shaded.length === n && item.answer.length === 0)) return null;
-    return { n, of };
-  }
   function shadeFirst(item: Item, n: number) {
     commit(() => setParts(setParts(e, item.id, range(0, partCount(item) - 1), "white"), item.id, n ? range(0, n - 1) : [], "shaded"), `shade ${n} of ${partCount(item)}`);
   }

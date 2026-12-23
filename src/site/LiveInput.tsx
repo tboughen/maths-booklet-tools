@@ -59,10 +59,12 @@ export function LiveInput({
     if (event.key === "Escape" && field.draft) {
       // Put back what the visit began with; the Escape still reaches an options box so one press closes it.
       const refused = !!field.draft.error;
-      field.restore();
-      // A refused draft drew nothing: telling the page the saved text again clears its own refusal (a box that
-      // stayed open for the refused value can close).
-      if (refused) onType(value);
+      const back = field.restore();
+      // Telling the page the visit's start text clears its own refusal (a box that stayed open for the refused value
+      // can close) and a copy of the typed text it keeps itself. Never the value of a later render, which could be a
+      // value typed earlier in the visit or the refused text itself. The document is already back at the start, so
+      // this is no change and leaves no step (LiveInput's pages compare documents by content).
+      if (back.start !== null && (refused || back.applied)) onType(back.start);
       onDone?.();
       if (!escapeCloses) {
         event.preventDefault();

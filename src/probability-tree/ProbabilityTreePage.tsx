@@ -13,7 +13,7 @@ import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { treeGallery } from "../examples/galleryCatalogue";
 import { StartFromStrip } from "../examples/StartFromStrip";
 import { NextSteps } from "./NextSteps";
-import { applyRename, complementOffer, renameOffers, setProbability } from "./nextSteps";
+import { applyRename, complementOffer, isPupilBlank, renameOffers, setProbability } from "./nextSteps";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
 import { EditorHint } from "../site/EditorHint";
@@ -86,7 +86,7 @@ import {
   visibilityStep,
   type Visibility,
 } from "../editor-kit";
-import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, useUndoNote } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import { liveEditSession } from "../editor-kit/liveField";
 import { LiveTypingField } from "./LiveText";
@@ -104,7 +104,8 @@ const KINDS: { kind: TargetKind; name: string; one: string }[] = [
   { kind: "answer", name: "Question answers", one: "answer" },
 ];
 const BRANCH_STEPS = [12, 16, 20, 24, 28, 32, 36, 40, 45, 50] as const;
-const GAP_STEPS = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24] as const;
+/** Path spacing steps, up to the core's 40 mm for exam trees with wide second stages (22 Dec 2026). */
+const GAP_STEPS = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 40] as const;
 /** The labels of one kind that print with this tree's settings (end columns only while they are drawn). */
 function labelsOf(d: Doc, kind: TargetKind): Label[] {
   if (kind === "answer") return d.questions.map((q) => q.answer);
@@ -144,7 +145,9 @@ const DraftField = LiveTypingField;
 export default function ProbabilityTreePage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
-    history = documentHistory.history;
+    history = documentHistory.history,
+    // The toolbar's step note, with Undo, for a paste or a fill (campaign change 1).
+    undoNote = useUndoNote(documentHistory.history);
   const [recovery, setRecovery] = useState<string | null>(startup.recovery),
     [protectedCopy, setProtectedCopy] = useState(false),
     [message, setMessage] = useState(startup.message),
@@ -339,7 +342,7 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
     }
     // Undo, not "Are you sure?" (STA-18): hidden values stay hidden, and the step is named in Undo.
     commit(next, undefined, `fill from bag ${counts.join(", ")}`);
-    setMessage(`Filled every branch from a bag of ${counts.join(", ")}, ${replacement ? "with" : "without"} replacement. Undo takes it back.`);
+    undoNote.say(`Filled every branch from a bag of ${counts.join(", ")}, ${replacement ? "with" : "without"} replacement`);
   }
   const px = (mm: number, of: number) => `${(mm / of) * 100}%`;
   const complement = complementOffer(d, lastTyped);
@@ -368,6 +371,7 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
         <section className="workspace">
           <Panel className="editor-card">
             <EditorToolbar
+              stepNote={undoNote.stepNote}
               examples={
                 <ExampleGallery
                   examples={treeGallery}
@@ -660,9 +664,17 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                   ? [
                       {
                         key: "complement",
-                        label: `Make ${branchName(d.branches.find((b) => b.id === complement.id)!)} ${complement.text} (1 − p)`,
-                        title: "Writes 1 minus the probability you typed into the other branch. One undo step.",
-                        run: () => commit(setProbability(e, complement.id, complement.text), undefined, `fill ${complement.text} as 1 − p`),
+                        ...(isPupilBlank(d, complement.id)
+                          ? {
+                              label: `Save ${branchName(d.branches.find((b) => b.id === complement.id)!)} ${complement.text} as a pupil-space answer (1 − p)`,
+                              title: "Saves 1 minus the probability you typed as the other branch's answer. Pupils still see a space; the answers copy shows it. One undo step.",
+                              run: () => commit(setProbability(e, complement.id, complement.text), undefined, `save ${complement.text} as a pupil-space answer`),
+                            }
+                          : {
+                              label: `Make ${branchName(d.branches.find((b) => b.id === complement.id)!)} ${complement.text} (1 − p)`,
+                              title: "Writes 1 minus the probability you typed into the other branch. One undo step.",
+                              run: () => commit(setProbability(e, complement.id, complement.text), undefined, `fill ${complement.text} as 1 − p`),
+                            }),
                       },
                     ]
                   : []),
@@ -1051,7 +1063,7 @@ export default function ProbabilityTreePage({ active = true }: { active?: boolea
                   </select>
                 </label>
                 <NumberStepper name="Branch length" unit="mm" value={d.branchMm} steps={BRANCH_STEPS} min={12} max={50} disabled={blocked} onChange={(v) => patch((n) => void (n.branchMm = v))} />
-                <NumberStepper name="Path spacing" unit="mm" value={d.gapMm} steps={GAP_STEPS} min={8} max={24} disabled={blocked} onChange={(v) => patch((n) => void (n.gapMm = v))} />
+                <NumberStepper name="Path spacing" unit="mm" value={d.gapMm} steps={GAP_STEPS} min={8} max={40} disabled={blocked} onChange={(v) => patch((n) => void (n.gapMm = v))} />
               </div>
             </FoldCard>
             </div>

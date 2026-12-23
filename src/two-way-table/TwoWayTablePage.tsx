@@ -53,7 +53,7 @@ import {
 } from "../../packages/two-way-table-core/src";
 import { LINK_PREFIX, parseTwoWayTableLink, twoWayTableLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
-import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, useUndoNote } from "../editor-kit";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
@@ -84,7 +84,9 @@ function initial() {
 export default function TwoWayTablePage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
-    history = documentHistory.history;
+    history = documentHistory.history,
+    // The toolbar's step note, with Undo, for a paste or a fill (campaign change 1).
+    undoNote = useUndoNote(documentHistory.history);
   const [recovery, setRecovery] = useState<string | null>(startup.recovery),
     [protectedCopy, setProtectedCopy] = useState(false),
     [message, setMessage] = useState(startup.message),
@@ -158,7 +160,7 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
     if (!grid || blocked) return false;
     try {
       const r = pasteTable(e, grid, at);
-      if (commit(r.envelope, "paste table")) setMessage(`Pasted ${grid.length} rows of ${Math.max(...grid.map((l) => l.length))}. Undo takes the paste back.`);
+      if (commit(r.envelope, "paste table")) undoNote.say(`Pasted ${grid.length} rows of ${Math.max(...grid.map((l) => l.length))}`);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err));
     }
@@ -315,6 +317,7 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
         <section className="workspace">
           <Panel className="editor-card">
             <EditorToolbar
+              stepNote={undoNote.stepNote}
               examples={
                 <ExampleGallery
                   examples={twoWayTableGallery}

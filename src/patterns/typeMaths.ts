@@ -8,7 +8,7 @@
  *   answers copy draws it from the rule, as it always has). No term is printed.
  * - Overlaps: arms that cover the same square are found, so the teacher is told instead of losing a tile silently.
  */
-import { SHAPES, type Arm, type Growing, type Rule, type ShapeKind } from "../../packages/pattern-core/src";
+import { SHAPES, countOf, type Arm, type Growing, type Rule, type ShapeKind } from "../../packages/pattern-core/src";
 
 type ArmsRule = Extract<Rule, { type: "arms" }>;
 type Dir = { dx: number; dy: number };
@@ -172,12 +172,19 @@ function rectangleRule(known: { v: number; n: number }[]): { rule: Rule; read: s
   return null;
 }
 
-/** The pattern for a reading: the rule, and one pattern per typed term (? for pupils to draw). */
-export function drawSequence(p: Growing, reading: SequenceReading): Growing {
+/**
+ * The pattern for a reading: one pattern per typed term (? for pupils to draw). The teacher's picture is kept: when
+ * the rule of `before` (the pattern when typing began) or of `p` already gives every typed count, only the patterns
+ * drawn or left to draw change, so turning 7 into ? keeps an L-shape an L-shape. Otherwise the reading's rule is used.
+ */
+export function drawSequence(p: Growing, reading: SequenceReading, before?: Growing): Growing {
   if (reading.error || !reading.rule) throw Error(reading.error ?? "Type the number of tiles in each pattern, such as 4, 7, 10, ?");
+  const fits = (g: Growing | undefined): g is Growing =>
+    !!g && reading.terms.every((t, i) => t === null || countOf(g, i + 1) === t) && reading.terms.some((t) => t !== null);
+  const rule = fits(before) ? before.rule : fits(p) ? p.rule : reading.rule;
   return {
     ...p,
-    rule: reading.rule,
+    rule,
     steps: reading.terms.map((t, i) => ({ n: i + 1, state: t === null ? ("draw" as const) : ("drawn" as const) })),
   };
 }

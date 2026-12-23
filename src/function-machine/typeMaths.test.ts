@@ -30,4 +30,30 @@ describe("function machines: type the maths", () => {
     const emptied = drawMachines(start, readMachines("7 → ×4 → +3 → ?"), start);
     expect(emptied.document.machines[0].end.show).toBe("show");
   });
+  it("matches retyped items by text first, so inserting a step never prints a hidden operation", () => {
+    let start = drawMachines(create(), readMachines("7 → ×4 → +3 → ?"));
+    start = setSlot(start, "m1", "op:1", { show: "hidden" });
+    const typed = drawMachines(start, readMachines("7 → +1 → ×4 → +3 → ?"), start);
+    const ops = typed.document.machines[0].steps.map((s) => s.op);
+    expect(ops).toEqual([
+      { text: "+1", show: "show" },
+      { text: "×4", show: "show" },
+      { text: "+3", show: "hidden" },
+    ]);
+  });
+  it("deleting the first machine does not hand its states to the second", () => {
+    let start = drawMachines(create(), readMachines("5 → ×2 → ?\n3 → +4 → 7"));
+    start = setSlot(start, "m1", "start", { show: "hidden" });
+    start = setSlot(start, "m2", "end", { show: "hidden" });
+    const typed = drawMachines(start, readMachines("3 → +4 → 7"), start);
+    const m = typed.document.machines[0];
+    expect(m.id).toBe("m2");
+    expect(m.start).toEqual({ text: "3", show: "show" });
+    expect(m.end).toEqual({ text: "7", show: "hidden" });
+    // Edited as well as moved: still continues the machine it most resembles.
+    const edited = drawMachines(start, readMachines("3 → +5 → 7"), start).document.machines[0];
+    expect(edited.id).toBe("m2");
+    expect(edited.start.show).toBe("show");
+    expect(edited.end).toEqual({ text: "7", show: "hidden" });
+  });
 });

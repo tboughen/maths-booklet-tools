@@ -41,4 +41,15 @@ describe("patterns: presets and type the sequence", () => {
     if (p.rule.type === "arms") p.rule.arms[1] = { ...p.rule.arms[0] };
     expect(overlaps(p)).toMatchObject({ n: 1, cells: 1 });
   });
+  it("keeps the teacher's picture while the typed counts still fit it", () => {
+    const l = { ...newGrowing(), rule: presetRule("l-shape"), steps: [1, 2, 3].map((n) => ({ n, state: "drawn" as const })) };
+    expect([1, 2, 3].map((n) => countOf(l, n))).toEqual([3, 5, 7]);
+    const typed = drawSequence(l, readSequence("3, 5, ?"), l);
+    expect(typed.rule).toEqual(l.rule);
+    expect(typed.steps.map((s) => s.state)).toEqual(["drawn", "drawn", "draw"]);
+    // Typed back to where it began: exactly the starting pattern.
+    expect(drawSequence(typed, readSequence("3, 5, 7"), l)).toEqual(l);
+    // Counts the picture cannot give: a new rule from the counts.
+    expect(drawSequence(l, readSequence("4, 7, 10"), l).rule).not.toEqual(l.rule);
+  });
 });

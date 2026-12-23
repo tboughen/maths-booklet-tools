@@ -60,7 +60,7 @@ import {
 } from "../../packages/sample-space-core/src";
 import { LINK_PREFIX, parseSampleSpaceLink, sampleSpaceLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
-import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, useUndoNote } from "../editor-kit";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
@@ -111,7 +111,9 @@ function initial() {
 export default function SampleSpacePage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
-    history = documentHistory.history;
+    history = documentHistory.history,
+    // The toolbar's step note, with Undo, for a paste or a fill (campaign change 1).
+    undoNote = useUndoNote(documentHistory.history);
   const [recovery, setRecovery] = useState<string | null>(startup.recovery),
     [protectedCopy, setProtectedCopy] = useState(false),
     [message, setMessage] = useState(startup.message),
@@ -194,7 +196,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
     const grid = readPastedTable(text);
     if (!grid || blocked) return false;
     try {
-      if (commit(pasteGrid(e, grid, at), "paste table")) setMessage(`Pasted ${grid.length} rows of ${Math.max(...grid.map((l) => l.length))}. Undo takes the paste back.`);
+      if (commit(pasteGrid(e, grid, at), "paste table")) undoNote.say(`Pasted ${grid.length} rows of ${Math.max(...grid.map((l) => l.length))}`);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err));
     }
@@ -383,6 +385,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
         <section className="workspace">
           <Panel className="editor-card">
             <EditorToolbar
+              stepNote={undoNote.stepNote}
               examples={
                 <ExampleGallery
                   examples={sampleSpaceGallery}
@@ -650,7 +653,6 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                 />
               </label>
             </div>
-            <p className="paste-hint">Type each event's outcomes as a list, or paste a table from Excel or Word into any box of the grid.</p>
             <div className="ss-grid-wrap">
               <table className="ss-grid" aria-label="Diagram entries">
                 <thead>
@@ -746,6 +748,8 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
               <button type="button" disabled={blocked || d.columns.length >= MAX_OUTCOMES} onClick={() => commit(() => addColumn(e), "add column")}>
                 Add column
               </button>
+              {/* Beside the buttons, so the entry grid leaves the diagram's stage its room (editor frame). */}
+              <p className="paste-hint ss-paste-hint">Type each event's outcomes as a list, or paste a table from Excel or Word into any box of the grid.</p>
             </div>
           </Panel>
           <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Sample space settings">

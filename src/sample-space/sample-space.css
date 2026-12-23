@@ -57,6 +57,10 @@
 .ss-titles {
   padding: 0 12px;
 }
+.paste-hint.ss-paste-hint {
+  align-self: center;
+  margin: 0 0 0 4px;
+}
 .ss-grid .ss-omit input {
   border-style: dotted;
   color: #6b7785;

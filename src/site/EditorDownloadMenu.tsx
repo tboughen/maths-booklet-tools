@@ -33,13 +33,11 @@ const COPY_GROUPS: Record<CopyGroup, { title: string; text: string }> = {
   both: { title: "Both", text: "" },
 };
 /**
- * Under the copies (shown only in a tool that offers Pupil, Answers and Both): what the copy buttons copy. In most
- * tools they copy what the screen shows; a tool whose copy buttons always copy the pupil copy (the graph, which has
- * no Show answers switch) passes `copyNote` to say so instead.
+ * Under the copies (shown only in a tool that offers Pupil, Answers and Both): what the copy buttons copy. Every
+ * tool's copy buttons copy what the screen shows; a tool whose copy buttons ever did otherwise would pass its own
+ * `copyNote`.
  */
 export const COPY_MENU_NOTE = "Copy image and Copy for Word copy the copy on screen.";
-/** The note for a tool whose copy buttons always copy the pupil copy. */
-export const COPY_MENU_NOTE_PUPIL = "Copy image and Copy for Word always copy the pupil copy.";
 /** The File menu item whose success shows a short "Saved to file" check (improvement list U42). */
 export const SAVE_EDITABLE_LABEL = "Save editable file";
 export const SAVED_NOTE = "Saved to file";

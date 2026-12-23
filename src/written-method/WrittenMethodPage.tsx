@@ -60,6 +60,7 @@ import { LINK_PREFIX, parseWrittenMethodLink, writtenMethodLink } from "./links"
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { liveEditSession, useLiveField } from "../editor-kit/liveField";
+import { matchPrior } from "../editor-kit/matchPrior";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
@@ -304,11 +305,18 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
     // A division keeps the kind already drawn unless the text says long or short.
     const method = isDivision(read.method) && isDivision(d.method) && !/\b(long|short)\b/i.test(text) ? d.method : read.method;
     const old = d.numbers;
+    // What pupils see follows the number typed first (a hidden 27 stays hidden wherever it lands), then its place,
+    // from the sum when this visit began.
+    const was = matchPrior((sumFrom.current ?? e).document.numbers, read.numbers, (x) => x.value.text);
+    const showOf = (i: number, text: string) => {
+      const s = was[i]?.value.show ?? "show";
+      return !text && s === "hidden" ? "show" : s;
+    };
     let next: Envelope;
     const rows = method === "multiply" ? read.numbers[1].replace(/\D/g, "").length : 0;
     if (method === d.method && read.numbers.length === old.length) {
       next = structuredClone(e);
-      next.document.numbers = old.map((x, i) => ({ ...x, value: { ...x.value, text: read.numbers[i] } }));
+      next.document.numbers = old.map((x, i) => ({ ...x, value: { ...x.value, text: read.numbers[i], show: showOf(i, read.numbers[i]) } }));
       // Empty working rows follow the second number's digits; rows with anything typed in them are kept.
       if (method === "multiply" && d.working.every((r) => !r.value.text) && d.marks.length === 0) {
         next.document.working = [];
@@ -316,13 +324,15 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
       }
     } else {
       next = setMethod(e, method);
-      next.document.numbers = read.numbers.map((t, i) => ({ id: `n${i + 1}`, value: value(t, old[i]?.value.show ?? "show") }));
+      next.document.numbers = read.numbers.map((t, i) => ({ id: `n${i + 1}`, value: value(t, showOf(i, t)) }));
       if (rows > 1) for (let i = 0; i < rows; i++) next = addRow(next);
     }
     documentHistory.commit(validate(next), `set out ${read.numbers.join(` ${SUM_SIGN[method]} `)}`);
     setMessage("");
   }
-  const sumField = useLiveField({ id: "wm-type", value: sumText, apply: applySum });
+  /** The diagram when this visit to Type the maths began. */
+  const sumFrom = useRef<Envelope | null>(null);
+  const sumField = useLiveField({ id: "wm-type", value: sumText, apply: applySum, onVisitStart: () => (sumFrom.current = e) });
   const sumReading = sumField.draft && !sumField.draft.error ? parseSum(sumField.draft.text) : null;
   const rowName = (row: string) => {
     if (row === "answer") return division ? "the answer (above the bus stop)" : "the answer";

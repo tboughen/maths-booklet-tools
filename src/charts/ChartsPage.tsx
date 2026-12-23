@@ -119,11 +119,10 @@ import { FoldCard } from "../site/CardHelp";
 import { BarChart3, Eye, SlidersHorizontal } from "lucide-react";
 import { axisNeeds, changeKind, fittedAxis, readClasses, readTable, withClasses, withTable } from "../../packages/chart-core/src/quick";
 import { svgThumb } from "../examples/examplePreviews";
-import { fieldTyping } from "./fieldTyping";
 import { singleSetNote } from "../../packages/chart-core/src/shared";
 import "../probability-tree/probability-tree.css";
 import { commonVisibility, togglePupilSpace, type Visibility } from "../editor-kit/visibility";
-import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, runLiveEdit, exampleStep, isNoticeStep, useUndoNote } from "../editor-kit";
+import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, isNoticeStep, useLiveTyping, useUndoNote } from "../editor-kit";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:charts:v1");
 type Doc = Envelope["document"];
@@ -594,31 +593,27 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
       valid = structuredClone(valid);
       valid.document.axis = { ...valid.document.axis, ...grow };
     }
-    // One field's typing is one undo step: the shared history merges a typing run's changes (and drops a run typed
-    // back to where it began), and Undo during the run ends it.
-    const typed = fieldTyping.key;
-    if (typed) runLiveEdit(typed, () => documentHistory.commit(valid, label));
-    else documentHistory.commit(valid, label);
+    // One field's typing is one undo step: a field types inside a live typing session (useLiveTyping below, or a
+    // DraftField's own), and the shared history merges the session's changes (and drops a run typed back to where it
+    // began); Undo during the run ends it.
+    documentHistory.commit(valid, label);
     setMessage("");
   }
+  /** Live typing in the options boxes and the Type the data box (the shared kit, as Venn uses): one field, one step. */
+  const typing = useLiveTyping<Envelope>({ commit });
   /** A change typed in an options box or the Type the data box: returns an error in teacher words, or null. */
   function liveTry(key: string, update: (n: Doc) => void, label?: string): string | null {
     if (blocked) return "Finish the open step first.";
     try {
       const n = structuredClone(e);
       update(n.document);
-      fieldTyping.key = `${key}#${typingSession.current}`;
-      commit(n, label);
+      typing.live(key, n, label);
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
     }
   }
-  const typingSession = useRef(0);
-  const endTyping = () => {
-    fieldTyping.key = null;
-    typingSession.current++;
-  };
+  const endTyping = typing.end;
   /** An axis value the teacher types: the axis stops fitting itself. */
   function axisEdit(update: (n: Doc) => void) {
     axisAutoRef.current = false;
@@ -752,12 +747,12 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   useEffect(() => {
     if (!box) return;
     // A sector or bar typed blank loses its target for a moment: the box stays while its value is being typed.
-    const gone = (!boxAnchor?.isConnected && !fieldTyping.key?.startsWith(`${box.key}#`)) || box.category >= d.categories.length || (!box.label && !d.series[box.series]);
+    const gone = (!boxAnchor?.isConnected && typing.session.current !== box.key) || box.category >= d.categories.length || (!box.label && !d.series[box.series]);
     if (gone) {
       setBox(null);
       setBoxAnchor(null);
     }
-  }, [box, boxAnchor, d.categories.length, d.series]);
+  }, [box, boxAnchor, d.categories.length, d.series, typing.session]);
   // Autosave with protection for another tab's newer draft.
   const savedText = useMemo(() => canonical(history.present), [history.present]);
   const { saveState, keepStored } = useDraftAutosave({

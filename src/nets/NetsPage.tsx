@@ -787,6 +787,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                 </PupilSpaceHint>
               </FoldCard>
               <TypeTheMathsCard
+                document={e}
                 tool="nets"
                 disabled={blocked}
                 placeholder="cuboid 3 by 2 by 1"

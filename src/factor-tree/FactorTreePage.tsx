@@ -65,7 +65,7 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { StartFromStrip } from "../examples/StartFromStrip";
-import { parseSplit } from "./split";
+import { circlePrimeEnds, parseSplit, uncircledPrimeEnds } from "./split";
 import "./factor-tree-editor.css";
 import { Eye, ListTree, SlidersHorizontal } from "lucide-react";
 
@@ -332,11 +332,11 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
     }, `split ${read.number ?? "number"} as ${read.factors.map((f) => f || "blank").join(" × ")}`);
     if (ok) setSplitText("");
   }
-  /** End numbers with a number that are not circled yet: the chip offers to circle them (layout only, change 5). */
-  const uncircledEnds = d.trees.flatMap((t) => t.nodes.filter((x) => x.parent && isLeaf(t, x.id) && x.value.text && !x.circled).map((x) => ({ tree: t.id, node: x.id })));
+  /** Typed prime end numbers not circled yet: the chip offers to circle them (layout only, change 5; see uncircledPrimeEnds). */
+  const uncircledEnds = uncircledPrimeEnds(d);
   function circleEnds() {
     if (!uncircledEnds.length) return;
-    commit(() => uncircledEnds.reduce((acc, a) => setNode(acc, a.tree, a.node, { circled: true }), e), `circle ${uncircledEnds.length} end number${uncircledEnds.length === 1 ? "" : "s"}`);
+    commit(() => circlePrimeEnds(e), `circle ${uncircledEnds.length} end number${uncircledEnds.length === 1 ? "" : "s"}`);
   }
   // The box closes when its number goes (a smaller tree, a new diagram, or Reset).
   const selectedDrawn = !!selectedNode;
@@ -767,7 +767,7 @@ export default function FactorTreePage({ active = true }: { active?: boolean }) 
               ))}
               {uncircledEnds.length > 0 && (
                 <div className="ft-chips" role="group" aria-label="Next step">
-                  <button type="button" className="ft-chip" disabled={blocked} title="Circles the end numbers you typed. Nothing is worked out." onClick={circleEnds}>
+                  <button type="button" className="ft-chip" disabled={blocked} title="Circles the end numbers you typed that are prime. A pupil space is circled on the answers copy only. Nothing is worked out." onClick={circleEnds}>
                     Circle the {uncircledEnds.length} end number{uncircledEnds.length === 1 ? "" : "s"}
                   </button>
                 </div>

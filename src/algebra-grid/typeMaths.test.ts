@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { example, fillProducts } from "../../packages/algebra-grid-core/src";
-import { formatQuestion, headingsMatch, readHeadings, setUpGrid, sizeForFactorising } from "./typeMaths";
+import { example, fillProducts, setCell } from "../../packages/algebra-grid-core/src";
+import { fillProductsAs, formatQuestion, headingsMatch, readHeadings, setUpGrid, sizeForFactorising } from "./typeMaths";
 
 describe("expanding and factorising: type the maths", () => {
   it("prints the question as a paper does (ALG-21)", () => {
@@ -38,5 +38,17 @@ describe("expanding and factorising: type the maths", () => {
   it("says why a question cannot be read", () => {
     expect(readHeadings("(x+2", "expand").error).toBeTruthy();
     expect(readHeadings("x + 2", "expand").error).toMatch(/brackets/);
+  });
+});
+
+describe("fill products as pupil spaces", () => {
+  it("hides only what the fill writes; a given product the teacher showed stays shown", () => {
+    // (x+2)(x+3): row 1 heading x, column 1 heading x: x² given and shown; the rest empty.
+    let e = example("double");
+    e = setCell(e, 1, 1, "x^2", false, false);
+    const n = fillProductsAs(e, true).document;
+    expect(n.rows[1].cells[1]).toEqual(e.document.rows[1].cells[1]);
+    expect(n.rows[1].cells[1].hidden).toBe(false);
+    for (const [r, c] of [[1, 2], [2, 1], [2, 2]]) expect(n.rows[r].cells[c].hidden, `${r},${c}`).toBe(true);
   });
 });

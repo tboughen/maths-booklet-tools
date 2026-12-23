@@ -15,6 +15,18 @@ describe("setOutcomes", () => {
     expect(readOutcomes("1/2; 0.25 ;3")).toEqual(["1/2", "0.25", "3"]);
     expect(() => setOutcomes(create(), "rows", " ")).toThrow(/down the side/);
   });
+  it("an outcome typed in front keeps every row's cells with its own outcome", () => {
+    let e = setOutcomes(create(), "rows", "1, 2");
+    e = setOutcomes(e, "columns", "H, T");
+    e = setCell(e, e.document.rows[1].id, e.document.columns[1].id, { text: "(2, T)", show: "hidden" });
+    const typed = setOutcomes(e, "rows", "0, 1, 2");
+    expect(typed.document.rows.map((r) => r.heading)).toEqual(["0", "1", "2"]);
+    expect(typed.document.rows[0].cells.every((c) => !c.text && c.show === "show")).toBe(true);
+    expect(typed.document.rows[2].cells[1]).toEqual({ text: "(2, T)", show: "hidden" });
+    const swapped = setOutcomes(e, "columns", "T, H");
+    expect(swapped.document.rows[1].cells[0]).toEqual({ text: "(2, T)", show: "hidden" });
+    expect(new Set(typed.document.rows.map((r) => r.id)).size).toBe(3);
+  });
 });
 
 describe("pasteGrid", () => {

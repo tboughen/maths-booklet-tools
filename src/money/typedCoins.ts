@@ -1,3 +1,4 @@
+import { matchPrior } from "../editor-kit/matchPrior";
 import { COIN_NAMES, NOTE_NAMES, type CoinName, type NoteName } from "../../packages/money-core/src";
 
 export type TypedItem = { type: "coin"; coin: CoinName } | { type: "note"; note: NoteName } | { type: "space" };
@@ -26,4 +27,14 @@ export function parseCoins(typed: string, max: number): TypedItem[] | string {
   }
   if (out.length > max) return `Use at most ${max} coins, notes and spaces.`;
   return out;
+}
+
+type ItemLike = { type: "coin"; coin: string } | { type: "note"; note: string } | { type: "space" };
+const keyOf = (t: ItemLike) => (t.type === "coin" ? `c${t.coin}` : t.type === "note" ? `n${t.note}` : "?");
+/**
+ * Which item on the diagram each typed item continues: the same coin or note first (so typing a coin in front of
+ * 20p keeps 20p's label and its pupil space), then the same place. Undefined for a new item.
+ */
+export function priorItems<T extends ItemLike>(old: readonly T[], typed: readonly TypedItem[]): (T | undefined)[] {
+  return matchPrior(old, typed.map(keyOf), keyOf);
 }

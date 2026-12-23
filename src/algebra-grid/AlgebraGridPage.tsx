@@ -20,7 +20,6 @@ import {
   display,
   example,
   exportIssue,
-  fillProducts,
   layout,
   MAX_TERMS,
   parseFile,
@@ -57,7 +56,7 @@ import "./algebra-grid.css";
 import { StartFromStrip } from "../examples/StartFromStrip";
 import { TypeMathsCard } from "../function-machine/TypeMathsCard";
 import { LiveBoxField } from "../function-machine/LiveBoxField";
-import { formatQuestion, headingsMatch, readHeadings, setUpGrid, sizeForFactorising } from "./typeMaths";
+import { fillProductsAs, formatQuestion, headingsMatch, readHeadings, setUpGrid, sizeForFactorising } from "./typeMaths";
 import "../function-machine/algebra-strand.css";
 import "../site/settings-kit.css";
 import { createHistory, handleUndoKeys, pushHistory, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
@@ -383,13 +382,7 @@ export default function AlgebraGridPage({
   function fill() {
     if (blocked) return;
     try {
-      const next = fillProducts(e);
-      // What it fills is left for pupils by default (ALG-11); a product already left for pupils stays so.
-      next.document.rows.forEach((row, r) =>
-        row.cells.forEach((cell, c) => {
-          if (r && c && cell.value !== null) cell.hidden = hideFilled || d.rows[r].cells[c].hidden;
-        }),
-      );
+      const next = fillProductsAs(e, hideFilled);
       commit(next, false, "fill products");
     } catch (err) {
       setMessage(errorText(err));
@@ -403,15 +396,8 @@ export default function AlgebraGridPage({
     // An algebra question still fits after Expanding ⇄ Factorising; numbers and algebra do not share one.
     if (algebra(mode) !== algebra(d.mode)) next.document.expression = "";
     next.document.sourceId = null;
-    // The task decides what pupils fill in (ALG-10): factorising leaves the headings, expanding the products.
-    if (mode !== "multiply")
-      next.document.rows.forEach((row, r) =>
-        row.cells.forEach((cell, c) => {
-          if (!(r || c) || cell.value === null || cell.omit) return;
-          const heading = !r || !c;
-          cell.hidden = mode === "factorise" ? heading : !heading;
-        }),
-      );
+    // Every cell keeps what pupils see of it: switching the task never shows or hides a value silently. The teacher
+    // chooses pupil spaces in What pupils see (or by double-clicking a cell).
     const label = mode === "factorise" ? "switch to factorising" : mode === "expand" ? "switch to expanding" : "switch to multiplying numbers";
     try {
       commit(next, false, label);

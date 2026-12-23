@@ -23,4 +23,10 @@ describe("bubble method: type the question", () => {
     const e = drawQuestion(start, readQuestion("2x + 3 = 15"), start);
     expect(e.document.first.rhs).toEqual({ text: "15", show: "hidden" });
   });
+  it("a side that was a pupil space stays one when the sides are swapped", () => {
+    const start = setSlot(drawQuestion(create(), readQuestion("2x + 3 = 15")), "first:rhs", { show: "hidden" });
+    const e = drawQuestion(start, readQuestion("15 = 2x + 3"), start);
+    expect(e.document.first.lhs).toEqual({ text: "15", show: "hidden" });
+    expect(e.document.first.rhs).toEqual({ text: "2x + 3", show: "show" });
+  });
 });

@@ -3,7 +3,8 @@ import { fillCells, validate, type Envelope, type Operation } from "../../packag
 /**
  * "Work out every cell" (an explicit, undoable teacher action, never automatic): each cell gets the sum, product,
  * difference or pair of its outcomes, replacing what it held. Every cell keeps its What pupils see and its circle;
- * with `hidden`, a cell that was showing becomes a pupil space. Returns how many cells change.
+ * with `hidden`, a showing cell that the fill writes into (one that was empty or that it changes) becomes a pupil
+ * space; a given cell the teacher showed, and the fill leaves as it was, stays shown. Returns how many cells change.
  */
 export function fillEveryCell(e: Envelope, operation: Operation, hidden = false): { envelope: Envelope; changed: number } {
   const cleared = structuredClone(e);
@@ -19,9 +20,10 @@ export function fillEveryCell(e: Envelope, operation: Operation, hidden = false)
   n.document.rows.forEach((r, i) =>
     r.cells.forEach((c, j) => {
       const text = filled.document.rows[i].cells[j].text;
-      if (c.text !== text) changed++;
+      const written = c.text !== text;
+      if (written) changed++;
+      if (hidden && c.show === "show" && written && text) c.show = "hidden";
       c.text = text;
-      if (hidden && c.show === "show") c.show = "hidden";
     }),
   );
   // As Fill empty cells does: an empty corner takes the operation's sign.

@@ -29,11 +29,12 @@ input[data-live-invalid="true"] {
   font-size: 0.85rem;
   color: #50607a;
 }
+/* As tall as every other control in the settings kit: 32 px, and a full 44 px finger target on phones and touch. */
 .booklet-editor.booklet-editor .md-next button {
-  min-height: 28px;
+  min-height: var(--md-control, 32px);
   padding: 2px 10px;
   border: 1px solid #c2185b;
-  border-radius: 14px;
+  border-radius: 999px;
   background: #fff5f9;
   color: #8a1043;
   font-size: 0.85rem;

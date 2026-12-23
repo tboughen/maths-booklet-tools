@@ -7,7 +7,7 @@
  *   parts. Only the headings are set up; the product cells stay blank (they are the pupils' work), so nothing is
  *   revealed. A factorising question gives no headings (they are the answer): the grid is only sized for it.
  */
-import { MAX_TERMS, create, expandedExpression, normalTerm, polynomial, validate, type Envelope } from "../../packages/algebra-grid-core/src";
+import { MAX_TERMS, create, expandedExpression, fillProducts, normalTerm, polynomial, validate, type Envelope } from "../../packages/algebra-grid-core/src";
 import { normalNumber, numericFactors, numberText, placeValueParts } from "../../packages/algebra-grid-core/src/numeric";
 
 type Mode = Envelope["document"]["mode"];
@@ -134,4 +134,32 @@ export function sizeForFactorising(e: Envelope, text: string): Envelope {
   n.document.rows = fresh.document.rows;
   n.document.sourceId = null;
   return validate(n);
+}
+
+/**
+ * Fill products (ALG-11), an explicit teacher action: every product cell gets its product. With `asPupilSpaces`,
+ * only what the fill writes (a cell that was empty, or whose value it changes) becomes a pupil space; a given cell
+ * the fill leaves as it was keeps exactly what pupils saw of it (shown, a pupil space or left out).
+ */
+export function fillProductsAs(e: Envelope, asPupilSpaces: boolean): Envelope {
+  const next = structuredClone(fillProducts(e));
+  next.document.rows.forEach((row, r) =>
+    row.cells.forEach((cell, c) => {
+      if (!r || !c || cell.value === null) return;
+      const was = e.document.rows[r].cells[c];
+      if (was.value !== null && sameValue(e.document.mode, was.value, cell.value)) row.cells[c] = structuredClone(was);
+      else cell.hidden = asPupilSpaces || was.hidden;
+    }),
+  );
+  return validate(next);
+}
+/** The same value however it is written: "+2x" and "2x", "x^2" and "1x^2"; numbers by value. */
+function sameValue(mode: Envelope["document"]["mode"], a: string, b: string) {
+  if (a === b) return true;
+  try {
+    const plain = (t: string) => t.trim().replace(/^\+/, "");
+    return mode === "multiply" ? normalNumber(plain(a)) === normalNumber(plain(b)) : normalTerm(plain(a)) === normalTerm(plain(b));
+  } catch {
+    return false;
+  }
 }

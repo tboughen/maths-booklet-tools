@@ -1,4 +1,5 @@
-import { MAX_OUTCOMES, addColumn, addRow, removeColumn, removeRow, setCell, setHeading, type Envelope } from "../../packages/sample-space-core/src";
+import { MAX_OUTCOMES, addColumn, addRow, cell, removeColumn, removeRow, setCell, setHeading, validate, type Envelope } from "../../packages/sample-space-core/src";
+import { matchPrior } from "../editor-kit/matchPrior";
 
 export { readPastedTable } from "../two-way-table/pasteTable";
 
@@ -25,14 +26,36 @@ export function readOutcomes(text: string): string[] {
 
 /**
  * Type the maths (campaign change 4): the outcomes of one event as a list ("1, 2, 3, 4"). The number of rows or
- * columns follows the list; cells already typed in the rows or columns that stay are kept. Nothing is filled in.
+ * columns follows the list. Each typed outcome continues the row or column with the same outcome first, then the
+ * one in the same place (matchPrior), and its cells, with what pupils see of them, go with it: typing 0 in front of
+ * 1, 2, 3 adds an empty row for 0 rather than moving every row's cells up one. Nothing is filled in.
  */
 export function setOutcomes(e: Envelope, side: "rows" | "columns", text: string): Envelope {
   const outcomes = readOutcomes(text);
   if (!outcomes.length) throw Error(`Type the outcomes ${side === "rows" ? "down the side" : "across the top"}, such as 1, 2, 3, 4 or H, T.`);
-  let n = resize(e, side, outcomes.length);
-  n.document[side].forEach((x, i) => (n = setHeading(n, x.id, outcomes[i])));
-  return n;
+  if (outcomes.length > MAX_OUTCOMES) throw Error(`Use 1 to ${MAX_OUTCOMES} outcomes for each event.`);
+  const n = structuredClone(e);
+  const d = n.document;
+  const old: { id: string; heading: string }[] = d[side];
+  const priors = matchPrior(old, outcomes, (x) => x.heading);
+  const taken = new Set([...d.rows, ...d.columns].map((x) => x.id));
+  const freshId = (prefix: "r" | "c") => {
+    let i = 1;
+    while (taken.has(`${prefix}${i}`)) i++;
+    taken.add(`${prefix}${i}`);
+    return `${prefix}${i}`;
+  };
+  if (side === "rows") {
+    d.rows = outcomes.map((heading, i) => {
+      const p = priors[i] as (typeof d.rows)[number] | undefined;
+      return p ? { ...p, heading } : { id: freshId("r"), heading, cells: d.columns.map(() => cell()) };
+    });
+  } else {
+    const at = priors.map((p) => (p ? old.indexOf(p) : -1));
+    d.columns = outcomes.map((heading, i) => (at[i] >= 0 ? { ...d.columns[at[i]], heading } : { id: freshId("c"), heading }));
+    for (const r of d.rows) r.cells = at.map((j) => (j >= 0 ? r.cells[j] : cell()));
+  }
+  return validate(n);
 }
 
 /**

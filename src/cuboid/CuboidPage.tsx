@@ -876,6 +876,7 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
               </PupilSpaceHint>
             </FoldCard>
             <TypeTheMathsCard
+              document={e}
               tool="cuboids"
               disabled={blocked}
               placeholder="7 × 3 × 2 cm"

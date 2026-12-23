@@ -23,7 +23,9 @@ for (const tool of toolIds) {
     // Make a real change first: replace the starter with an example's worked version (one undoable step).
     await page.getByRole("button", { name: "Examples", exact: true }).click();
     const gallery = page.getByRole("dialog");
-    await gallery.getByRole("button", { name: /worked|answers|complete/i }).first().click();
+    // Two-way tables and sample spaces open on their first example (wave B), so its worked version is no change:
+    // they take the second example's.
+    await gallery.getByRole("button", { name: /worked|answers|complete/i }).nth(["two-way-table", "sample-space"].includes(tool) ? 1 : 0).click();
     await expect(gallery).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "Undo", exact: true })).toHaveAttribute("title", "Undo use worked version (Ctrl+Z)");
     // Wait for the autosave to settle on the worked version.

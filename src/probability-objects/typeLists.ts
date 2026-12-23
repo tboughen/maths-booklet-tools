@@ -12,6 +12,7 @@ import {
   type ProbabilityObject,
   type Value,
 } from "../../packages/probability-objects-core/src";
+import { matchPrior } from "../editor-kit/matchPrior";
 
 /**
  * Type the maths (campaign change 4) for spinners, dice and bags: one line lists the labels in order, as a teacher
@@ -22,14 +23,12 @@ import {
 
 const split = (text: string) => text.split(",").map((t) => t.trim());
 
-function relabel(list: Value[], texts: string[]) {
-  texts.forEach((t, i) => {
-    if (t.length > MAX_TEXT) throw Error(`"${t}" is longer than ${MAX_TEXT} characters. Use a shorter label.`);
-    const v = list[i] ?? value();
-    v.text = t;
-    if (!t && v.show === "hidden") v.show = "show";
-    list[i] = v;
-  });
+/** A label typed over the label it continues (or a new one): it keeps what pupils see, unless emptied from a pupil space. */
+function relabelled(prior: Value | undefined, t: string): Value {
+  if (t.length > MAX_TEXT) throw Error(`"${t}" is longer than ${MAX_TEXT} characters. Use a shorter label.`);
+  const v = { ...(prior ?? value()), text: t };
+  if (!t && v.show === "hidden") v.show = "show";
+  return v;
 }
 
 /** What the list field shows for an object. */
@@ -46,14 +45,17 @@ export function setSectors(e: Envelope, objectId: string, text: string): Envelop
     throw Error(`A spinner has ${MIN_SECTORS} to ${MAX_SECTORS} sectors. Separate the labels with commas, such as A, B, B, C.`);
   return updateObject(e, objectId, (o) => {
     if (o.type !== "spinner") throw Error("Only a spinner has sectors.");
+    // Labels, with their fills and what pupils see, follow their text first and then their place (matchPrior),
+    // so typing a sector in front of a pupil space does not move the pupil space onto another label.
     const resized = o.sectors.length !== texts.length;
-    while (o.sectors.length > texts.length) o.sectors.pop();
-    while (o.sectors.length < texts.length) o.sectors.push({ label: value(), fill: "none", angle: null });
-    // Fixed angles no longer add to 360° once the count changes: the sectors share equally.
-    if (resized) for (const s of o.sectors) s.angle = null;
-    const labels = o.sectors.map((s) => s.label);
-    relabel(labels, texts);
-    o.sectors.forEach((s, i) => (s.label = labels[i]));
+    const priors = matchPrior(o.sectors, texts, (s) => s.label.text);
+    // Fixed angles no longer add to 360° once the count changes: the sectors share equally. Otherwise each sector
+    // keeps its angle, and a new label takes an angle left over, so they still add to 360°.
+    const spare = o.sectors.filter((s) => !priors.includes(s)).map((s) => s.angle);
+    o.sectors = texts.map((t, i) => {
+      const prior = priors[i];
+      return { label: relabelled(prior?.label, t), fill: prior?.fill ?? "none", angle: resized ? null : prior ? prior.angle : (spare.shift() ?? null) };
+    });
   });
 }
 
@@ -64,8 +66,8 @@ export function setFaces(e: Envelope, objectId: string, text: string): Envelope 
     if (o.type !== "dice") throw Error("Only a dice has faces.");
     if (o.view === "cube" && texts.length !== 3) throw Error("A cube shows three faces: front, top and right, such as 3, 1, 2.");
     if (texts.length < 1 || texts.length > MAX_FACES) throw Error(`A row shows 1 to ${MAX_FACES} faces, such as 1, 2, 3, 4, 5, 6.`);
-    o.faces = o.faces.slice(0, texts.length);
-    relabel(o.faces, texts);
+    const priors = matchPrior(o.faces, texts, (f) => f.text);
+    o.faces = texts.map((t, i) => relabelled(priors[i], t));
   });
 }
 
@@ -86,11 +88,10 @@ export function setCounters(e: Envelope, objectId: string, text: string): Envelo
   if (total > MAX_COUNTERS) throw Error(`A bag holds at most ${MAX_COUNTERS} counters; these make ${total}.`);
   return updateObject(e, objectId, (o) => {
     if (o.type !== "bag") throw Error("Only a bag has counters.");
+    const priors = matchPrior(o.groups, groups.map((g) => g.label), (x) => x.label.text);
     o.groups = groups.map((g, i) => {
-      const old = o.groups[i];
-      const labels = [old?.label ?? value()];
-      relabel(labels, [g.label]);
-      return { label: labels[0], fill: old?.fill ?? FILLS[i % FILLS.length], count: g.count };
+      const old = priors[i];
+      return { label: relabelled(old?.label, g.label), fill: old?.fill ?? FILLS[i % FILLS.length], count: g.count };
     });
   });
 }

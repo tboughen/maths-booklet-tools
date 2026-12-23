@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Keyboard } from "lucide-react";
 import { FoldCard } from "../site/CardHelp";
 import { useLiveField } from "../editor-kit/liveField";
@@ -22,6 +22,7 @@ export function TypeTheMathsCard({
   read,
   onDraw,
   help,
+  document,
 }: {
   tool: string;
   disabled: boolean;
@@ -31,10 +32,28 @@ export function TypeTheMathsCard({
   /** Draw what was typed. Returns false when it could not be drawn (its reason is shown by the page). */
   onDraw: (text: string) => boolean;
   help: string;
+  /**
+   * The page's present document. When its shape changes other than by this card's own drawing (toolbar Undo, a
+   * field, a drag), the text last drawn no longer describes the drawing, so the card forgets it. What pupils see
+   * (every `show`) is not part of the shape: making faces or labels pupil spaces keeps the text.
+   */
+  document: unknown;
 }) {
   // The text last drawn: the field shows it once the teacher leaves, and Escape goes back to the visit's start.
   const [drawn, setDrawn] = useState("");
   const start = useRef("");
+  // Set when this card draws (or puts back) in an event, so the render that follows knows the new document is its own.
+  const shape = useMemo(() => JSON.stringify(document, (key, v) => (key === "show" ? undefined : v)), [document]);
+  const own = useRef(false),
+    seen = useRef(shape);
+  useEffect(() => {
+    if (seen.current !== shape && !own.current) setDrawn("");
+    seen.current = shape;
+  }, [shape]);
+  // After every render: a draw that left the document as it was must not claim the next change.
+  useEffect(() => {
+    own.current = false;
+  });
   const field = useLiveField({
     id: `${tool}-type-${useId()}`,
     value: drawn,
@@ -42,6 +61,7 @@ export function TypeTheMathsCard({
     apply: (text) => {
       const reading = read(text);
       if (typeof reading === "string") throw Error(reading);
+      own.current = true;
       if (!onDraw(text.trim())) throw Error("That cannot be drawn. The drawing keeps its last good version.");
       setDrawn(text);
     },
@@ -60,7 +80,10 @@ export function TypeTheMathsCard({
           {...inputProps}
           aria-describedby={`${tool}-type-read`}
           onKeyDown={(ev) => {
-            if (ev.key === "Escape" && field.draft) setDrawn(start.current);
+            if (ev.key === "Escape" && field.draft) {
+              own.current = true;
+              setDrawn(start.current);
+            }
             onKeyDown(ev);
           }}
         />
@@ -89,6 +112,7 @@ export function TypeTheMathsCard({
         {examples.map((s) => (
           <button key={s} type="button" className="md-type-chip md-type-example" disabled={disabled} onClick={() => {
               // One step each, like an example: drawn at once, Undo puts back what was there.
+              own.current = true;
               if (typeof read(s) !== "string" && onDraw(s)) setDrawn(s);
             }}>
             {s}

@@ -184,6 +184,8 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
   const stackRef = useMoreBelow<HTMLElement>();
 
   const lastError = useRef("");
+  /** The pattern when a visit to Type the sequence began, so its picture is kept while the counts still fit it. */
+  const typedFrom = useRef<Growing | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const fieldErrorContext = useRef({
     lastError: () => lastError.current,
@@ -806,6 +808,7 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
                   ];
                 }}
                 disabled={blocked}
+                onVisitStart={() => (typedFrom.current = p.mode === "growing" ? p : null)}
                 onApply={(text) => {
                   const r = readSequence(text);
                   if (r.error) throw Error(r.error);
@@ -818,7 +821,7 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
                       }),
                       "type the repeat",
                     );
-                  } else live(setPattern(e, (x) => drawSequence(x.mode === "growing" ? x : newGrowing(), r)), "type the sequence");
+                  } else live(setPattern(e, (x) => drawSequence(x.mode === "growing" ? x : newGrowing(), r, typedFrom.current ?? undefined)), "type the sequence");
                   setPicked(null);
                 }}
               />

@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COPY_MENU_NOTE,
-  COPY_MENU_NOTE_PUPIL,
   EditorDownloadMenu,
   SAVED_NOTE_MS,
   type DownloadAction,
@@ -185,7 +184,7 @@ describe("the copy note under Which copy? (wave B)", () => {
     expect(COPY_MENU_NOTE).not.toMatch(/graph/);
   });
   it("takes a tool's own note when its copy buttons ignore the screen", () => {
-    render(<EditorDownloadMenu id="m" open="download" onClose={() => {}} onMessage={() => {}} actions={copies()} copyNote={COPY_MENU_NOTE_PUPIL} />);
-    expect(screen.getByText(COPY_MENU_NOTE_PUPIL)).toBeTruthy();
+    render(<EditorDownloadMenu id="m" open="download" onClose={() => {}} onMessage={() => {}} actions={copies()} copyNote="Copy image and Copy for Word always copy the pupil copy." />);
+    expect(screen.getByText("Copy image and Copy for Word always copy the pupil copy.")).toBeTruthy();
   });
 });

@@ -36,11 +36,24 @@ export function complementOffer(d: TreeDocument, id: string | null): { id: strin
   return { id: other.id, text };
 }
 
-/** Puts a probability into one branch, keeping what pupils see of it. */
+/** True when the branch's probability is an empty space pupils write in: a chip filling it saves a pupil-space answer. */
+export function isPupilBlank(d: TreeDocument, id: string): boolean {
+  const b = d.branches.find((x) => x.id === id);
+  return !!b && !b.probability.text.trim() && b.probability.show === "show";
+}
+
+/**
+ * Puts a probability into one branch, keeping what pupils see of it. A branch that was an empty space for pupils
+ * becomes a pupil space holding the answer (the answers copy shows it; pupils still see a space), never a printed
+ * value, as the frequency tree's chip does with counts.
+ */
 export function setProbability(e: Envelope, id: string, text: string): Envelope {
   const n = structuredClone(e);
   const b = n.document.branches.find((x) => x.id === id);
-  if (b) b.probability.text = text;
+  if (b) {
+    if (isPupilBlank(n.document, id) && text.trim()) b.probability.show = "hidden";
+    b.probability.text = text;
+  }
   return validate(n);
 }
 

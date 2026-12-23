@@ -3,6 +3,7 @@
  * it is written, "5x − 4 = 21" or "2x + 1 ≥ 9", and the first line is drawn as they type. Only the two sides and the
  * sign are read. Nothing is solved: the bubbles and the lines under it are left as they were.
  */
+import { matchPrior } from "../editor-kit/matchPrior";
 import { MAX_SIDE, RELATIONS, validate, type Envelope, type Relation } from "../../packages/bubble-method-core/src";
 
 export interface Reading {
@@ -56,11 +57,14 @@ export function drawQuestion(current: Envelope, reading: Reading, before: Envelo
   const n = structuredClone(current),
     was = before.document.first;
   const oldRel = n.document.first.rel;
-  n.document.first = {
-    lhs: { text: reading.lhs, show: reading.lhs ? was.lhs.show : was.lhs.show === "omit" ? "omit" : "show" },
-    rel: reading.rel,
-    rhs: { text: reading.rhs, show: reading.rhs ? was.rhs.show : was.rhs.show === "omit" ? "omit" : "show" },
-  };
+  // Sides follow their text first (10 = x + 3 typed over x + 3 = 10 keeps each side's state), then their place.
+  type Side = typeof was.lhs;
+  const [l, r] = matchPrior([was.lhs, was.rhs], [reading.lhs, reading.rhs], (v) => v.text);
+  const keep = (text: string, prior: Side | undefined): Side => ({
+    text,
+    show: !prior ? "show" : text ? prior.show : prior.show === "omit" ? "omit" : "show",
+  });
+  n.document.first = { lhs: keep(reading.lhs, l), rel: reading.rel, rhs: keep(reading.rhs, r) };
   for (const s of n.document.steps) if (!s.line.lhs.text && !s.line.rhs.text && s.line.rel === oldRel) s.line.rel = reading.rel;
   return validate(n);
 }

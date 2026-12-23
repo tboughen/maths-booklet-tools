@@ -1197,6 +1197,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               </PupilSpaceHint>
             </FoldCard>
             <TypeTheMathsCard
+              document={e}
               tool="solids"
               disabled={blocked}
               placeholder={TYPED_SOLID_EXAMPLE}

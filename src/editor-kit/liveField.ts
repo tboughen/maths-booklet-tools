@@ -16,17 +16,23 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FocusE
 
 let session: string | null = null,
   sessions = 0;
+/** Every typing session open now, outermost first: a page's own run can sit inside a field's visit. */
+const open: string[] = [];
 
 /** The live typing session making the present change, if any (read by the shared history). */
 export const liveEditSession = () => session;
+/** Every live typing session open now, outermost first, so Escape on the field can drop a page's own run inside it. */
+export const liveEditSessions = (): readonly string[] => [...open];
 
 /** Run `change` as part of a typing session, so the history keeps the session's changes as one step. */
 export function runLiveEdit<T>(key: string, change: () => T): T {
   const outer = session;
   session = key;
+  open.push(key);
   try {
     return change();
   } finally {
+    open.pop();
     session = outer;
   }
 }
@@ -148,21 +154,29 @@ export function useLiveField({ id, value, apply, store, resetKey, onVisitStart }
     else put(undefined);
   }, [put, reveal]);
 
-  const restore = useCallback(() => {
+  /**
+   * Escape: put back the visit's start. Returns that start text and whether the diagram was put back here (the
+   * visit's step dropped, or the start applied again), so a caller that keeps its own refusal can clear it with the
+   * start text, never with a value from a later render.
+   */
+  const restore = useCallback((): { start: string | null; applied: boolean } => {
     window.clearTimeout(timer.current);
     const before = start.current;
+    let applied = false;
     // The history drops the visit's step, putting back the exact document the visit began with.
     if (key.current && cancelLiveEdit(key.current)) {
-      /* Done. */
+      applied = true;
     } else if (key.current && before !== null && before !== latest.current.value) {
       try {
         // In the same session, so the history drops the visit's step rather than adding one.
         runLiveEdit(key.current, () => latest.current.apply(before));
+        applied = true;
       } catch {
         /* The diagram keeps its last good value. */
       }
     }
     put(undefined);
+    return { start: before, applied };
   }, [put]);
 
   const errorId = `${id}-live-error`;

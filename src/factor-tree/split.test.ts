@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseSplit } from "./split";
+import { create, setNode, split } from "../../packages/factor-tree-core/src";
+import { circlePrimeEnds, parseSplit, uncircledPrimeEnds } from "./split";
 
 describe("parseSplit", () => {
   it("reads the ways teachers write a split", () => {
@@ -16,5 +17,18 @@ describe("parseSplit", () => {
     expect(parseSplit("2 x 3 x 10")).toMatch(/into two factors/);
     expect(parseSplit("a x 10")).toMatch(/not a whole number/);
     expect(parseSplit("6.5 = 6 x 10")).toMatch(/not a whole number/);
+  });
+});
+
+describe("Circle the end numbers chip", () => {
+  it("offers only prime end numbers, and circles a pupil space on the answers copy only", () => {
+    const e = split(create("60"), "t1", "n1", ["6", "10"]);
+    expect(uncircledPrimeEnds(e.document)).toEqual([]);
+    let f = split(create("21"), "t1", "n1", ["3", "7"]);
+    const seven = f.document.trees[0].nodes.find((x) => x.value.text === "7")!;
+    f = setNode(f, "t1", seven.id, { show: "hidden" });
+    const circled = circlePrimeEnds(f).document.trees[0].nodes;
+    expect(circled.find((x) => x.value.text === "3")!.circled).toBe(true);
+    expect(circled.find((x) => x.value.text === "7")!.circled).toBe("hidden");
   });
 });

@@ -24,4 +24,17 @@ describe("type the labels as a list", () => {
     expect(listOf(setFaces(e, "o2", "6, 5, 4").document.objects[1])).toBe("6, 5, 4");
     expect(() => setFaces(e, "o2", "1, 2")).toThrow(/three faces/);
   });
+  it("a label left as a pupil space stays one when a label is typed in front of it, or one before it is deleted", () => {
+    let e = setSectors(create(), "o1", "A, B, C");
+    e = setLabel(e, "o1", "sector:1", { show: "hidden" });
+    const inserted = setSectors(e, "o1", "D, A, B, C").document.objects[0];
+    expect(inserted.type === "spinner" && inserted.sectors.map((s) => s.label.show)).toEqual(["show", "show", "hidden", "show"]);
+    const deleted = setSectors(e, "o1", "B, C").document.objects[0];
+    expect(deleted.type === "spinner" && deleted.sectors.map((s) => s.label)).toEqual([
+      { text: "B", show: "hidden" },
+      { text: "C", show: "show" },
+    ]);
+    const swapped = setSectors(e, "o1", "B, A, C").document.objects[0];
+    expect(swapped.type === "spinner" && swapped.sectors.map((s) => s.label.show)).toEqual(["hidden", "show", "show"]);
+  });
 });

@@ -44,7 +44,6 @@ import {
   setItem,
   setLetters,
   setTerm,
-  setTiles,
   termLetters,
   tilesExpression,
   validate,
@@ -58,6 +57,7 @@ import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } fro
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
+import { retypeTiles } from "./retypeTiles";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
@@ -673,11 +673,7 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
               onVisitStart={() => (typedFrom.current = e)}
               onApply={(text) => {
                 const before = typedFrom.current ?? e;
-                const n = structuredClone(setTiles(e, text));
-                n.document.terms.forEach((t, i) => {
-                  const was = before.document.terms[i];
-                  if (was) t.show = was.show;
-                });
+                const n = retypeTiles(e, text, before);
                 live(n, "set tiles");
                 setSelected(null);
                 setBoxAnchor(null);

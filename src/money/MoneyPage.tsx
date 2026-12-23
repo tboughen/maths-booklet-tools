@@ -75,7 +75,7 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { StartFromStrip } from "../examples/StartFromStrip";
-import { parseCoins } from "./typedCoins";
+import { parseCoins, priorItems } from "./typedCoins";
 import "./money-editor.css";
 import { Coins, Eye, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:money:v1");
@@ -341,9 +341,10 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
     setTypedError("");
     const ok = commit(() => {
       const n = structuredClone(e);
+      const priors = priorItems(d.items, read);
       n.document.items = read.map((t, k) => {
         const id = `m${k + 1}`,
-          old = d.items[k];
+          old = priors[k];
         if (t.type === "space") return old?.type === "space" ? { ...old, id } : newSpace(id);
         const same = old && old.type === t.type && (t.type === "coin" ? old.type === "coin" && old.coin === t.coin : old.type === "note" && old.note === t.note);
         const label = same ? slotOf(old) : value();
