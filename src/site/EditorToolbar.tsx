@@ -50,6 +50,11 @@ interface EditorToolbarProps {
   examples?: ReactNode;
   /** The tool's answers switch (`AnswerPreviewToggle` or `AnswerCopyToggle`), if it has hidden answers. */
   answers?: ReactNode;
+  /**
+   * The step note from `useUndoNote` (editor-kit): what an undoable step that used to ask "Are you sure?" did, shown
+   * in the same place and style as the Start again notice, with Undo. The Start again or example notice wins.
+   */
+  stepNote?: { text: string; onClose: () => void };
 }
 
 /** Common document actions; specialist editing controls belong to the inspector. */
@@ -206,6 +211,18 @@ function Toolbar(props: EditorToolbarProps) {
       <ShortcutsCard active={props.active} anchor={bar} />
       {/* The live region is always mounted, so screen readers announce the notice when it appears. */}
       <div className="editor-reset-status" aria-live="polite">
+        {!noticeOpen && props.stepNote && (
+          <StepNotice
+            text={props.stepNote.text}
+            canUndo={props.canUndo}
+            onUndo={() => {
+              props.stepNote?.onClose();
+              props.onUndo();
+            }}
+            onDismiss={props.stepNote.onClose}
+            onCloseWithFocus={() => (focusAfterNotice.current = true)}
+          />
+        )}
         {noticeOpen && (
           <ResetNotice
             example={exampleOfStep(props.undoLabel)}
@@ -267,6 +284,30 @@ function MenuButton({
  * The undo toast after a step that loads a whole resource without asking first (U25, USE-55): "Started again. Undo"
  * or "Example loaded: Missing hypotenuse. Undo". Says, as it closes, whether focus was inside it.
  */
+/** The step note: "✓ Pasted 3 rows. Undo", in the Start again notice's place and style. */
+function StepNotice(props: { text: string; canUndo: boolean; onUndo: () => void; onDismiss: () => void; onCloseWithFocus: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const latest = useRef(props.onCloseWithFocus);
+  latest.current = props.onCloseWithFocus;
+  useLayoutEffect(() => {
+    const element = box.current;
+    return () => {
+      if (element?.contains(document.activeElement)) latest.current();
+    };
+  }, []);
+  return (
+    <div ref={box} className="editor-reset-notice editor-step-notice">
+      <span>✓ {props.text.replace(/[.!]$/, "")}.</span>
+      <button type="button" className="editor-reset-undo" aria-label="Undo this step" disabled={!props.canUndo} onClick={props.onUndo}>
+        Undo
+      </button>
+      <button type="button" className="editor-reset-close" aria-label="Dismiss notice" onClick={props.onDismiss}>
+        <X size={15} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 function ResetNotice(props: { example?: string; canUndo: boolean; onUndo: () => void; onDismiss: () => void; onCloseWithFocus: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef(props.onCloseWithFocus);

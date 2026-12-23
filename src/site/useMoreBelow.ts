@@ -10,7 +10,8 @@ export function useMoreBelow<T extends HTMLElement>() {
     const el = ref.current;
     if (!el) return;
     const check = () => {
-      const more = el.scrollHeight - el.clientHeight - el.scrollTop > 4;
+      // More than a pixel left below (scrollTop can be fractional at the foot): even a few pixels scroll the column.
+      const more = el.scrollHeight - el.clientHeight - el.scrollTop > 1;
       if (more) el.dataset.more = "";
       else delete el.dataset.more;
     };

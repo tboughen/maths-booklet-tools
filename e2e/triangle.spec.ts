@@ -90,7 +90,7 @@ async function edit(page: Page, ref: string, text: string, state?: string) {
       exact: true,
     })
     .fill(text);
-  await page.locator(".md-options-box [data-tr-label-text]").press("Enter");
+  // Typing shows at once (campaign change 2); a choice in the box commits too, and Enter then closes the box.
   if (state)
     await display(page, {
       value: "Given / expression",
@@ -99,21 +99,21 @@ async function edit(page: Page, ref: string, text: string, state?: string) {
       "answer-line": "Answer line",
       hidden: "Hidden",
     }[state]!);
-  await page.keyboard.press("Escape");
+  await page.locator(".md-options-box [data-tr-label-text]").press("Enter");
   await expect(page.locator(".md-options-box")).toHaveCount(0);
 }
-/** The label box is live: Enter commits the typing; Escape then closes it. A refused value keeps the box open. */
+/** The label box is live: Enter keeps the typing and closes the box (GEO-03). A refused value keeps the box open. */
 async function applyLabel(page: Page) {
   const box = page.locator(".md-options-box"),
     field = box.locator("[data-tr-label-text]");
   await field.press("Enter");
   if (await box.getByRole("alert").count()) return;
-  await field.press("Escape");
   await expect(box).toHaveCount(0);
 }
-/** Escape puts back what was typed (a choice made in the box has already committed) and closes the box. */
+/** Escape puts back what was typed (a choice made in the box has already committed); a second Escape closes the box. */
 async function cancelLabel(page: Page) {
   await page.keyboard.press("Escape");
+  if (await page.locator(".md-options-box").count()) await page.keyboard.press("Escape");
   await expect(page.locator(".md-options-box")).toHaveCount(0);
 }
 /** The old five label displays, as the box's What pupils see switch and its follow-up choice. */
@@ -133,7 +133,7 @@ async function display(page: Page, name: string) {
 }
 async function section(page: Page, title: string) {
   if (["Calculate a value", "Construct from measurements"].includes(title))
-    await section(page, "More tools");
+    await section(page, "More options");
   // U20: common settings are open cards with a heading; rarer ones stay folded.
   const card = page.locator(`section.md-fold[aria-label="${title}"]`);
   const item = page.locator(
@@ -237,12 +237,11 @@ test("invalid draft stays available, guards actions, and is inert while another 
   await page.locator("[data-tr-label-text]").fill("1/0");
   await page.locator("[data-tr-label-text]").press("Enter");
   await expect(page.getByRole("alert")).toContainText(/zero/);
+  // Campaign change 2: a value that cannot be drawn locks nothing; Copy and Download keep the last good drawing.
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "File", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await expect(page.getByText("keep the last good version")).toBeVisible();
   // A press elsewhere keeps a refused value's box.
   await page.locator(".tr-resource").click({ position: { x: 2, y: 2 } });
   await expect(page.locator(".md-options-box")).toHaveCount(1);
@@ -254,7 +253,7 @@ test("invalid draft stays available, guards actions, and is inert while another 
   await switchTool(page, "Triangles");
   await expect(page.locator("[data-tr-label-text]")).toHaveValue("1/0");
   await page.locator("[data-tr-label-text]").press("Escape");
-  await expect(page.locator(".md-options-box")).toHaveCount(0);
+  await cancelLabel(page);
   expect((await saved(page)).document.edges[0].label.state).toBe("blank");
 });
 for (const ex of examples)
@@ -810,12 +809,14 @@ test("contextual inspector, keyboard selection and local attachment preserve the
   await expect(
     page.getByRole("group", { name: "Triangle editing mode", exact: true }),
   ).toHaveCount(0);
-  // U20: Start a new triangle is an open card; rarer tools stay folded.
+  // Campaign change 3: the Start from strip offers the plain triangles, so Start a new triangle folds; rarer tools
+  // stay folded under More options.
+  await expect(page.getByRole("region", { name: "Start from an example" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Start a new triangle", exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Start a new triangle", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.locator('details:has(> summary:text-is("More tools"))'),
+    page.locator('details:has(> summary:text-is("More options"))'),
   ).not.toHaveAttribute("open");
   await expect(
     page.locator('details:has(> summary:text-is("Editing help"))'),
@@ -916,9 +917,10 @@ test("small label editor retains advanced marks and hidden answers and cancels i
     .getByText("Label position (mm)", { exact: true })
     .click();
   await expect(page.getByRole("alert")).toBeVisible();
+  // Campaign change 2: a refused value keeps its box and its reason, and locks nothing else.
   await expect(
     page.getByRole("combobox", { name: "Selected object", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await cancelLabel(page);
   expect(canonical(await saved(page))).toBe(original);
 });
@@ -949,17 +951,11 @@ test("precise position and new-diagram replacement preserve pending edits and Un
     .getByRole("button", { name: "Cancel position", exact: true })
     .click();
   expect(canonical(await saved(page))).toBe(original);
+  // Campaign change 1: a new triangle is one undoable step with no "Are you sure?"; the card is folded (change 3).
+  await page.getByRole("button", { name: "Start a new triangle", exact: true }).click();
   await page.getByRole("button", { name: "Equilateral", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Cancel", exact: true })
-    .click();
-  expect(canonical(await saved(page))).toBe(original);
-  await page.getByRole("button", { name: "Equilateral", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Use this diagram", exact: true })
-    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Started again")).toBeVisible();
   expect((await saved(page)).document.triangles[0].equilateral).toBe(true);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect(canonical(await saved(page))).toBe(original);
@@ -1737,6 +1733,11 @@ test("Escape puts typing back without the blur committing it, and focus returns 
   const original = canonical(await saved(page));
   await page.locator('[data-tr-anchor="e:AB"]').click();
   await page.locator("[data-tr-label-text]").fill("12");
+  // Wave B: the first Escape puts the live typing back and keeps the box open;
+  // the second closes it.
+  await page.keyboard.press("Escape");
+  expect(canonical(await saved(page))).toBe(original);
+  await expect(page.locator(".md-options-box")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.locator(".md-options-box")).toHaveCount(0);
   expect(canonical(await saved(page))).toBe(original);
@@ -2160,4 +2161,35 @@ test("typing into a label made a pupil space keeps it a pupil space (nothing pri
   const l = (await saved(page)).document.edges.find((a) => a.id === "AB")!.label;
   expect([l.state, l.text]).toEqual(["blank", "5"]);
   await expect(page.locator('.tr-art [data-triangle-label="e:AB"]')).toHaveCount(0);
+});
+test("wave B: a label's typing shows on the drawing at once, a number over an unknown is given, and Escape puts it back exactly", async ({ page }) => {
+  await boot(page);
+  const original = canonical(await saved(page));
+  await page.locator('[data-tr-anchor="e:AB"]').click();
+  const field = page.locator(".md-options-box [data-tr-label-text]");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("6");
+  // Live (campaign change 2): the drawing shows 6 cm before Enter, and the box says it is a given (GEO-04).
+  await expect(page.locator('.tr-art [data-triangle-label="e:AB"]')).toContainText("6 cm");
+  await expect(page.locator(".md-options-box").getByRole("radio", { name: "Given / expression" })).toBeChecked();
+  // Escape puts back exactly what was there, with no undo step; the box stays open for another try.
+  await page.keyboard.press("Escape");
+  expect(canonical(await saved(page))).toBe(original);
+  await expect(page.locator(".md-options-box")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await field.fill("8");
+  await field.press("Enter");
+  await expect(page.locator(".md-options-box")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(canonical(await saved(page))).toBe(original);
+});
+test("wave B: Start from loads a plain triangle in one press with an Undo notice, and no confirm", async ({ page }) => {
+  await boot(page);
+  const original = canonical(await saved(page));
+  await page.getByRole("region", { name: "Start from an example" }).getByRole("button", { name: /Pythagoras/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Example loaded")).toBeVisible();
+  expect(canonical(await saved(page))).not.toBe(original);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  expect(canonical(await saved(page))).toBe(original);
 });

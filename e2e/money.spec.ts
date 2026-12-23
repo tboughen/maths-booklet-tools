@@ -33,8 +33,12 @@ test("types a coin's label, makes it a pupil space, and undoes", async ({ page }
 
 test("turns coins to heads, mixes heads and tails, swaps a coin for a note and labels it only on request", async ({ page }) => {
   await boot(page, create());
-  await page.getByRole("combobox", { name: "Item A: side" }).selectOption("heads");
+  // A coin's own settings live in its box on the drawing; the whole-set sides sit in More options (NUM-23).
+  await page.getByRole("button", { name: "Edit item A (1p coin)" }).click();
+  await page.getByRole("combobox", { name: "Side of item A (1p coin)" }).selectOption("heads");
   expect((await saved(page)).document.items[0].face).toBe("heads");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("button", { name: "All heads" }).click();
   expect((await saved(page)).document.items.map((i: { face: string }) => i.face)).toEqual(["heads", "heads", "heads", "heads"]);
   await page.getByRole("button", { name: "Mix heads and tails" }).click();
@@ -54,7 +58,7 @@ test("turns coins to heads, mixes heads and tails, swaps a coin for a note and l
 
 test("a total line keeps a typed, hidden answer out of the pupil copy and is never worked out", async ({ page }) => {
   await boot(page, create());
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  // The total line sits with Add a coin, in the first card (NUM-23).
   await page.getByRole("checkbox", { name: "Total line" }).check();
   expect((await saved(page)).document.total).toEqual({ word: "Total", value: { text: "", show: "show" } });
   const answer = page.getByRole("textbox", { name: "Total answer" });
@@ -78,4 +82,24 @@ test("hiding a whole group never turns a left-out blank into a printed blank", a
   await boot(page, examples.find((x) => x.id === "how-much")!.make(false));
   await page.getByRole("group", { name: "Coin and note labels" }).getByRole("button", { name: "Pupil space" }).click();
   expect((await saved(page)).document.items.map((i: { label: { show: string } }) => i.label.show)).toEqual(["omit", "omit", "omit", "omit"]);
+});
+
+test("typed coins draw in order as one undo step; a coin that stays keeps its label, and nothing is added up", async ({ page }) => {
+  await boot(page, create());
+  await page.getByRole("button", { name: /^Edit the label of item B \(2p coin\)/ }).click();
+  await page.getByRole("textbox", { name: "Text of the label of item B (2p coin)" }).fill("2p");
+  await page.keyboard.press("Enter");
+  const typed = page.getByRole("textbox", { name: "Type the coins" });
+  await typed.fill("1p 2p 35p");
+  await typed.press("Enter");
+  await expect(page.getByText('"35p" is not a UK coin or note.', { exact: false })).toBeVisible();
+  await typed.fill("1p 2p £1 ?");
+  await typed.press("Enter");
+  const d = (await saved(page)).document;
+  expect(d.items.map((i: { type: string; coin?: string }) => i.coin ?? i.type)).toEqual(["1p", "2p", "£1", "space"]);
+  expect(d.items[1].label).toEqual({ text: "2p", show: "show" });
+  expect(d.items[2].label).toEqual({ text: "", show: "show" });
+  expect(d.total).toBeUndefined();
+  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  expect((await saved(page)).document.items.map((i: { coin?: string }) => i.coin)).toEqual(["1p", "2p", "5p", "10p"]);
 });

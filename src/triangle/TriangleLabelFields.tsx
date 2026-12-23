@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import {
   getLabel,
   textOf,
@@ -6,7 +6,7 @@ import {
   type Envelope,
   type Label,
 } from "../../packages/triangle-core/src";
-import { canMarkRight, chosenAway, labelState, seesOfLabel, stateFor, type LabelDraft } from "./labelDraft";
+import { canMarkRight, chosenAway, labelState, seesOfLabel, stateFor, typedState, type LabelDraft } from "./labelDraft";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
 
 type Choice = { value: string; label: string; disabled?: boolean };
@@ -73,6 +73,9 @@ export function TriangleLabelFields({
     right = canMarkRight(e, draft.ref),
     patch = (change: Partial<Label>) =>
       update({ value: { ...draft.value, ...change } });
+  // What the label was when the teacher came into its text field.
+  const visit = useRef<{ state: Label["state"]; held: boolean } | null>(null);
+  useEffect(() => void (visit.current = null), [draft.ref]);
   const sees = seesOfLabel(draft.value, draft.ref, draft.mark),
     // Only a label with nothing in it yet, never made a pupil space on purpose, shows what is typed.
     blankHeld = !!draft.value.answer || savedText(e, draft.ref) !== "" || chosenAway(draft.ref);
@@ -128,16 +131,14 @@ export function TriangleLabelFields({
           autoComplete="off"
           value={draft.text}
           maxLength={vertex ? 8 : caption ? 120 : 40}
-          onChange={(ev) =>
-            update({
-              text: ev.target.value,
-              // A label with nothing in it yet shows what is typed; a pupil space that holds a value stays one.
-              value: {
-                ...draft.value,
-                state: draft.value.state === "blank" && !blankHeld && ev.target.value ? "value" : draft.value.state,
-              },
-            })
-          }
+          onFocus={() => (visit.current = { state: draft.value.state, held: blankHeld })}
+          onChange={(ev) => {
+            // The state is read from when the teacher came into the field, never from the label as it changes
+            // under the typing (wave B), so a pupil space stays one whatever is typed on the way.
+            const start = visit.current ?? { state: draft.value.state, held: blankHeld };
+            visit.current = start;
+            update({ text: ev.target.value, value: { ...draft.value, state: typedState(start.state, start.held, ev.target.value, !!draft.value.shared || vertex) } });
+          }}
         />
       </label>
       {display}

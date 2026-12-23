@@ -1,0 +1,13 @@
+/* A live field's reason, beside the field (campaign change 2, wave B). Editor only, never exported. */
+.geo-live-error {
+  display: block;
+  margin-top: 3px;
+  color: #b00020;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.geo-live-error small {
+  display: block;
+  color: var(--muted, #555);
+  font-size: 12px;
+}

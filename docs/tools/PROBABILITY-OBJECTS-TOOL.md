@@ -49,3 +49,20 @@ Fair 4-sided spinner (June 2017 1F Q6, June 2023 3F Q7), six equal sectors with 
 sectors of different sizes with a right angle (June 2024 2F Q11), a dice and an 8-sided spinner (June 2023 2F Q15),
 a bag of counters, a spinner for pupils to label, two captioned spinners and the faces of a dice in a row. The
 numbers and labels are our own; the papers are in the Question Bank.
+
+## Wave B usability (22 Dec 2026)
+
+Editor only; the document, exports and the MCP service are unchanged.
+
+- **Type the labels as a list** (`src/probability-objects/typeLists.ts`): each object's first field is its labels in
+  order. "A, B, B, C, A" is a five-sector spinner (sectors share equally when the count changes; sectors that stay
+  keep their fill), "3, 1, 2" the front, top and right faces of a cube, "3 R, 2 B" a bag of three R and two B
+  counters ("R 3" and "3 × R" read the same). Labels are kept exactly as typed; a refused list keeps its reason
+  under the field, and the list is applied to the diagram as it was when the field was entered, so typing never
+  loses labels on the way.
+- Every field is live (`LiveText`); a label retyped keeps the What pupils see it had when the field was entered.
+- The rarer settings of each object (pointer, size, caption, right angles, counters per row) fold into a small
+  "Pointer, size and caption" group; "Pointer direction (°)" reads "Pointer points to (degrees clockwise from the
+  top)" and "Turn (°)" reads "Turn the spinner (degrees)".
+- A Start from strip shows the plain spinners, dice and bag and two spinners.
+- **Layout** is now **More options**.

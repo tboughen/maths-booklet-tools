@@ -7,7 +7,7 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { patternsGallery } from "../examples/galleryCatalogue";
@@ -28,6 +28,7 @@ import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
 import {
   canonical,
+  cellsOf,
   CELL_MM,
   countOf,
   create,
@@ -61,6 +62,12 @@ import "./patterns.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { Eye, Ruler, Shapes } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { OptionsBox } from "../site/OptionsBox";
+import { TypeMathsCard } from "../function-machine/TypeMathsCard";
+import { LiveBoxField } from "../function-machine/LiveBoxField";
+import { PRESETS, drawSequence, overlaps, presetOf, presetRule, readSequence, type PresetId } from "./typeMaths";
+import "../function-machine/algebra-strand.css";
 const STORAGE = copyStorageKey("maths-booklet-tools:patterns:v1");
 const range = (a: number, b: number, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, k) => a + k * step);
 const TILE_NAMES: Record<Tile, string> = { square: "Squares", dot: "Dots", counter: "Counters", hexagon: "Hexagons", matchstick: "Matchsticks" };
@@ -83,6 +90,47 @@ function fresh() {
   if (housePreference().lines === "bold") e.document.lines = "bold";
   return e;
 }
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "patterns-plain-plain-growing";
+const START_FROM = [FIRST_EXAMPLE, "patterns-matchstick-squares", "patterns-tile-cross", "patterns-dot-pattern", "patterns-rectangle-quadratic", "patterns-plain-plain-repeating"];
+function first() {
+  const plain = patternsGallery.find((x) => x.id === FIRST_EXAMPLE);
+  const e = plain ? plain.make(false) : fresh();
+  if (housePreference().lines === "bold") e.document.lines = "bold";
+  return e;
+}
+/** The pattern as the teacher would type it: the tiles in each pattern drawn, ? for one pupils draw. */
+function sequenceText(e: Envelope) {
+  const p = e.document.pattern;
+  if (p.mode === "repeating") return p.unit.map((u) => u.shape).join(", ");
+  if (!p.steps.every((s, i) => s.n === i + 1)) return "";
+  return p.steps.map((s) => (s.state === "draw" ? "?" : String(countOf(p, s.n)))).join(", ");
+}
+/** A small picture of a preset: patterns 1 and 2 side by side. */
+function PresetPicture({ id }: { id: PresetId }) {
+  const rule = presetRule(id);
+  const cells = [1, 2].map((n) => cellsOf(rule, n));
+  const xs = cells.flat().map((c) => c.x),
+    ys = cells.flat().map((c) => c.y);
+  const w = Math.max(...xs) - Math.min(...xs) + 1,
+    h = Math.max(...ys) - Math.min(...ys) + 1;
+  const u = Math.min(36 / (h + 1), 28 / (w + 0.5));
+  let x0 = 0;
+  return (
+    <svg viewBox="0 0 56 36" aria-hidden="true">
+      {cells.map((set, k) => {
+        const minX = Math.min(...set.map((c) => c.x)),
+          maxY = Math.max(...set.map((c) => c.y)),
+          width = (Math.max(...set.map((c) => c.x)) - minX + 1) * u;
+        const left = x0;
+        x0 += width + u * 0.8;
+        return set.map((c) => (
+          <rect key={`${k}:${c.x},${c.y}`} x={left + (c.x - minX) * u} y={2 + (maxY - c.y) * u} width={u} height={u} fill={c.shade === "grey" ? "#bdbdbd" : "#fff"} stroke="#1d3b6e" strokeWidth={0.6} />
+        ));
+      })}
+    </svg>
+  );
+}
 function initial() {
   try {
     const raw = localStorage.getItem(STORAGE);
@@ -96,7 +144,7 @@ function initial() {
   } catch {
     return { e: fresh(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
   }
-  return { e: fresh(), recovery: null, message: "" };
+  return { e: first(), recovery: null, message: "", example: FIRST_EXAMPLE };
 }
 
 /** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
@@ -104,73 +152,6 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. A refused draft stays, marked invalid. */
-function DraftField({
-  label,
-  value,
-  onCommit,
-  disabled,
-  maxLength,
-  inputMode,
-  onHistory,
-}: {
-  label: string;
-  value: string;
-  onCommit: (value: string) => boolean;
-  disabled?: boolean;
-  maxLength: number;
-  inputMode?: "decimal" | "text";
-  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  useEffect(() => () => errors.report(label, null), [errors, label]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
-  return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
-  );
-}
 
 
 export default function PatternsPage({ active = true }: { active?: boolean }) {
@@ -185,7 +166,10 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
     [view, setView] = useState<"pupil" | "answer">("pupil"),
     [menu, setMenu] = useState<MenuKind | false>(false),
     [busy, setBusy] = useState(false),
-    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
+    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope | null }>(() => ({ id: startup.example ?? null, e: startup.example ? startup.e : null })),
+    // The pattern or place whose options box is open (ALG-15: a click selects, a double-click toggles).
+    [picked, setPicked] = useState<{ index: number; anchor: HTMLElement } | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
   const e = history.present,
@@ -200,6 +184,8 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
   const stackRef = useMoreBelow<HTMLElement>();
 
   const lastError = useRef("");
+  /** The pattern when a visit to Type the sequence began, so its picture is kept while the counts still fit it. */
+  const typedFrom = useRef<Growing | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const fieldErrorContext = useRef({
     lastError: () => lastError.current,
@@ -243,6 +229,7 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
     consumeLink();
     commit(p.e, label);
     setPending(null);
+    setPicked(null);
     setView("pupil");
   }
   // Autosave with protection for another tab's newer draft.
@@ -330,6 +317,13 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
     }
   }
 
+  /** A change typed in a live field: validated here, so an unusable value throws its reason to the field. */
+  function live(next: Envelope, label: string) {
+    if (blocked) throw Error("Finish the step in progress first.");
+    documentHistory.commit(validate(next), label);
+    setMessage("");
+    setStartedFrom({ id: null, e: null });
+  }
   /** Changes the growing pattern in place: one undo step. */
   const grow = (label: string, update: (x: Growing) => void) =>
     commit(
@@ -377,6 +371,8 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
     </label>
   );
 
+  const shape = p.mode === "growing" ? presetOf(p.rule) : null;
+  const overlap = p.mode === "growing" ? overlaps(p) : null;
   const growingCard =
     p.mode === "growing" ? (
       <>
@@ -391,6 +387,84 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
               ))}
             </select>
           </label>
+        </div>
+        <p className="qs-heading">Shape</p>
+        <ul className="md-presets" aria-label="Shape of the pattern">
+          {PRESETS.map((x) => (
+            <li key={x.id}>
+              <button
+                type="button"
+                aria-pressed={shape?.id === x.id}
+                disabled={blocked}
+                onClick={() => grow(`${x.name.toLowerCase()}`, (y) => void (y.rule = presetRule(x.id, x.arms.length ? shape?.each ?? 1 : 1, y.rule)))}
+              >
+                <PresetPicture id={x.id} />
+                {x.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {shape && PRESETS.find((x) => x.id === shape.id)!.arms.length > 0 && (
+          <div className="pt-fields">
+            <label>
+              Grows by
+              <select
+                aria-label="Grows by"
+                value={shape.each}
+                disabled={blocked}
+                onChange={(ev) => grow("change growth", (y) => void (y.rule = presetRule(shape.id, Number(ev.target.value), y.rule)))}
+              >
+                {range(1, 6).map((v) => {
+                  const ends = PRESETS.find((x) => x.id === shape.id)!.arms.length;
+                  return (
+                    <option key={v} value={v}>
+                      +{v * ends} each time{ends > 1 ? ` (${v} on each ${shape.id.startsWith("row") ? "end" : "arm"})` : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          </div>
+        )}
+        {!shape && <p className="pt-note">Your own shape: change it under More options, Build your own.</p>}
+        {overlap && (
+          <p className="md-check-note" role="status">
+            Two arms cover the same {overlap.cells === 1 ? "square" : `${overlap.cells} squares`} in pattern number {overlap.n}, so {overlap.cells === 1 ? "it is" : "they are"} drawn once. Move an arm under More options, Build your own.
+          </p>
+        )}
+        <fieldset className="md-kit-group">
+          <legend>Patterns shown</legend>
+          {p.steps.map((s, k) => (
+            <div key={k} className="pt-fields">
+              {num(`Pattern ${k + 1}: number`, s.n, range(1, 12), (v) => grow("change pattern number", (x) => void (x.steps[k].n = v)))}
+              <label>
+                Shown as
+                <select aria-label={`Pattern ${k + 1}: shown as`} value={s.state} disabled={blocked} onChange={() => toggleStep(k)}>
+                  <option value="drawn">Drawn</option>
+                  <option value="draw">Pupils draw it</option>
+                </select>
+              </label>
+              <span className="pt-note">{countOf(p, s.n)} {p.tile === "matchstick" ? "sticks" : p.tile === "dot" ? "dots" : "tiles"}</span>
+            </div>
+          ))}
+          <div className="pt-row">
+            <button type="button" disabled={blocked || p.steps.length >= 6} onClick={() => grow("add pattern", (x) => void x.steps.push({ n: Math.min(12, Math.max(...x.steps.map((s) => s.n)) + 1), state: "drawn" }))}>
+              Add the next pattern
+            </button>
+            <button type="button" disabled={blocked || p.steps.length <= 1} onClick={() => grow("remove last pattern", (x) => void x.steps.pop())}>
+              Remove the last pattern
+            </button>
+          </div>
+          <p className="pt-note">The counts are for you: they never print.</p>
+        </fieldset>
+      </>
+    ) : null;
+
+  const buildOwn =
+    p.mode === "growing" ? (
+      <fieldset className="md-kit-group">
+        <legend>Build your own</legend>
+        <div className="pt-fields">
           <label>
             Rule
             <select
@@ -483,32 +557,7 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
             <p className="pt-note">Columns count right and rows count up from the middle tile at column 0, row 0.</p>
           </>
         )}
-        <fieldset className="md-kit-group">
-          <legend>Patterns shown</legend>
-          {p.steps.map((s, k) => (
-            <div key={k} className="pt-fields">
-              {num(`Pattern ${k + 1}: number`, s.n, range(1, 12), (v) => grow("change pattern number", (x) => void (x.steps[k].n = v)))}
-              <label>
-                Shown as
-                <select aria-label={`Pattern ${k + 1}: shown as`} value={s.state} disabled={blocked} onChange={() => toggleStep(k)}>
-                  <option value="drawn">Drawn</option>
-                  <option value="draw">Pupils draw it</option>
-                </select>
-              </label>
-              <span className="pt-note">{countOf(p, s.n)} {p.tile === "matchstick" ? "sticks" : p.tile === "dot" ? "dots" : "tiles"}</span>
-            </div>
-          ))}
-          <div className="pt-row">
-            <button type="button" disabled={blocked || p.steps.length >= 6} onClick={() => grow("add pattern", (x) => void x.steps.push({ n: Math.min(12, Math.max(...x.steps.map((s) => s.n)) + 1), state: "drawn" }))}>
-              Add the next pattern
-            </button>
-            <button type="button" disabled={blocked || p.steps.length <= 1} onClick={() => grow("remove last pattern", (x) => void x.steps.pop())}>
-              Remove the last pattern
-            </button>
-          </div>
-          <p className="pt-note">The counts are for you: they never print.</p>
-        </fieldset>
-      </>
+      </fieldset>
     ) : null;
 
   const repeatingCard =
@@ -552,7 +601,7 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
           {num("Places shown", p.length, range(2, 16), (v) => repeat("change places", (x) => void ((x.length = v), (x.gaps = x.gaps.filter((k) => k < v)))))}
           {num("Boxes for what comes next", p.next, range(0, 4), (v) => repeat("change next boxes", (x) => void (x.next = v)))}
         </div>
-        <p className="pt-note">Click a shape on the diagram to make it a gap for pupils; click again to fill it.</p>
+        <p className="pt-note">Double-click a shape on the diagram to make it a gap for pupils; double-click again to fill it.</p>
       </>
     ) : null;
 
@@ -634,6 +683,17 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
                   if (upload) void importFile(upload);
                 }}
               />
+              <StartFromStrip
+                tool="patterns"
+                examples={patternsGallery}
+                ids={START_FROM}
+                current={startedFrom.id && startedFrom.e && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+                disabled={blocked}
+                onUse={(resource, title, id) => {
+                  accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                  setStartedFrom({ id, e: resource });
+                }}
+              />
               <div className="pt-scroll editor-stage" ref={fitted.ref}>
                 <div className="pt-stage">
                   <div className="pt-resource" data-testid="patterns-resource" style={{ width: ((g.width * 96) / 25.4) * fitted.scale, height: ((g.height * 96) / 25.4) * fitted.scale }}>
@@ -649,15 +709,56 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
                           key={`${h.slot}-${h.index}`}
                           type="button"
                           className={`patterns-hit ${pupilSpaceGhost(p.mode === "growing" ? p.steps[h.index].state === "draw" : p.gaps.includes(h.index)).className}`}
-                          aria-label={words}
-                          aria-pressed={p.mode === "growing" ? p.steps[h.index].state === "draw" : p.gaps.includes(h.index)}
+                          aria-label={`Edit ${words}`}
+                          aria-haspopup="dialog"
+                          aria-expanded={picked?.index === h.index}
+                          data-options-anchor=""
                           disabled={blocked}
+                          title="Click for its options · double-click to leave it for pupils"
                           style={{ left: px(h.x, g.width), top: px(h.y, g.height), width: px(h.width, g.width), height: px(h.height, g.height) }}
-                          onClick={() => (p.mode === "growing" ? toggleStep(h.index) : togglePlace(h.index))}
+                          onClick={(ev) => setPicked({ index: h.index, anchor: ev.currentTarget })}
+                          onDoubleClick={() => (p.mode === "growing" ? toggleStep(h.index) : togglePlace(h.index))}
                         />
                       );
                     })}
                   </div>
+                  {picked && picked.anchor.isConnected && (p.mode === "growing" ? picked.index < p.steps.length : picked.index < p.length) && (
+                    <OptionsBox
+                      anchor={picked.anchor}
+                      anchorKey={`${p.mode}:${picked.index}`}
+                      placeBy={picked.anchor.closest<HTMLElement>(".pt-resource")}
+                      bounds={picked.anchor.closest<HTMLElement>(".editor-card")}
+                      title={p.mode === "growing" ? `Pattern number ${p.steps[picked.index].n}` : `Place ${picked.index + 1}`}
+                      onClose={() => setPicked(null)}
+                    >
+                      {(() => {
+                        const k = picked.index;
+                        const left = p.mode === "growing" ? p.steps[k].state === "draw" : p.gaps.includes(k);
+                        return (
+                          <>
+                            <div className="md-visibility" role="group" aria-label="What pupils see">
+                              <span className="md-visibility-caption">What pupils see</span>
+                              <span className="md-visibility-buttons">
+                                <button type="button" aria-pressed={!left} disabled={blocked} onClick={() => left && (p.mode === "growing" ? toggleStep(k) : togglePlace(k))}>
+                                  {p.mode === "growing" ? "Drawn" : "Shape"}
+                                </button>
+                                <button type="button" aria-pressed={left} disabled={blocked} onClick={() => !left && (p.mode === "growing" ? toggleStep(k) : togglePlace(k))}>
+                                  {p.mode === "growing" ? "Pupils draw" : "Gap"}
+                                </button>
+                              </span>
+                            </div>
+                            {p.mode === "growing" && (
+                              <div className="pt-fields">
+                                {num(`Pattern ${k + 1}: number`, p.steps[k].n, range(1, 12), (v) => grow("change pattern number", (x) => void (x.steps[k].n = v)))}
+                                <span className="pt-note">{countOf(p, p.steps[k].n)} {p.tile === "matchstick" ? "sticks" : p.tile === "dot" ? "dots" : "tiles"} (for you: never printed)</span>
+                              </div>
+                            )}
+                            <p className="pt-note">Double-click a {p.mode === "growing" ? "pattern" : "shape"} on the drawing to switch it straight away.</p>
+                          </>
+                        );
+                      })()}
+                    </OptionsBox>
+                  )}
                 </div>
               </div>
               <EditorFoot
@@ -666,7 +767,7 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
                 scale={fitted.scale}
                 size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
                 status={shownMessage}
-                hint={<EditorHint tool="patterns">{p.mode === "growing" ? "Click a pattern to leave it for pupils to draw." : "Click a shape to make it a gap for pupils."}</EditorHint>}
+                hint={<EditorHint tool="patterns">{p.mode === "growing" ? "Click a pattern for its options. Double-click it to leave it for pupils to draw." : "Click a shape for its options. Double-click it to make it a gap for pupils."}</EditorHint>}
               ></EditorFoot>
               {(issue || notes.length > 0) && (
                 <div className="pt-status" aria-live="polite">
@@ -683,6 +784,47 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
             </Panel>
             <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Patterns settings">
               <ReturnToDiagram />
+              <TypeMathsCard
+                tool="patterns"
+                id="patterns-type"
+                label="Type the sequence"
+                value={sequenceText(e)}
+                placeholder="4, 7, 10, ?"
+                examples={["3, 5, 7, ?", "4, 7, 10, ?", "5, 9, 13", "2, 6, 12, ?", "circle, square, triangle"]}
+                summary={p.mode === "growing" ? `${p.steps.length} patterns` : `${p.unit.length} shapes repeat`}
+                help={
+                  <>
+                    <p className="pt-note">Type how many tiles each pattern has, in order: 4, 7, 10. Type ? for a pattern pupils draw. MathsDock picks a shape with those counts; change the shape below. Shape names, such as circle, square, triangle, make a repeating pattern.</p>
+                    <p className="pt-note">The numbers are never printed. A pattern for pupils to draw prints as paper; the answers copy draws it.</p>
+                  </>
+                }
+                chipsOf={(text) => {
+                  const r = readSequence(text);
+                  if (r.error) return [{ key: "?", text: r.error, ok: false }];
+                  if (r.shapes) return r.shapes.map((x, i) => ({ key: `${i + 1}`, text: x, ok: true }));
+                  return [
+                    ...r.terms.map((t, i) => ({ key: `P${i + 1}`, text: t === null ? "pupils draw it" : `${t}`, ok: true })),
+                    { key: "", text: r.read ?? "", ok: true },
+                  ];
+                }}
+                disabled={blocked}
+                onVisitStart={() => (typedFrom.current = p.mode === "growing" ? p : null)}
+                onApply={(text) => {
+                  const r = readSequence(text);
+                  if (r.error) throw Error(r.error);
+                  if (r.shapes) {
+                    const shapes = r.shapes;
+                    live(
+                      setPattern(e, (x) => {
+                        const base = x.mode === "repeating" ? x : newRepeating();
+                        return { ...base, unit: shapes.map((shape, k) => ({ shape, fill: base.unit[k]?.fill ?? "white" })) };
+                      }),
+                      "type the repeat",
+                    );
+                  } else live(setPattern(e, (x) => drawSequence(x.mode === "growing" ? x : newGrowing(), r, typedFrom.current ?? undefined)), "type the sequence");
+                  setPicked(null);
+                }}
+              />
               <FoldCard
                 tool="patterns"
                 title="What pupils see"
@@ -726,9 +868,9 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
               </FoldCard>
               <FoldCard
                 tool="patterns"
-                title="Layout"
+                title="More options"
                 icon={Ruler}
-                summary={p.mode === "growing" ? `${p.cellMm} mm tiles` : `${p.sizeMm} mm shapes`}
+                summary={p.mode === "growing" ? `${p.cellMm} mm tiles · build your own shape` : `${p.sizeMm} mm shapes`}
                 help={<p className="pt-note">Patterns print at the size you set; nothing is shrunk to fit. Copy for Word carries the physical size shown under the diagram; preview zoom never changes it.</p>}
               >
                 <div className="pt-fields">
@@ -745,14 +887,13 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
                       </label>
                       <label>
                         Caption
-                        <DraftField
-                          key="caption"
-                          onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+                        <LiveBoxField
+                          id="patterns-caption"
                           label="Caption"
                           value={p.caption}
                           maxLength={24}
                           disabled={blocked}
-                          onCommit={(v) => grow("change caption", (x) => void (x.caption = v))}
+                          apply={(v) => live(setPattern(e, (x) => void (x.mode === "growing" && (x.caption = v))), "change caption")}
                         />
                       </label>
                     </>
@@ -770,6 +911,7 @@ export default function PatternsPage({ active = true }: { active?: boolean }) {
                     </select>
                   </label>
                 </div>
+                {buildOwn}
               </FoldCard>
             </aside>
           </section>

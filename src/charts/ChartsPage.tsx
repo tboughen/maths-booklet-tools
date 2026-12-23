@@ -28,7 +28,10 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { LiveInput } from "../site/LiveInput";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { answersCopyNote, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -67,6 +70,7 @@ import {
   scatterOf,
   type ScatterSettings,
   groupedKind,
+  boxValueNames,
   groupedOf,
   MAX_CLASSES,
   type GroupedSettings,
@@ -99,6 +103,7 @@ import {
 import { chartEditorLink, parseChartLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import "./charts.css";
+import "./quick-start.css";
 import "./charts-quick.css";
 import "../site/settings-kit.css";
 import { DraftField } from "./DraftField";
@@ -113,15 +118,11 @@ import { OptionsBox } from "../site/OptionsBox";
 import { FoldCard } from "../site/CardHelp";
 import { BarChart3, Eye, SlidersHorizontal } from "lucide-react";
 import { axisNeeds, changeKind, fittedAxis, readClasses, readTable, withClasses, withTable } from "../../packages/chart-core/src/quick";
-import { plainShapes } from "../../packages/chart-core/src/examples";
-import { StartFrom, UndoNote } from "./QuickStart";
-import { svgThumb, useUndoNote } from "./quickStartHooks";
-import { fieldTyping } from "./fieldTyping";
-import { LiveField } from "./LiveField";
+import { svgThumb } from "../examples/examplePreviews";
 import { singleSetNote } from "../../packages/chart-core/src/shared";
 import "../probability-tree/probability-tree.css";
 import { commonVisibility, togglePupilSpace, type Visibility } from "../editor-kit/visibility";
-import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, runLiveEdit, exampleStep, isNoticeStep } from "../editor-kit";
+import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, isNoticeStep, useLiveTyping, useUndoNote } from "../editor-kit";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:charts:v1");
 type Doc = Envelope["document"];
@@ -476,7 +477,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   const [axisAuto, setAxisAuto] = useState(true);
   const axisAutoRef = useRef(true);
   axisAutoRef.current = axisAuto;
-  const [startId, setStartId] = useState<string | null>(() => (canonical(startup.e) === canonical(fresh()) ? "dual" : null));
+  const [startId, setStartId] = useState<string | null>(() => (canonical(startup.e) === canonical(fresh()) ? "chart-plain-dual" : null));
   const [kindsOpen, setKindsOpen] = useState(false);
   const [typedData, setTypedData] = useState("");
   const [typedClasses, setTypedClasses] = useState("");
@@ -543,6 +544,12 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   const drawnCells = drawnStates(d),
     chartSees: Visibility | "mixed" = commonVisibility(drawnCells) ?? "show",
     drawnHidden = drawnCells.filter((c) => c === "hidden").length;
+  // The honest answer model (change 1): every value a pupil draws is a pupil space, and its value is its answer. A
+  // category value left blank has none, so the answers copy would draw nothing there.
+  const emptyHidden = groupedKind(d.kind) || ["boxplot", "stemleaf", "timeseries"].includes(d.kind)
+      ? 0
+      : d.series.reduce((n, x) => n + x.values.filter((c) => c.show === "hidden" && c.value.trim() === "").length, 0),
+    tally = { spaces: drawnHidden, answered: Math.max(0, drawnHidden - emptyHidden) };
   function setValuesShown(show: "show" | "hidden") {
     if (blocked) return;
     const n = setDrawn(e, show);
@@ -586,31 +593,27 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
       valid = structuredClone(valid);
       valid.document.axis = { ...valid.document.axis, ...grow };
     }
-    // One field's typing is one undo step: the shared history merges a typing run's changes (and drops a run typed
-    // back to where it began), and Undo during the run ends it.
-    const typed = fieldTyping.key;
-    if (typed) runLiveEdit(typed, () => documentHistory.commit(valid, label));
-    else documentHistory.commit(valid, label);
+    // One field's typing is one undo step: a field types inside a live typing session (useLiveTyping below, or a
+    // DraftField's own), and the shared history merges the session's changes (and drops a run typed back to where it
+    // began); Undo during the run ends it.
+    documentHistory.commit(valid, label);
     setMessage("");
   }
+  /** Live typing in the options boxes and the Type the data box (the shared kit, as Venn uses): one field, one step. */
+  const typing = useLiveTyping<Envelope>({ commit });
   /** A change typed in an options box or the Type the data box: returns an error in teacher words, or null. */
   function liveTry(key: string, update: (n: Doc) => void, label?: string): string | null {
     if (blocked) return "Finish the open step first.";
     try {
       const n = structuredClone(e);
       update(n.document);
-      fieldTyping.key = `${key}#${typingSession.current}`;
-      commit(n, label);
+      typing.live(key, n, label);
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
     }
   }
-  const typingSession = useRef(0);
-  const endTyping = () => {
-    fieldTyping.key = null;
-    typingSession.current++;
-  };
+  const endTyping = typing.end;
   /** An axis value the teacher types: the axis stops fitting itself. */
   function axisEdit(update: (n: Doc) => void) {
     axisAutoRef.current = false;
@@ -744,12 +747,12 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   useEffect(() => {
     if (!box) return;
     // A sector or bar typed blank loses its target for a moment: the box stays while its value is being typed.
-    const gone = (!boxAnchor?.isConnected && !fieldTyping.key?.startsWith(`${box.key}#`)) || box.category >= d.categories.length || (!box.label && !d.series[box.series]);
+    const gone = (!boxAnchor?.isConnected && typing.session.current !== box.key) || box.category >= d.categories.length || (!box.label && !d.series[box.series]);
     if (gone) {
       setBox(null);
       setBoxAnchor(null);
     }
-  }, [box, boxAnchor, d.categories.length, d.series]);
+  }, [box, boxAnchor, d.categories.length, d.series, typing.session]);
   // Autosave with protection for another tab's newer draft.
   const savedText = useMemo(() => canonical(history.present), [history.present]);
   const { saveState, keepStored } = useDraftAutosave({
@@ -904,6 +907,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               canUndo={!blocked && history.past.length > 0}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
+              stepNote={undoNote.stepNote}
               active={active}
               redoLabel={redoStepName(history)}
               canRedo={!blocked && history.future.length > 0}
@@ -911,7 +915,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               onRedo={redo}
               onReset={() => {
                 applyNow(fresh(), "reset diagram", "Started again from the dual bar chart");
-                setStartId("dual");
+                setStartId("chart-plain-dual");
                 startedAs.current = null;
               }}
               resetDisabled={blocked}
@@ -945,20 +949,15 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(out ?? e), disabled: exportOff, success: "Pupil and answers ZIP download started." },
-                svg: {
-                  action: () => downloadImage(outShown, "svg", view === "answer"),
-                  disabled: exportOff,
-                  success: "SVG download started.",
-                },
-                png: {
-                  action: () => downloadImage(outShown, "png", view === "answer"),
-                  disabled: exportOff,
-                  success: "PNG download started.",
-                },
-                pdf: {
-                  action: () => downloadImage(outShown, "pdf", view === "answer"),
-                  disabled: exportOff,
-                  success: "PDF download started.",
+                // The plain items are the pupil copy and the answers group the answers copy, whatever the screen shows.
+                svg: { action: () => downloadImage(forView(out!, "pupil", true), "svg"), disabled: exportOff, success: "SVG download started." },
+                png: { action: () => downloadImage(forView(out!, "pupil", true), "png"), disabled: exportOff, success: "PNG download started." },
+                pdf: { action: () => downloadImage(forView(out!, "pupil", true), "pdf"), disabled: exportOff, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(forView(out!, "answer", true), "svg", true), disabled: exportOff, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(forView(out!, "answer", true), "png", true), disabled: exportOff, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(forView(out!, "answer", true), "pdf", true), disabled: exportOff, success: "Answers PDF download started." },
                 },
                 save: {
                   action: () => downloadEditable(e),
@@ -993,24 +992,18 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
-            <StartFrom
+            <StartFromStrip
+              tool="charts"
+              examples={chartGallery}
+              ids={["dual", "bar", "pie", "line", "pictogram", "histogram"].map((id) => `chart-plain-${id}`)}
               current={startNow}
               disabled={blocked}
-              items={["dual", "bar", "pie", "line", "pictogram", "histogram"].map((id) => {
-                const shape = plainShapes.find((x) => x.id === id)!;
-                return {
-                  id,
-                  title: shape.title,
-                  svg: () => renderSvg(shape.make()),
-                  use: () => {
-                    applyNow(shape.make(), exampleStep(shape.title), `${shape.title} loaded`);
-                    setStartId(id);
-                    startedAs.current = null;
-                  },
-                };
-              })}
+              onUse={(resource, title, id) => {
+                applyNow(resource, exampleStep(title), `${title} loaded`);
+                setStartId(id);
+                startedAs.current = null;
+              }}
             />
-            {undoNote.note && <UndoNote text={undoNote.note} onUndo={undo} onClose={undoNote.close} />}
             <div className="ch-scroll editor-stage" ref={fitted.ref}>
               {need && above.length > 0 && (
                 // STA-07: the fix sits beside the cause, and Copy and Download stay on (they use the last good chart).
@@ -1093,7 +1086,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                         <button
                           key={id}
                           type="button"
-                          className={`ch-hit ${selected === id ? "ch-selected" : ""}`}
+                          className={`ch-hit ${selected === id ? "ch-selected" : ""} ${pupilSpaceGhost(pt?.show === "hidden" || pt?.show2 === "hidden").className}`}
                           aria-label={`Edit time ${t.category + 1}${pt?.label.trim() ? `: ${pt.label.trim()}${pt.group.trim() ? ` ${pt.group.trim()}` : ""}` : ""}`}
                           disabled={blocked}
                           style={{ left: px(t.x, g.width), top: px(t.y, g.height), width: px(t.width, g.width), height: px(t.height, g.height) }}
@@ -1103,11 +1096,12 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     }
                     if (stemleaf) {
                       const id = `ch-stem-leaves-${t.category}`;
+                      const row = sl.rows[t.category];
                       return (
                         <button
                           key={id}
                           type="button"
-                          className={`ch-hit ${selected === id ? "ch-selected" : ""}`}
+                          className={`ch-hit ${selected === id ? "ch-selected" : ""} ${pupilSpaceGhost(row?.stemShow === "hidden" || row?.leavesShow === "hidden").className}`}
                           aria-label={`Edit row ${t.category + 1}${sl.rows[t.category]?.stem.trim() ? `: stem ${sl.rows[t.category].stem.trim()}` : ""}`}
                           disabled={blocked}
                           style={{ left: px(t.x, g.width), top: px(t.y, g.height), width: px(t.width, g.width), height: px(t.height, g.height) }}
@@ -1117,11 +1111,12 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     }
                     if (boxplot) {
                       const id = `ch-box-median-${t.category}`;
+                      const boxRow = bp.rows[t.category];
                       return (
                         <button
                           key={id}
                           type="button"
-                          className={`ch-hit ${selected === id ? "ch-selected" : ""}`}
+                          className={`ch-hit ${selected === id ? "ch-selected" : ""} ${pupilSpaceGhost(!!boxRow && boxValueNames.some((k) => boxRow[k].show === "hidden")).className}`}
                           aria-label={`Edit box plot ${t.category + 1}${bp.rows[t.category]?.label ? `: ${bp.rows[t.category].label}` : ""}`}
                           disabled={blocked}
                           style={{ left: px(t.x, g.width), top: px(t.y, g.height), width: px(t.width, g.width), height: px(t.height, g.height) }}
@@ -1132,16 +1127,16 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     const cell = point ?? d.series[t.series].values[t.category];
                     const second = !!klass && t.series === 1;
                     const id = klass ? `ch-class-frequency${second ? "2" : ""}-${t.category}` : point ? `ch-point-x-${t.category}` : `ch-value-${t.series}-${t.category}`;
-                    const hiddenHere = klass
-                      ? view === "pupil" && (second ? klass.graph2 : klass.graph) === "hidden"
-                      : view === "pupil" &&
-                        cell.show === "hidden" &&
-                        (point !== null || (cell as { value: string }).value.trim() !== "");
+                    const space = klass ? (second ? klass.graph2 : klass.graph) === "hidden" : cell.show === "hidden",
+                      answered = point !== null || !!klass || (cell as { value: string }).value.trim() !== "",
+                      hiddenHere = view === "pupil" && space && answered,
+                      ghost = pupilSpaceGhost(space, answered);
                     return (
                       <button
                         key={id}
                         type="button"
-                        className={`ch-hit ${selected === id ? "ch-selected" : ""} ${hiddenHere ? "ch-hidden-answer" : ""}`}
+                        data-missing-answer={ghost["data-missing-answer"]}
+                        className={`ch-hit ${selected === id ? "ch-selected" : ""} ${hiddenHere ? "ch-hidden-answer" : ""} ${ghost.className}`}
                         aria-label={
                           klass
                             ? `Edit class ${t.category + 1}: ${klass.lower} to ${klass.upper}, ${second ? "second frequency" : "frequency"} ${second ? klass.frequency2 : klass.frequency}`
@@ -1325,7 +1320,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="charts">
@@ -1423,7 +1418,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
             {grouped && (
               <label className="qs-type">
                 Type or paste the classes
-                <LiveField
+                <LiveInput
                   label="Type or paste the classes"
                   multiline
                   value={typedClasses}
@@ -1453,7 +1448,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
             <>
               <label className="qs-type">
                 Type or paste your data
-                <LiveField
+                <LiveInput
                   label="Type or paste your data"
                   multiline
                   value={typedData}
@@ -2106,7 +2101,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               {box.label ? (
                 <label>
                   Label
-                  <LiveField
+                  <LiveInput
                     key={box.key}
                     label="Category label"
                     value={d.categories[box.category] ?? ""}
@@ -2123,7 +2118,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     <>
                       <label>
                         Value
-                        <LiveField
+                        <LiveInput
                           key={box.key}
                           label="Value"
                           value={c.value}

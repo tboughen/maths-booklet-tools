@@ -1,0 +1,8 @@
+/* Loaded with the factor tree page only (first-load CSS is at its budget). */
+.ft-split-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; }
+.ft-split-form input { width: 100%; }
+.ft-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.ft-chip { border: 1px dashed var(--md-pink, #b0125b); border-radius: 999px; background: #fff; color: var(--md-ink, #10243e); padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.ft-chip:hover:not(:disabled) { background: #fbeaf2; }
+.md-kit .panel-card .ft-workout-button { border: 1px solid var(--md-pink, #b0125b); color: var(--md-pink, #b0125b); background: #fff; font-weight: 600; }
+.md-kit .panel-card .ft-workout-button:hover:not(:disabled) { background: #fbeaf2; }

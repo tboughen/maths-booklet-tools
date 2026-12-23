@@ -7,6 +7,7 @@ import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
 import { fitResource } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { triangleGallery } from "../examples/galleryCatalogue";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
@@ -77,6 +78,7 @@ import { PupilSpaceHint } from "../site/LabelTargets";
 import { FoldCard } from "../site/CardHelp";
 import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { TriangleLabelFields } from "./TriangleLabelFields";
+import { cancelLiveEdit, LAST_GOOD_NOTE, LIVE_MESSAGE_DELAY, runLiveEdit } from "../editor-kit/liveField";
 import { housePreference, setLines } from "../site/houseStyle";
 import {
   LINE_WEIGHTS,
@@ -119,6 +121,8 @@ import "../site/settings-kit.css";
 import { handleUndoKeys, objectKeyCommand, pushHistory, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
+/** The Start from strip (campaign change 3): the plain triangles, one press each. */
+const START_FROM = ["triangle-plain-pythagoras", "triangle-plain-sine-rule", "triangle-plain-cosine-rule", "triangle-plain-isosceles", "triangle-plain-area-sine", "triangle-plain-equilateral"];
 const STORAGE = copyStorageKey("maths-booklet-tools:triangle:v1"),
   COPY_CONTEXT = STORAGE + ":copy-context";
 function initial() {
@@ -278,6 +282,13 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
     draftDirty = useRef(false),
     reverting = useRef(false),
     commitSoon = useRef(false),
+    // Live typing in the label box (campaign change 2): the visit's typing session, the diagram it began on, and the
+    // pause before an unusable value's message shows.
+    liveKey = useRef<string | null>(null),
+    // The Start from example now showing (campaign change 3), until the teacher changes it.
+    startedFrom = useRef<{ id: string; text: string } | null>(null),
+    visitStart = useRef<Envelope | null>(null),
+    liveTimer = useRef<number | undefined>(undefined),
     committed = useRef(startup.e),
     linkSeen = useRef(""),
     linkPending = useRef(false),
@@ -299,8 +310,9 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
     exportMetrics = layout(e),
     // A label in its box commits as it goes; only a refused one is still pending.
     labelPending = draft !== null && draftError !== "",
-    pendingInput =
-      labelPending || widthDraft !== null || positionDraft !== null,
+    // A label that cannot be drawn yet locks nothing (campaign change 2): the drawing, Copy and Download keep the
+    // last good version, and the box says why beside the field.
+    pendingInput = widthDraft !== null || positionDraft !== null,
     labelBlocked =
       busy ||
       recovery !== null ||
@@ -310,7 +322,7 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
       recoveryConfirm ||
       dragged !== null ||
       structure !== null,
-    blocked = labelBlocked || labelPending;
+    blocked = labelBlocked;
   committed.current = e;
   const viewScale =
       zoom === "fit"
@@ -474,6 +486,8 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
   }
   function closeDraft() {
     reverting.current = false;
+    liveKey.current = null;
+    window.clearTimeout(liveTimer.current);
     const ref = draftRef.current?.ref;
     draftRef.current = null;
     setDraft(null);
@@ -507,11 +521,17 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
   function liveApply(): Envelope | null {
     const current = draftRef.current;
     if (!current || recovery !== null) return null;
+    window.clearTimeout(liveTimer.current);
     try {
       const before = committed.current,
         n = applyLabelDraft(before, current);
-      if (canonical(n) !== canonical(before))
-        commit(n, `edit ${refName(n, current.ref).toLowerCase()}`);
+      // Within the typing visit, so the letters typed and this last step are one undo step.
+      if (canonical(n) !== canonical(before)) {
+        const step = () => commit(n, `edit ${refName(n, current.ref).toLowerCase()}`);
+        if (liveKey.current) runLiveEdit(liveKey.current, step);
+        else step();
+      }
+      liveKey.current = null;
       const fresh = labelDraft(committed.current, current.ref);
       draftRef.current = fresh;
       setDraft(fresh);
@@ -563,8 +583,33 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
     const now = seesAt(committed.current, ref);
     setSees([ref], togglePupilSpace(now), refName(committed.current, ref).toLowerCase());
   }
-  /** Escape: the box's typing is put back, nothing committed. */
+  /**
+   * Typing in the box shows on the drawing as it is typed (campaign change 2): each keystroke applies the box to the
+   * diagram inside one typing session, so a visit is one undo step. Text that cannot be drawn keeps the last good
+   * drawing and says why once the teacher pauses.
+   */
+  function typeLive() {
+    const current = draftRef.current;
+    if (!current || recovery !== null) return;
+    if (!liveKey.current) {
+      liveKey.current = `triangle-label#${Date.now()}`;
+      visitStart.current = committed.current;
+    }
+    window.clearTimeout(liveTimer.current);
+    try {
+      const n = applyLabelDraft(committed.current, current);
+      if (canonical(n) !== canonical(committed.current)) runLiveEdit(liveKey.current, () => commit(n, `edit ${refName(n, current.ref).toLowerCase()}`));
+      setDraftError("");
+    } catch (err) {
+      const why = errorText(err);
+      liveTimer.current = window.setTimeout(() => setDraftError(why), LIVE_MESSAGE_DELAY);
+    }
+  }
+  /** Escape: the box's typing is put back exactly as the diagram was when the typing began, nothing committed. */
   function revertDraft() {
+    window.clearTimeout(liveTimer.current);
+    if (liveKey.current && cancelLiveEdit(liveKey.current) && visitStart.current) committed.current = visitStart.current;
+    liveKey.current = null;
     const current = draftRef.current;
     if (!current) return;
     const fresh = labelDraft(committed.current, current.ref);
@@ -575,13 +620,14 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
   }
   function updateDraft(update: Partial<Draft>) {
     draftDirty.current = true;
-    setDraft((old) => {
-      if (!old) return old;
-      const n = { ...old, ...update };
-      draftRef.current = n;
-      return n;
-    });
+    const old = draftRef.current;
+    if (!old) return;
+    const n = { ...old, ...update };
+    draftRef.current = n;
+    setDraft(n);
     setDraftError("");
+    // Typed words and names apply as they are typed; choices in the box commit at once as before.
+    if ("text" in update || "footName" in update) typeLive();
   }
   async function run(action: () => Promise<void>, success: string) {
     if (blocked || exportMetrics.issues.length) return;
@@ -1043,6 +1089,19 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                 const upload = ev.target.files?.[0];
                 ev.currentTarget.value = "";
                 if (upload && !blocked) void importFile(upload);
+              }}
+            />
+            <StartFromStrip
+              tool="triangle"
+              examples={triangleGallery}
+              ids={START_FROM}
+              current={startedFrom.current && startedFrom.current.text === canonical(e) ? startedFrom.current.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's triangle back.
+                if (blocked) return;
+                accept(resource, exampleStep(title));
+                startedFrom.current = { id, text: canonical(committed.current) };
               }}
             />
             <div
@@ -1624,12 +1683,15 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                 <p>{currentExample.description}</p>
               </details>
             )}
+            {labelPending && (
+              <div className="tr-banner" role="status">
+                {LAST_GOOD_NOTE}
+              </div>
+            )}
             {pendingInput && (
               <div className="tr-banner" role="status">
                 Finish the pending{" "}
-                {labelPending
-                  ? "label"
-                  : widthDraft !== null
+                {widthDraft !== null
                     ? "print width"
                     : "vertex position"}{" "}
                 edit with Apply or Cancel before copying, saving or changing the
@@ -2350,7 +2412,7 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                 )}
               </div>
             </FoldCard>
-            <FoldCard tool="triangle" title="Start a new triangle" icon={Triangle} defaultOpen summary="Right-angled, scalene, isosceles or equilateral">
+            <FoldCard tool="triangle" title="Start a new triangle" icon={Triangle} summary="Right-angled, scalene, isosceles or equilateral">
               <div className="tr-section-body">
                 <p className="tr-note">Start a new blank triangle:</p>
                 <div className="tr-two">
@@ -2365,12 +2427,8 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                     <button
                       key={shape}
                       disabled={blocked}
-                      onClick={() =>
-                        replacement(
-                          fresh(create(shape)),
-                          `Start a ${title.toLowerCase()} triangle?`,
-                        )
-                      }
+                      // No "Are you sure?": the new triangle is one step, and Undo puts the old one back (change 1).
+                      onClick={() => !blocked && accept(fresh(create(shape)), `start a new ${title.toLowerCase()} triangle`)}
                     >
                       {title}
                     </button>
@@ -2486,8 +2544,8 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
             </div>
             <div>
             <section className="panel-card tr-more">
-            <details className="tr-section tr-more-tools" aria-label="More tools">
-              <summary>More tools</summary>
+            <details className="tr-section tr-more-tools" aria-label="More options">
+              <summary>More options</summary>
               <div className="tr-section-body">
                 <MathsPanel
                   key={`maths-${d.layout}`}
@@ -2544,14 +2602,15 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                   position controls provide precise alternatives.
                 </p>
                 <p className="tr-note">
-                  Enter applies and Escape cancels a label edit. Invalid drafts
-                  stay available for correction. Preview zoom changes only the
-                  view.
+                  Typing in a label's box shows on the drawing at once. Enter
+                  closes the box; Escape puts back what was there before you
+                  typed. Text that cannot be drawn stays in the box with its
+                  reason. Preview zoom changes only the view.
                 </p>
                 <p className="tr-note">
-                  Show answers is screen only. Downloads keep
-                  saved pupil visibility. Use worked version replaces the
-                  current resource; Undo restores it.
+                  Show answers changes the screen; Download offers the pupil
+                  copy, the answers copy or both. Use worked version replaces
+                  the current resource; Undo restores it.
                 </p>
               </div>
             </details>
@@ -2660,11 +2719,14 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                 // Enter commits the typing (the form has no submit button, so the browser would not).
                 if (ev.key === "Enter" && typing) {
                   ev.preventDefault();
-                  liveApply();
+                  // Enter on a usable value closes the box, as in the other tools (GEO-03); a refused one keeps it.
+                  if (liveApply()) closeDraft();
                   return;
                 }
                 if (ev.key !== "Escape" || !draftDirty.current) return;
-                // The field about to lose focus must not commit what Escape put back.
+                // The field about to lose focus must not commit what Escape put back. The box stays open, as in
+                // every tool: Escape puts the typing back, a second Escape closes the box (GEO-03).
+                ev.preventDefault();
                 reverting.current = typing;
                 revertDraft();
               }}

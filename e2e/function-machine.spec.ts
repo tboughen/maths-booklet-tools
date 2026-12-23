@@ -20,8 +20,8 @@ test("types operations on the machine, makes the output a pupil space and undoes
     await page.getByRole("button", { name: new RegExp(`^Edit the ${name}\\b`) }).click();
     await expect(page.getByRole("textbox", { name: `Text of the ${name}` })).toBeFocused();
     await page.keyboard.type(text);
+    // Enter keeps the text and moves to the next item's box (ALG-16); Escape closes it.
     await page.keyboard.press("Enter");
-    // With nothing more typed, Escape closes the box so the next item is in reach.
     await page.keyboard.press("Escape");
   };
   await typeInto("box 1", "x3");
@@ -49,13 +49,13 @@ test("works the machine out only when asked, then adds its inverse", async ({ pa
   const d = (await saved(page)).document;
   expect(ops(d, 1)).toEqual(["+ 5", "÷ 3"]);
   expect(d.machines[1].direction).toBe("left");
+  // Work out is the pink teacher-only button in Type the maths: nothing is filled until it is pressed.
   await page.getByRole("button", { name: "Work the machines out", exact: true }).click();
-  await page.getByRole("button", { name: "Work out", exact: true }).click();
   const m = (await saved(page)).document.machines[1];
   expect(m.steps[0].out).toEqual({ text: "18", show: "hidden" });
   await page.getByRole("button", { name: "Undo" }).click();
   expect((await saved(page)).document.machines[1].steps[0].out).toBeNull();
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Box shape" }).selectOption("rectangle");
   expect((await saved(page)).document.boxShape).toBe("rectangle");
 });

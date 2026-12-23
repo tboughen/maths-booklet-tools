@@ -56,16 +56,22 @@ import {
   type State,
 } from "../../packages/calculator-core/src";
 import { LINK_PREFIX, calculatorLink, parseCalculatorLink } from "./links";
+import { keysDisagree } from "./keys";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { liveEditSession, useLiveField } from "../editor-kit/liveField";
 import "../site/settings-kit.css";
 import "./calculator-display.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
-import { Calculator, Eye, Keyboard, Ruler } from "lucide-react";
+import { OptionsBox } from "../site/OptionsBox";
+import { VisibilitySwitch } from "../site/VisibilitySwitch";
+import { PupilSpaceHint } from "../site/LabelTargets";
+import { useCoarsePointer } from "../site/labelTargetHooks";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { Calculator, Eye, Keyboard, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:calculator-display:v1");
 // One wording for what pupils see in every tool (NUM-24): Show and Pupil space, saying whether an answer is saved.
-const STATE_NAMES: Record<State, string> = { shown: "Show", hidden: "Pupil space (answer saved)", blank: "Pupil space (no answer)" };
 const FORMAT_NAMES: Record<Format, string> = { standard: "Standard form (3.2 × 10⁵)", decimal: "Decimal (320000)", e: "E notation (3.2E5)" };
 const WIDTHS = [40, 50, 60, 70, 80, 90, 100, 120];
 const isMinus = (s: string) => s.replace(/−/g, "-");
@@ -86,6 +92,9 @@ function editPart(d: CalculatorDocument, id: string, f: (p: Part) => Part) {
   if (id === "value" && r.format === "decimal") r.value = f(r.value);
   if ((id === "mantissa" || id === "exponent") && r.format !== "decimal") r[id] = f(r[id]);
 }
+
+/** The plain examples the Start from strip offers (campaign change 3); a first visit opens on the default display. */
+const START_FROM = ["calculator-display-plain-display", "calculator-display-plain-display-and-keys", "calculator-display-standard-form-display", "calculator-display-e-notation", "calculator-display-key-sequence"];
 
 /** A new diagram starts from the house style's lines (U111). */
 function fresh() {
@@ -114,71 +123,68 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. A refused draft stays, marked invalid. */
+/**
+ * A live field (campaign change 2): what is typed applies as it is typed, one undo step per visit. Text that cannot
+ * be drawn stays in the field with its reason beside it, and the diagram keeps its last good version. Escape puts back
+ * exactly what the visit began with; with nothing typed it passes on, so it closes an options box.
+ */
 function DraftField({
+  id,
   label,
   value,
   onCommit,
   disabled,
   maxLength,
+  className,
   inputMode,
+  onFocus,
   onHistory,
 }: {
+  id?: string;
   label: string;
   value: string;
+  /** Use the typed text; false when it cannot be drawn (the page's last error says why). */
   onCommit: (value: string) => boolean;
   disabled?: boolean;
   maxLength: number;
+  className?: string;
   inputMode?: "decimal" | "text";
+  /** A visit begins: read what the value showed before typing, so a pupil space retyped stays a pupil space. */
+  onFocus?: () => void;
+  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  useEffect(() => () => errors.report(label, null), [errors, label]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const field = useLiveField({
+    id: id ?? `cd-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    value,
+    onVisitStart: onFocus,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || "This can't be drawn yet.");
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        className={className}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="pt-error md-live-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -195,6 +201,9 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
     [view, setView] = useState<"pupil" | "answer">("pupil"),
     [menu, setMenu] = useState<MenuKind | false>(false),
     [busy, setBusy] = useState(false),
+    [selected, setSelected] = useState<string | null>(null),
+    [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope }>(() => ({ id: null, e: startup.e })),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
@@ -208,6 +217,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   const issue = [...g.issues, workedIssue(answerSvg, e)].filter(Boolean).join(" ");
   const notes = warnings(e);
   const stackRef = useMoreBelow<HTMLElement>();
+  const coarse = useCoarsePointer();
 
   const lastError = useRef("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -232,7 +242,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!liveEditSession()) setMessage(lastError.current);
       return false;
     }
   }
@@ -253,6 +263,8 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
     consumeLink();
     commit(p.e, label);
     setPending(null);
+    setSelected(null);
+    setBoxAnchor(null);
     setView("pupil");
   }
   // Autosave with protection for another tab's newer draft.
@@ -343,71 +355,104 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   /** One undoable change to the document. */
   const change = (label: string, update: (x: CalculatorDocument) => void) => commit(() => setDocument(e, (x) => void update(x)), label);
   const parts = partsOf(e);
-  const tally = countPupilSpaces(parts, (x) => x.part.state === "hidden", (x) => !!x.part.text.trim());
+  // A blank part is a pupil space with no answer saved: it counts, and the status line flags it (honest answer model).
+  const tally = countPupilSpaces(parts, (x) => x.part.state !== "shown", (x) => x.part.state === "hidden" && !!x.part.text.trim());
   const partName = (id: string) => parts.find((x) => x.id === id)?.name ?? id;
-  /** One click on a part: shown, or left for pupils to fill (the answers copy prints it). A blank has nothing to show. */
+  const selectedPart = selected ? parts.find((x) => x.id === selected) : undefined;
+  /** Click a line, number, power or key: its options box opens beside it (click = edit, NUM-20). */
+  function choose(id: string, anchor: HTMLElement) {
+    if (blocked) return;
+    // A box already open for this part takes the cursor back into its field, ready to type.
+    if (!coarse && selected === id && boxAnchor) {
+      const field = document.querySelector<HTMLInputElement>(".md-options-box input:not([type=checkbox]):not([disabled])");
+      field?.focus();
+      field?.select();
+    }
+    setSelected(id);
+    setBoxAnchor(anchor);
+  }
+  /** Double-click: a pupil space, and again back to shown (the answers copy prints it). A blank has nothing to show. */
   function togglePart(id: string) {
     if (blocked) return;
     const found = parts.find((x) => x.id === id);
     if (!found) return;
     if (found.part.state === "blank") {
-      setMessage(`${found.name} is blank: type it in the settings first.`);
+      setMessage(`${found.name} is a pupil space with no answer: type it in its box first.`);
       return;
     }
     const next: State = found.part.state === "hidden" ? "shown" : "hidden";
-    change(next === "hidden" ? `leave ${found.name.toLowerCase()} for pupils` : `show ${found.name.toLowerCase()}`, (x) => editPart(x, id, (p) => withState(p, next)));
+    change(next === "hidden" ? `pupil space on ${found.name.toLowerCase()}` : `show ${found.name.toLowerCase()}`, (x) => editPart(x, id, (p) => withState(p, next)));
   }
   function setState(id: string, state: State) {
-    change(`${partName(id).toLowerCase()}: ${state}`, (x) => editPart(x, id, (p) => withState(p, state)));
+    const found = parts.find((x) => x.id === id);
+    if (!found || found.part.state === state) return;
+    // A blank saves nothing, so it cannot be shown until something is typed: never invent a value.
+    if (state === "shown" && !found.part.text.trim()) return void setMessage(`${found.name} is empty. ${id.startsWith("key") ? "Choose a key" : "Type it"} first, then show it.`);
+    change(state === "shown" ? `show ${found.name.toLowerCase()}` : `pupil space on ${found.name.toLowerCase()}`, (x) => editPart(x, id, (p) => withState(p, state)));
   }
-  /** Typing into a blank saves the text as a hidden answer; typing nothing into a shown part makes it blank. */
+  /**
+   * What a part showed before this visit to its field typed anything, so a pupil space retyped stays a pupil space.
+   * A visit (focus, or Enter) clears it; the first keystroke reads it, before typing has changed the part.
+   */
+  const visitState = useRef<State | null>(null);
+  const startVisit = () => () => {
+    visitState.current = null;
+  };
+  /**
+   * Typing nothing leaves a pupil space with no answer; typed text keeps the state the part had when the visit began
+   * (a blank typed into becomes a pupil space with its answer saved, never shown).
+   */
   const setText = (id: string, text: string) =>
-    change(`change ${partName(id).toLowerCase()}`, (x) => editPart(x, id, (p) => (text.trim() === "" ? { text: "", state: "blank" } : { text: id === "input" ? text : isMinus(text.trim()), state: p.state === "blank" ? "hidden" : p.state })));
-  const hidden = parts.filter((x) => x.part.state !== "shown").length;
+    change(`change ${partName(id).toLowerCase()}`, (x) =>
+      editPart(x, id, (p) => {
+        const was = (visitState.current ??= p.state);
+        if (text.trim() === "") return { text: "", state: "blank" };
+        return { text: id === "input" ? text : isMinus(text.trim()), state: was === "blank" ? "hidden" : was };
+      }),
+    );
+  function clearSpaces() {
+    change("clear pupil spaces", (x) => void partsOf({ ...e, document: x }).forEach((q) => q.part.state === "hidden" && editPart(x, q.id, (p) => withState(p, "shown"))));
+  }
+  // The box closes when its part goes (a removed key, another result format, a new diagram, or Start again).
+  const selectedDrawn = !!selectedPart;
+  useEffect(() => {
+    if (boxAnchor && (!selectedDrawn || !boxAnchor.isConnected)) setBoxAnchor(null);
+  }, [boxAnchor, selectedDrawn]);
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(answerSvg), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
   const px = (mm: number, of: number) => `${(mm / of) * 100}%`;
   const sequence = d.keys.every((k) => k.key !== "") ? d.keys.map((k) => k.key).join(" ") : "";
-  const stateSelect = (id: string, state: State, allowBlank = true) => (
-    <label>
-      What pupils see
-      <select aria-label={`${partName(id)}: pupils see`} value={state} disabled={blocked} onChange={(ev) => setState(id, ev.target.value as State)}>
-        {(["shown", "hidden", ...(allowBlank ? ["blank"] : [])] as State[]).map((s) => (
-          <option key={s} value={s}>
-            {STATE_NAMES[s]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-  const textField = (id: string, label: string, p: Part, maxLength: number, inputMode: "decimal" | "text" = "decimal") => (
-    <div className="pt-fields">
-      <label>
-        {label}
-        <DraftField
-          key={id}
-          label={label}
-          value={id === "input" ? p.text : p.text.replace(/-/g, "−")}
-          maxLength={maxLength}
-          inputMode={inputMode}
-          disabled={blocked}
-          onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
-          onCommit={(v) => setText(id, v)}
-        />
-      </label>
-      {stateSelect(id, p.state)}
-    </div>
+  const textField = (id: string, label: string, p: Part, maxLength: number, inputMode: "decimal" | "text" = "decimal", fieldId?: string) => (
+    <DraftField
+      key={fieldId ?? id}
+      id={fieldId}
+      label={label}
+      value={id === "input" ? p.text : p.text.replace(/-/g, "−")}
+      maxLength={maxLength}
+      inputMode={inputMode}
+      disabled={blocked}
+      onFocus={startVisit()}
+      onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+      onCommit={(v) => setText(id, v)}
+    />
   );
   const disp = d.display;
   const r = disp?.result ?? null;
+  const keysDiffer = keysDisagree(d);
   const displayCard = disp ? (
     <>
       <label className="pt-hide">
         <input type="checkbox" disabled={blocked} checked={!!disp.input} onChange={(ev) => change(ev.target.checked ? "add input line" : "remove input line", (x) => void (x.display!.input = ev.target.checked ? part("3.2×10^5") : null))} />
         Input line (what was typed)
       </label>
-      {disp.input && textField("input", "Input line", disp.input, 60, "text")}
-      {disp.input && <p className="pt-note">Type × or *, ÷ or /, ^5 or ^-3 for a power and {"{top/bottom}"} for a fraction.</p>}
+      {disp.input && (
+        <div className="pt-fields">
+          <label>
+            Input line
+            {textField("input", "Input line", disp.input, 60, "text")}
+          </label>
+        </div>
+      )}
       <div className="pt-fields">
         <label>
           Result line
@@ -434,16 +479,28 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
           </select>
         </label>
       </div>
-      {r?.format === "decimal" && textField("value", "Result", r.value, 24)}
-      {r && r.format !== "decimal" && textField("mantissa", "Result's number", r.mantissa, 12)}
-      {r && r.format !== "decimal" && textField("exponent", "Power of 10", r.exponent, 3)}
-      {r?.format === "e" && (
-        <label className="pt-hide">
-          <input type="checkbox" disabled={blocked} checked={r.pad} onChange={(ev) => change("change power digits", (x) => void (x.display!.result!.format === "e" && ((x.display!.result as { pad: boolean }).pad = ev.target.checked)))} />
-          Two-digit power (3.2E−05)
-        </label>
+      {r && (
+        <div className="pt-fields">
+          {r.format === "decimal" ? (
+            <label>
+              Result
+              {textField("value", "Result", r.value, 24)}
+            </label>
+          ) : (
+            <>
+              <label>
+                Result's number
+                {textField("mantissa", "Result's number", r.mantissa, 12)}
+              </label>
+              <label>
+                Power of 10
+                {textField("exponent", "Power of 10", r.exponent, 3)}
+              </label>
+            </>
+          )}
+        </div>
       )}
-      <p className="pt-note">Type what the calculator shows: nothing is worked out or rounded.</p>
+      <p className="pt-note">Type × or *, ÷ or /, ^5 or ^-3 for a power and {"{top/bottom}"} for a fraction. Type what the calculator shows: nothing is worked out or rounded.</p>
     </>
   ) : null;
   const keysCard = (
@@ -468,52 +525,19 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 if (ok && lostBlanks) setMessage("The typed keys fill the blank keys. Undo to keep the blanks.");
                 return ok;
               } catch (err) {
-                setMessage(err instanceof Error ? err.message : String(err));
+                lastError.current = err instanceof Error ? err.message : String(err);
                 return false;
               }
             }}
           />
         </label>
       </div>
-      <p className="pt-note">Type keys with spaces between them, for example 6.3 ×10^x 8 ÷ 1.4 ×10^x (-) 3 =. Numbers split into digit keys.</p>
-      {d.keys.map((k, j) => (
-        <div key={j} className="pt-fields">
-          <label>
-            Key {j + 1}
-            <select aria-label={`Key ${j + 1}`} value={k.key} disabled={blocked} onChange={(ev) => change("change key", (x) => void (x.keys[j] = { key: ev.target.value as KeyId, state: x.keys[j].state === "blank" ? "hidden" : x.keys[j].state }))}>
-              {k.key === "" && <option value="">(blank)</option>}
-              {KEYS.map((id) => (
-                <option key={id} value={id}>
-                  {keyText(id)} ({KEY_NAMES[id]})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            What pupils see
-            <select
-              aria-label={`Key ${j + 1}: pupils see`}
-              value={k.state}
-              disabled={blocked}
-              onChange={(ev) => {
-                const next = ev.target.value as State;
-                // A blank key saves no key, so it cannot be shown or hidden until a key is chosen: never invent one.
-                if (next !== "blank" && k.key === "") return void setMessage(`Key ${j + 1} is blank. Choose a key first.`);
-                change(`key ${j + 1}: ${next}`, (x) => void (x.keys[j] = next === "blank" ? { key: "", state: "blank" } : { key: x.keys[j].key, state: next }));
-              }}
-            >
-              {(["shown", "hidden", "blank"] as State[]).map((s) => (
-                <option key={s} value={s}>
-                  {STATE_NAMES[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" disabled={blocked || (!d.display && d.keys.length === 1)} onClick={() => change("remove key", (x) => void x.keys.splice(j, 1))}>
-            Remove key {j + 1}
-          </button>
-        </div>
-      ))}
+      <p className="pt-note">Type keys with spaces between them, for example 6.3 ×10^x 8 ÷ 1.4 ×10^x (-) 3 =. Numbers split into digit keys. Click a key on the drawing to change it; double-click it for a pupil space.</p>
+      {keysDiffer && (
+        <p className="pt-note calculator-differ" role="status">
+          The keys and the input line show different sums. Nothing has been changed: check which one you meant.
+        </p>
+      )}
       <div className="pt-row">
         <button type="button" disabled={blocked || d.keys.length >= 24} onClick={() => change("add key", (x) => void x.keys.push({ key: "=", state: "shown" }))}>
           Add a key
@@ -523,6 +547,62 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
         </button>
       </div>
     </>
+  );
+  const keyIndex = selectedPart?.id.startsWith("key") ? Number(selectedPart.id.slice(3)) : -1;
+  const optionsBox = boxAnchor && selectedPart && (
+    <OptionsBox anchor={boxAnchor} anchorKey={selectedPart.id} focusField={!coarse} title={selectedPart.name} onClose={() => setBoxAnchor(null)}>
+      <VisibilitySwitch
+        name="What pupils see"
+        caption="What pupils see"
+        choices={["show", "hidden"]}
+        value={selectedPart.part.state === "shown" ? "show" : "hidden"}
+        disabled={blocked}
+        onChange={(v) => setState(selectedPart.id, v === "show" ? "shown" : "hidden")}
+      />
+      {keyIndex >= 0 ? (
+        <>
+          <div className="pt-fields">
+            <label>
+              Key
+              <select
+                aria-label={`Key ${keyIndex + 1}`}
+                value={d.keys[keyIndex]?.key ?? ""}
+                disabled={blocked}
+                onChange={(ev) => change("change key", (x) => void (x.keys[keyIndex] = { key: ev.target.value as KeyId, state: x.keys[keyIndex].state === "blank" ? "hidden" : x.keys[keyIndex].state }))}
+              >
+                {d.keys[keyIndex]?.key === "" && <option value="">(no key saved)</option>}
+                {KEYS.map((id) => (
+                  <option key={id} value={id}>
+                    {keyText(id)} ({KEY_NAMES[id]})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="md-options-actions">
+            <button
+              type="button"
+              disabled={blocked || d.keys[keyIndex]?.state === "blank"}
+              title="Pupils see an empty key and the answers copy has nothing to show"
+              onClick={() => change(`key ${keyIndex + 1}: pupil space with no answer`, (x) => void (x.keys[keyIndex] = { key: "", state: "blank" }))}
+            >
+              Empty key, no answer
+            </button>
+            <button type="button" disabled={blocked || (!d.display && d.keys.length === 1)} onClick={() => change("remove key", (x) => void x.keys.splice(keyIndex, 1))}>
+              Remove this key
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="pt-fields">
+          <label>
+            {selectedPart.id === "input" ? "What was typed" : "Value"}
+            {textField(selectedPart.id, `Value of the ${selectedPart.name.toLowerCase()}`, selectedPart.part, selectedPart.id === "input" ? 60 : selectedPart.id === "exponent" ? 3 : 24, selectedPart.id === "input" ? "text" : "decimal", `calculator-box-${selectedPart.id}`)}
+          </label>
+        </div>
+      )}
+      {selectedPart.part.state === "blank" && <p className="pt-note">No answer saved: pupils see an empty box. {keyIndex >= 0 ? "Choose the key" : "Type the answer"} to save it.</p>}
+    </OptionsBox>
   );
 
   return (
@@ -603,6 +683,17 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                   if (upload) void importFile(upload);
                 }}
               />
+              <StartFromStrip
+                tool="calculator-display"
+                examples={calculatorGallery}
+                ids={START_FROM}
+                current={startedFrom.id && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+                disabled={blocked}
+                onUse={(resource, title, id) => {
+                  accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                  setStartedFrom({ id, e: resource });
+                }}
+              />
               <div className="pt-scroll editor-stage" ref={fitted.ref}>
                 <div className="pt-stage">
                   <div className="pt-resource" data-testid="calculator-resource" style={{ width: ((g.width * 96) / 25.4) * fitted.scale, height: ((g.height * 96) / 25.4) * fitted.scale }}>
@@ -610,22 +701,30 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                     {g.hits.map((h) => {
                       const found = parts.find((x) => x.id === h.id);
                       if (!found) return null;
-                      const shownText = found.id.startsWith("key") && found.part.text ? keyText(found.part.text as KeyId) : found.part.text;
+                      // A pupil space keeps its answer out of the name while the pupil copy shows (as in factor trees).
+                      const readable = found.part.state === "shown" || view === "answer";
+                      const shownText = !readable ? "" : found.id.startsWith("key") && found.part.text ? keyText(found.part.text as KeyId) : found.part.text;
                       const words = `${found.name}${shownText ? ` ${shownText}` : ""}: ${found.part.state === "shown" ? "shown" : found.part.state === "hidden" ? "pupil space" : "pupil space, no answer"}`;
                       return (
                         <button
                           key={h.id}
                           type="button"
-                          {...(({ className, ...ghost }) => ({ ...ghost, className: `calculator-hit ${className}` }))(pupilSpaceGhost(found.part.state === "hidden", !!found.part.text.trim()))}
+                          {...(({ className, ...ghost }) => ({ ...ghost, className: `calculator-hit ${className}` }))(pupilSpaceGhost(found.part.state !== "shown", found.part.state === "hidden" && !!found.part.text.trim()))}
+                          data-options-anchor=""
                           aria-label={words}
-                          aria-pressed={found.part.state !== "shown"}
+                          aria-haspopup="dialog"
+                          aria-expanded={selected === h.id && boxAnchor !== null}
+                          aria-pressed={selected === h.id && boxAnchor !== null}
+                          title={found.part.state === "shown" ? "Click to change · double-click for a pupil space" : "Pupil space. Click to change · double-click to show it"}
                           disabled={blocked}
                           style={{ left: px(h.x, g.width), top: px(h.y, g.height), width: px(h.width, g.width), height: px(h.height, g.height) }}
-                          onClick={() => togglePart(h.id)}
+                          onClick={(ev) => choose(h.id, ev.currentTarget)}
+                          onDoubleClick={() => togglePart(h.id)}
                         />
                       );
                     })}
                   </div>
+                  {optionsBox}
                 </div>
               </div>
               <EditorFoot
@@ -634,7 +733,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 scale={fitted.scale}
                 size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
                 status={shownMessage}
-                hint={<EditorHint tool="calculator-display">Click a line, number, power or key to leave it for pupils to fill.</EditorHint>}
+                hint={<EditorHint tool="calculator-display">Click a line, number, power or key to change it. Double-click it for a pupil space.</EditorHint>}
               ></EditorFoot>
               {(issue || notes.length > 0) && (
                 <div className="pt-status" aria-live="polite">
@@ -656,41 +755,38 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 title="What pupils see"
                 icon={Eye}
                 defaultOpen
-                summary={hidden === 0 ? "Everything shows" : `${hidden} part${hidden === 1 ? "" : "s"} for pupils`}
-                help={<p className="pt-note">A part for pupils prints as a dashed box. "Pupil space (answer saved)" prints the answer in red only on the answers copy; "Pupil space (no answer)" saves nothing. A shown 0 is a value.</p>}
+                summary={tally.spaces === 0 ? "Everything shows" : `${tally.spaces} pupil space${tally.spaces === 1 ? "" : "s"}`}
+                help={<p className="pt-note">A pupil space prints as a dashed box; the answers copy prints its answer in red. An empty part is a pupil space with no answer saved. A shown 0 is a value.</p>}
               >
-                {parts.map((x) => (
-                  <div key={x.id} className="pt-fields">
-                    <span className="pt-note">
-                      {x.name}
-                      {x.part.text ? `: ${x.id.startsWith("key") ? keyText(x.part.text as KeyId) : x.part.text.replace(/-/g, "−")}` : ""}
-                    </span>
-                    {x.id.startsWith("key") ? null : stateSelect(x.id, x.part.state)}
-                  </div>
-                ))}
-                <div className="pt-row">
-                  <button type="button" disabled={blocked || parts.every((x) => x.part.state !== "hidden")} onClick={() => change("show every part", (x) => void partsOf({ ...e, document: x }).forEach((q) => q.part.state === "hidden" && editPart(x, q.id, (p) => withState(p, "shown"))))}>
-                    Show every saved part
-                  </button>
-                </div>
+                <PupilSpaceHint count={tally.spaces} disabled={blocked} onClear={clearSpaces}>
+                  Double-click a line, number, power or key on the drawing for a pupil space.
+                </PupilSpaceHint>
               </FoldCard>
-              <FoldCard tool="calculator-display" title="Display" icon={Calculator} defaultOpen summary={disp ? (r ? FORMAT_NAMES[r.format].replace(/ \(.*\)$/, "") : "Input line only") : "No display"}>
-                <label className="pt-hide">
-                  <input type="checkbox" disabled={blocked || (!!disp && d.keys.length === 0)} checked={!!disp} onChange={(ev) => change(ev.target.checked ? "show display" : "remove display", (x) => void (x.display = ev.target.checked ? newDisplay() : null))} />
-                  Display panel
-                </label>
-                {displayCard}
-              </FoldCard>
+              {disp && (
+                <FoldCard tool="calculator-display" title="Display" icon={Calculator} defaultOpen summary={r ? FORMAT_NAMES[r.format].replace(/ \(.*\)$/, "") : "Input line only"}>
+                  {displayCard}
+                </FoldCard>
+              )}
               <FoldCard tool="calculator-display" title="Keys" icon={Keyboard} defaultOpen summary={d.keys.length ? `${d.keys.length} keys` : "No keys"}>
                 {keysCard}
               </FoldCard>
               <FoldCard
                 tool="calculator-display"
-                title="Layout"
-                icon={Ruler}
-                summary={disp ? `${disp.widthMm} mm display` : "Keys 9 × 6.5 mm"}
+                title="More options"
+                icon={SlidersHorizontal}
+                summary={`${disp ? `${disp.widthMm} mm display` : "No display"} · keys 9 × 6.5 mm`}
                 help={<p className="pt-note">The display and keys print at true size; nothing is shrunk to fit. A display grows wider to hold a long line. Copy for Word carries the physical size shown under the diagram; preview zoom never changes it.</p>}
               >
+                <label className="pt-hide">
+                  <input type="checkbox" disabled={blocked || (!!disp && d.keys.length === 0)} checked={!!disp} onChange={(ev) => change(ev.target.checked ? "show display" : "remove display", (x) => void (x.display = ev.target.checked ? newDisplay() : null))} />
+                  Display panel
+                </label>
+                {r?.format === "e" && (
+                  <label className="pt-hide">
+                    <input type="checkbox" disabled={blocked} checked={r.pad} onChange={(ev) => change("change power digits", (x) => void (x.display!.result!.format === "e" && ((x.display!.result as { pad: boolean }).pad = ev.target.checked)))} />
+                    Two-digit power (3.2E−05)
+                  </label>
+                )}
                 <div className="pt-fields">
                   {disp && (
                     <label>

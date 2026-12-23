@@ -242,7 +242,7 @@ for (const [tool, key, resource, stage, confirm] of tools) {
   });
 }
 
-test("number-line quick input preserves teaching state, offers an explicit widening when a drawing does not fit, cancels replacement and undoes atomically", async ({
+test("number-line quick input preserves teaching state, offers an explicit widening when a drawing does not fit, replaces at once and undoes atomically", async ({
   page,
 }) => {
   await page.goto("/tools/number-line");
@@ -278,21 +278,13 @@ test("number-line quick input preserves teaching state, offers an explicit widen
     name: "Widen the line to fit (first tick -5, last tick 9)",
     exact: true,
   });
+  // Widening is its own explicit button, so it draws at once (no "Replace current drawing?" confirm): the toolbar's
+  // step note names both changes and its Undo takes back the drawing and the widened axis together.
   await widen.click();
-  await expect(page.getByRole("dialog")).toContainText("widened axis range");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Cancel", exact: true })
-    .click();
-  expect(await saved(page, key)).toBe(first);
-  await expect(
-    page.getByRole("textbox", { name: "Inequality or value", exact: true }),
-  ).toHaveValue("x >= 8");
-  await widen.click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Replace current drawing", exact: true })
-    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".editor-step-notice")).toContainText(
+    "widened the line (first tick -5, last tick 9)",
+  );
   await expect
     .poll(
       async () => JSON.parse((await saved(page, key))!).document.axis.maximum,

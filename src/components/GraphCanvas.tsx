@@ -103,6 +103,11 @@ interface GraphCanvasProps {
   ) => void;
   /** Told the scale the graph is drawn at, so the page can show it beside the zoom. */
   onScale?: (scale: number) => void;
+  /**
+   * A line typed in the equation form but not drawn yet (campaign change 2): shown as a blue dashed preview while
+   * the teacher types, so the drawing answers at once. Screen only; nothing is saved until Enter.
+   */
+  preview?: StraightObject | null;
 }
 
 type ObjectDrag = {
@@ -310,6 +315,7 @@ export function GraphCanvas({
   zoom = 0,
   onScale,
   onDoubleClick,
+  preview,
 }: GraphCanvasProps) {
   const fontFamily =
     document.styleProfile === "portable-v1"
@@ -960,6 +966,14 @@ export function GraphCanvas({
                     .join(" ")}
                 />
               ))}
+            {preview &&
+              (() => {
+                const visible = visibleStraightPoints(preview, layout.bounds);
+                if (!visible) return null;
+                const start = coordinateToSvg(visible[0], layout),
+                  end = coordinateToSvg(visible[1], layout);
+                return <line className="graph-preview-line" data-testid="graph-preview-line" x1={start.x} y1={start.y} x2={end.x} y2={end.y} />;
+              })()}
             {visibleDocument.objects
               .filter(
                 (object): object is StraightObject =>

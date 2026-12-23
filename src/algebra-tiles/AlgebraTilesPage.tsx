@@ -7,7 +7,7 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { algebraTilesGallery } from "../examples/galleryCatalogue";
@@ -44,7 +44,6 @@ import {
   setItem,
   setLetters,
   setTerm,
-  setTiles,
   termLetters,
   tilesExpression,
   validate,
@@ -58,6 +57,7 @@ import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } fro
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
+import { retypeTiles } from "./retypeTiles";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
@@ -65,7 +65,11 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { FONT } from "../../packages/function-machine-core/src/maths-text";
-import { Eye, Grid2x2, Ruler, Wand2 } from "lucide-react";
+import { Eye, Ruler, Wand2 } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { TypeMathsCard } from "../function-machine/TypeMathsCard";
+import { LiveBoxField } from "../function-machine/LiveBoxField";
+import "../function-machine/algebra-strand.css";
 const STORAGE = copyStorageKey("maths-booklet-tools:algebra-tiles:v1");
 type Doc = Envelope["document"];
 /** What is selected on the diagram: a term (all its tiles) or a line under the tiles. */
@@ -77,6 +81,18 @@ function fresh() {
   if (housePreference().lines === "bold") e.document.lines = "bold";
   return e;
 }
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "at-plain-x-and-units";
+const START_FROM = [FIRST_EXAMPLE, "at-plain-negative", "at-plain-squares", "at-plain-zero-pairs", "at-collect-two-letters", "at-a2b-ab2"];
+function first() {
+  const plain = algebraTilesGallery.find((x) => x.id === FIRST_EXAMPLE);
+  const e = plain ? plain.make(false) : fresh();
+  if (housePreference().lines === "bold") e.document.lines = "bold";
+  return e;
+}
+/** The terms of a typed expression, as chips: "3x", "− 2", … */
+const termChips = (text: string) =>
+  (text.replace(/\s+/g, "").match(/[+\-−–]?[^+\-−–]+/g) ?? []).map((t) => ({ key: "", text: t.replace(/^[-–]/, "−").replace(/^\+/, "+ ").replace(/^−/, "− "), ok: true }));
 function initial() {
   try {
     const raw = localStorage.getItem(STORAGE);
@@ -90,7 +106,7 @@ function initial() {
   } catch {
     return { e: fresh(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
   }
-  return { e: fresh(), recovery: null, message: "" };
+  return { e: first(), recovery: null, message: "", example: FIRST_EXAMPLE };
 }
 
 /** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
@@ -98,86 +114,6 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
- */
-function DraftField({
-  id,
-  label,
-  value,
-  onCommit,
-  disabled,
-  maxLength,
-  className,
-  inputMode,
-  onFocus,
-  onHistory,
-}: {
-  id?: string;
-  label: string;
-  value: string;
-  onCommit: (value: string) => boolean;
-  disabled?: boolean;
-  maxLength: number;
-  className?: string;
-  inputMode?: "decimal" | "text";
-  onFocus?: () => void;
-  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
-  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
-  return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
-  );
-}
 
 const sameAddress = (a: Address | null, b: Address) =>
   !!a && ("term" in a ? "term" in b && a.term === b.term : "item" in b && a.item === b.item);
@@ -198,7 +134,10 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
     [selected, setSelected] = useState<Address | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [hideFilled, setHideFilled] = useState(true),
-    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
+    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope | null }>(() => ({ id: startup.example ?? null, e: startup.example ? startup.e : null }));
+  // The diagram when a typing visit began: a term or line left for pupils and retyped stays a pupil space.
+  const typedFrom = useRef<Envelope | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
   const e = history.present,
@@ -274,6 +213,31 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
     setSelected(null);
     setBoxAnchor(null);
     setView("pupil");
+  }
+  /** A change typed in a live field: validated here, so an unusable value throws its reason to the field. */
+  function live(next: Envelope, label: string) {
+    if (blocked) throw Error("Finish the step in progress first.");
+    documentHistory.commit(validate(next), label);
+    setMessage("");
+    setStartedFrom({ id: null, e: null });
+  }
+  /** A saved line that no longer matches the tiles (ALG-13): shown beside the field and on the drawing. */
+  const stale = (item: Item) => {
+    const v = d[item];
+    return !!v?.text && !d.intentionalError && warnings(e).some((w) => w.startsWith(`The ${item} ${v.text} does not match`) || w.startsWith(`The ${item} "${v.text}"`));
+  };
+  /** Writes a stale line again from the tiles, keeping what pupils see of it: one undo step, only when pressed. */
+  function writeAgain(item: Item) {
+    const v = d[item];
+    if (!v) return;
+    try {
+      const cleared = setItem(e, item, { text: "", show: v.show === "omit" ? "omit" : "show" });
+      const r = (item === "answer" ? collect : writeExpression)(cleared, false);
+      const keep = r.filled ? setItem(r.envelope, item, { show: v.show }) : r.envelope;
+      commit(keep, item === "answer" ? "collect like terms again" : "write the expression again");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
   }
   const termName = (termId: string) => {
     const i = d.terms.findIndex((t) => t.id === termId),
@@ -524,6 +488,17 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="algebra-tiles"
+              examples={algebraTilesGallery}
+              ids={START_FROM}
+              current={startedFrom.id && startedFrom.e && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -557,40 +532,39 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
                         style={{ left: px(h.x, g.width), top: px(h.y, g.height), width: px(h.width, g.width), height: px(h.height, g.height) }}
                         onOpen={(anchor) => choose(a, anchor)}
                         onVisibility={(nv) => setVisibility(a, nv)}
+                        className={"item" in a && stale(a.item) ? "md-stale" : undefined}
                       />
                     );
                   })}
                   <QuickTip id="at-quick-tip" tip={tip && !(boxAnchor && selected && tip.key.startsWith(`${"term" in selected ? selected.term : selected.item}:`)) ? tip : null} />
                 </div>
                 {boxAnchor && selected && selectedTerm && (
-                  <OptionsBox anchor={boxAnchor} anchorKey={selectedTerm.id} focusField={!coarse} title={`The ${termName(selectedTerm.id)}`} onClose={() => setBoxAnchor(null)}>
+                  <OptionsBox anchor={boxAnchor} anchorKey={selectedTerm.id} focusField={!coarse} placeBy={boxAnchor.closest<HTMLElement>(".pt-resource")} bounds={boxAnchor.closest<HTMLElement>(".editor-card")} title={`The ${termName(selectedTerm.id)}`} onClose={() => setBoxAnchor(null)}>
                     <VisibilitySwitch name="What pupils see" caption="What pupils see" value={selectedTerm.show} disabled={blocked} onChange={(v) => setVisibility(selected, v)} />
                   <div className="pt-fields">
                     <label>
                       Tile
-                      <DraftField
+                      <LiveBoxField
                         key={`${selectedTerm.id}-kind`}
-                        onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+                        id={`at-tile-${selectedTerm.id}`}
                         label={`Tile of the ${termName(selectedTerm.id)}`}
                         value={termLetters(selectedTerm, d.letters)}
                         maxLength={12}
                         disabled={blocked}
-                        onCommit={(v) => commit(() => setTerm(e, selectedTerm.id, { term: v }), "change tile")}
+                        apply={(v) => live(setTerm(e, selectedTerm.id, { term: v }), "change tile")}
                       />
                     </label>
                     <label>
                       How many (− for negative)
-                      <DraftField
+                      <LiveBoxField
                         key={`${selectedTerm.id}-count`}
-                        onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+                        id={`at-count-${selectedTerm.id}`}
                         label="How many"
                         value={String(selectedTerm.count).replace("-", "−")}
                         maxLength={4}
                         inputMode="text"
                         disabled={blocked}
-                        onCommit={(v) =>
-                          commit(() => setTerm(e, selectedTerm.id, { count: readCount(v) }), "change count")
-                        }
+                        apply={(v) => live(setTerm(e, selectedTerm.id, { count: readCount(v) }), "change count")}
                       />
                     </label>
                   </div>
@@ -625,22 +599,32 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
                   </OptionsBox>
                 )}
                 {boxAnchor && selected && selectedItem && selectedLine && (
-                  <OptionsBox anchor={boxAnchor} anchorKey={selectedItem} focusField={!coarse} title={`The ${ITEM_NAMES[selectedItem]}`} onClose={() => setBoxAnchor(null)}>
+                  <OptionsBox anchor={boxAnchor} anchorKey={selectedItem} focusField={!coarse} placeBy={boxAnchor.closest<HTMLElement>(".pt-resource")} bounds={boxAnchor.closest<HTMLElement>(".editor-card")} title={`The ${ITEM_NAMES[selectedItem]}`} onClose={() => setBoxAnchor(null)}>
                     <VisibilitySwitch name="What pupils see" caption="What pupils see" value={selectedLine.show} disabled={blocked} onChange={(v) => setVisibility(selected, v)} />
                   <div className="pt-fields">
                     <label>
                       {selectedItem === "answer" ? "Answer" : "Expression"}
-                      <DraftField
+                      <LiveBoxField
                         key={selectedItem}
-                        onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+                        id={`at-line-${selectedItem}`}
                         label={`Text of the ${ITEM_NAMES[selectedItem]}`}
                         value={selectedLine.text}
                         maxLength={MAX_TEXT}
                         disabled={blocked}
-                        onCommit={(v) => commit(() => setItem(e, selectedItem, { text: v }), `change ${selectedItem}`)}
+                        apply={(v) => live(setItem(e, selectedItem, { text: v }), `change ${selectedItem}`)}
                       />
                     </label>
                   </div>
+                    {stale(selectedItem) && (
+                      <div className="md-check-note" role="status">
+                        This {ITEM_NAMES[selectedItem]} no longer matches the tiles ({tilesExpression(d)}).
+                        <div className="md-next">
+                          <button type="button" disabled={blocked} onClick={() => writeAgain(selectedItem)}>
+                            {selectedItem === "answer" ? "Collect again" : "Write it again"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {!selectedLine.text && <p className="pt-note">This is an answer line with no answer: pupils already see a line.</p>}
                     <p className="pt-note">Type ^2 or ² for squares and - for minus: they print as on a paper, letters in italic.</p>
                   </OptionsBox>
@@ -670,6 +654,61 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
           </Panel>
           <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Algebra tiles settings">
             <ReturnToDiagram />
+            <TypeMathsCard
+              tool="algebra-tiles"
+              id="at-type"
+              label="Tiles for"
+              value={tilesExpression(d)}
+              placeholder="3x + 2 − x + 4"
+              examples={["2x + 3 + x + 1", "3x − 2 + x + 5", "x² + 3x + 2", "2a + 3b − a + b", "a²b + ab² − a²b"]}
+              summary={`${tilesExpression(d)} · ${d.terms.length} term${d.terms.length === 1 ? "" : "s"}`}
+              help={
+                <>
+                  <p className="pt-note">Type the terms as they should appear, such as 3a + 2b − a²b + ab² − 4. The tiles are drawn as you type, as written: nothing is collected.</p>
+                  <p className="pt-note">A term left for pupils to draw stays a pupil space when you retype it.</p>
+                </>
+              }
+              chipsOf={termChips}
+              disabled={blocked}
+              onVisitStart={() => (typedFrom.current = e)}
+              onApply={(text) => {
+                const before = typedFrom.current ?? e;
+                const n = retypeTiles(e, text, before);
+                live(n, "set tiles");
+                setSelected(null);
+                setBoxAnchor(null);
+              }}
+            >
+              {(["answer", "expression"] as const).map(
+                (item) =>
+                  stale(item) && (
+                    <div key={item} className="md-check-note" role="status">
+                      The saved {ITEM_NAMES[item]} {d[item]?.text} no longer matches these tiles.
+                      <div className="md-next">
+                        <button type="button" disabled={blocked} onClick={() => writeAgain(item)}>
+                          {item === "answer" ? "Collect again" : "Write the expression again"}
+                        </button>
+                      </div>
+                    </div>
+                  ),
+              )}
+              <div className="md-next" aria-label="Next steps">
+                <span>Next:</span>
+                {!d.answer && (
+                  <button type="button" disabled={blocked} onClick={() => commit(() => setItem(e, "answer", {}), "add answer line")}>
+                    + Answer line for pupils
+                  </button>
+                )}
+                {!d.expression && (
+                  <button type="button" disabled={blocked} onClick={() => commit(() => setItem(e, "expression", {}), "add expression line")}>
+                    + Expression line
+                  </button>
+                )}
+                <button type="button" disabled={blocked || d.terms.length >= MAX_TERMS} onClick={() => commit(() => addTerm(e, { count: 1, long: 0, short: 0 }), "add term")}>
+                  + A term
+                </button>
+              </div>
+            </TypeMathsCard>
             {/* One column (the usability pilot, rolled out 22 Nov 2026): the main cards open, the rarer groups folded. */}
             <FoldCard
               tool="algebra-tiles"
@@ -697,59 +736,6 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
               <PupilSpaceHint count={spaceCount} disabled={blocked} onClear={clearSpaces}>
                 Double-click a term&apos;s tiles or a line for a pupil space.
               </PupilSpaceHint>
-            </FoldCard>
-            <FoldCard
-              tool="algebra-tiles"
-              title="Tiles"
-              icon={Grid2x2}
-              defaultOpen
-              summary={`${d.terms.length} term${d.terms.length === 1 ? "" : "s"}`}
-            >
-              <div className="pt-fields">
-                <label>
-                  Tiles for
-                  <DraftField
-                    key={canonical(e)}
-                    label="Tiles for"
-                    value={tilesExpression(d)}
-                    maxLength={120}
-                    disabled={blocked}
-                    onCommit={(v) => {
-                      const ok = commit(() => setTiles(e, v), "set tiles");
-                      if (ok) setSelected(null);
-                      return ok;
-                    }}
-                  />
-                </label>
-              </div>
-              <p className="pt-note">Type the terms as they should appear, such as 3a + 2b − a²b + ab² − 4. Nothing is collected.</p>
-              <div className="pt-fields">
-                <label>
-                  Long letter
-                  <DraftField
-                    label="Long letter"
-                    value={d.letters.long}
-                    maxLength={1}
-                    disabled={blocked}
-                    onCommit={(v) => commit(() => setLetters(e, { long: v, short: d.letters.short }), "change letters")}
-                  />
-                </label>
-                <label>
-                  Short letter
-                  <DraftField
-                    label="Short letter"
-                    value={d.letters.short}
-                    maxLength={1}
-                    disabled={blocked}
-                    onCommit={(v) => commit(() => setLetters(e, { long: d.letters.long, short: v }), "change letters")}
-                  />
-                </label>
-              </div>
-              <div className="pt-row">
-                <button type="button" disabled={blocked || d.terms.length >= MAX_TERMS} onClick={() => commit(() => addTerm(e, { count: 1, long: 0, short: 0 }), "add term")}>
-                  Add a term
-                </button>
-              </div>
             </FoldCard>
             <FoldCard
               tool="algebra-tiles"
@@ -800,7 +786,7 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
             </FoldCard>
             <FoldCard
               tool="algebra-tiles"
-              title="Layout"
+              title="More options"
               icon={Ruler}
               summary={`${d.arrangement === "grouped" ? "Like tiles grouped" : "As written"}${d.fill === "plain" ? " · white tiles" : ""}${d.lines === "bold" ? " · bold lines" : ""}`}
               help={
@@ -849,6 +835,16 @@ export default function AlgebraTilesPage({ active = true }: { active?: boolean }
                       </option>
                     ))}
                   </select>
+                </label>
+              </div>
+              <div className="pt-fields">
+                <label>
+                  Long letter
+                  <LiveBoxField id="at-long" label="Long letter" value={d.letters.long} maxLength={1} disabled={blocked} apply={(v) => live(setLetters(e, { long: v, short: d.letters.short }), "change letters")} />
+                </label>
+                <label>
+                  Short letter
+                  <LiveBoxField id="at-short" label="Short letter" value={d.letters.short} maxLength={1} disabled={blocked} apply={(v) => live(setLetters(e, { long: d.letters.long, short: v }), "change letters")} />
                 </label>
               </div>
               <label className="pt-hide">

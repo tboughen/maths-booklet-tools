@@ -341,7 +341,22 @@ shared shell; a tool adopts it with a few lines. Pink is teacher only; red #cc00
 - **Words**: What pupils see is always Show / Pupil space / Leave out (NUM-24); a variant says so in brackets
   ("Pupil space (no answer)").
 
-**Adopting it in a tool** (bar model, Venn, charts, constructions, maps, solids and elevations are next):
+Bar model, Venn, charts, constructions, maps, the graph, number lines, ratio tables and Plotting quadratics are on it
+(wave B, 22 Dec 2026), and so are 3D solids and Plans and elevations. The graph, number lines, ratio tables
+and Plotting quadratics gained the Show answers switch then: off, the graph draws what pupils draw as a pink dashed
+ghost; on, in answer red. Plotting quadratics saves no answers, so its answers copy is the worked version made on the
+fly (`workedVersion` in `src/value-graph/export.ts`: each pupil-space y value from the equation, the table plotted,
+the curve drawn), never saved; the pupil table keeps its blanks. The number line draws a typed inequality at once
+(the step note names it), with no "Replace current drawing?".
+
+- **Step note** (`useUndoNote` in `src/editor-kit/undoNote.ts`): any other undoable step that used to ask "Are you
+  sure?" (Venn's Separate, charts' pasted rows, Plotting quadratics' Fill over typed values) says what it did in the
+  toolbar's notice with **Undo this step**: `const note = useUndoNote(history)`, `note.say("Pasted 5 rows")` after the
+  commit, and `stepNote={note.stepNote}` on `EditorToolbar`. It closes on the next step.
+- **Copy note**: the Download menu's last line says Copy image and Copy for Word copy the copy on screen. A tool whose
+  copy buttons ignored the screen would pass its own `copyNote` to `EditorDownloadMenu`; every tool now copies the screen.
+
+**Adopting it in a tool** (every diagram tool is on it after wave B):
 1. `import { CopyStatus } from "../site/CopyStatus"` and `{ answersCopyNote, countPupilSpaces, pupilSpaceGhost }` from
    `../site/pupilSpaces`; compute `const tally = countPupilSpaces(…)`.
 2. Foot strip: `size={<CopyStatus teacher={view === "answer"} count={tally} width={…} height={…} />}`.
@@ -352,6 +367,16 @@ shared shell; a tool adopts it with a few lines. Pink is teacher only; red #cc00
 5. Examples and Start again: commit straight away with `exampleStep(title)` / the reset step name, and clear the
    selection as the old confirm did. Update e2e tests that clicked through the confirm.
 
+
+## Live fields and Start from (campaign changes 2 and 3)
+- **Live fields**: `useLiveField` (`src/editor-kit/liveField.ts`) for a field the page lays out itself; `LiveInput`
+  (`src/site/LiveInput.tsx`) for a ready input or textarea with its message under it (`onType` returns the teacher-worded
+  reason or null; `onDone` when the visit ends). One visit is one undo step; Escape puts back the visit's start. A
+  page that makes its own changes per keystroke uses `useLiveTyping` from the same file. Charts' data grid keeps its own
+  `DraftField` (paste a table, Enter moves down) on the same shared history.
+- **Start from**: `StartFromStrip` (`src/examples/StartFromStrip.tsx`) shows gallery examples by id, and `lead` starts
+  that are not in the gallery (a tool's own opening diagram, bar model's plain shapes) drawn in the page. One press is
+  one undo step named `exampleStep(title)`, so the toolbar's notice offers Undo.
 ## Home
 
 Home is the start page (`src/site/Home.tsx`, styled by `home.css`). Its code loads when Home is

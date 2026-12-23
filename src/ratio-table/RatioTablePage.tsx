@@ -14,7 +14,7 @@ import {
   ratioGallery,
   ratioTeachingGallery,
 } from "../examples/galleryCatalogue";
-import { AnswerPreviewToggle } from "../site/AnswerPreviewToggle";
+import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { EditorFoot } from "../site/EditorFoot";
 import { EditorHint } from "../site/EditorHint";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
@@ -362,6 +362,8 @@ export default function RatioTablePage({
     envelope.document.headings.filter((h) => h.hidden).length +
     envelope.document.rows.reduce((n, r) => n + r.cells.filter((c) => c.kind === "hidden").length, 0) +
     envelope.document.transitions.filter((t) => t.hidden).length;
+  // What the screen and the copy buttons show (with no saved answers the two copies are the same).
+  const ratioView: "pupil" | "answer" = showAnswers ? "answer" : "pupil";
   const ratioTally = { spaces: ratioSpaces, answered: ratioSpaces };
   /** Loads a whole table at once: an example or Start again. Undo brings the work back (USE-55). */
   function accept(next: RatioEnvelope, label: string) {
@@ -636,7 +638,8 @@ export default function RatioTablePage({
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
-              answers={hasRatioAnswers(envelope) ? <AnswerPreviewToggle checked={showAnswers} onChange={setShowAnswers} /> : undefined}
+              // The honest answer model (change 1): the switch is always there, and the screen and the copy buttons follow it.
+              answers={<AnswerCopyToggle checked={showAnswers} onChange={setShowAnswers} />}
               canUndo={!recovery && !!history.past.length}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
@@ -651,13 +654,13 @@ export default function RatioTablePage({
               busy={busy}
               onCopyClipboard={() =>
                 void runExport(
-                  () => copyPngToClipboard(() => ratioPrintPng(envelope)),
+                  () => copyPngToClipboard(() => ratioPrintPng(envelope, ratioView)),
                   "Image copied. Paste with Ctrl+V.",
                 )
               }
               onCopy={() =>
                 void runExport(
-                  () => copyRatioForWord(envelope),
+                  () => copyRatioForWord(envelope, ratioView),
                   "Copied for Word at " +
                     formatResourceSize(metrics.widthCm, metrics.heightCm) +
                     ". Paste with Ctrl+V.",
@@ -760,7 +763,7 @@ export default function RatioTablePage({
               zoom={zoom}
               onScale={setViewScale}
               guides={guides}
-              view={showAnswers && hasRatioAnswers(envelope) ? "answer" : "pupil"}
+              view={ratioView}
               inputVersion={inputVersion}
               disabled={!!recovery}
               structureDisabled={structureDisabled}
@@ -829,7 +832,7 @@ export default function RatioTablePage({
               zoom={zoom}
               onZoom={setZoom}
               scale={viewScale}
-              size={<CopyStatus teacher={showAnswers && hasRatioAnswers(envelope)} count={ratioTally} width={metrics.widthCm} height={metrics.heightCm} />}
+              size={<CopyStatus teacher={ratioView === "answer"} count={ratioTally} width={metrics.widthCm} height={metrics.heightCm} />}
               status={message}
               hint={
                 <EditorHint

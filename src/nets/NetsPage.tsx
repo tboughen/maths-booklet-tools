@@ -7,7 +7,11 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useLiveField } from "../editor-kit/liveField";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { TypeTheMathsCard } from "../solids/TypeTheMathsCard";
+import { NET_FIELDS, readNet, readSize, SHAPE_NAMES, sizeProblem, typedNet } from "./typedNet";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { netsGallery } from "../examples/galleryCatalogue";
@@ -73,7 +77,7 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { commonVisibility, TARGET_TIP, TARGET_TIP_SPACE, togglePupilSpace, visibilityStep, visibilityWords, type Visibility } from "../editor-kit/visibility";
-import { Eye, LayoutGrid, Printer, Shapes } from "lucide-react";
+import { Eye, Shapes, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:nets:v1");
 type Doc = Envelope["document"];
 /** A face on the diagram: its net and its ID. */
@@ -101,45 +105,9 @@ function initial() {
   return { e: fresh(), recovery: null, message: "" };
 }
 
-const PRESET_NAMES: Record<PresetType, string> = {
-  cube: "Cube",
-  cuboid: "Cuboid",
-  "triangular-prism": "Triangular prism",
-  "square-pyramid": "Square-based pyramid",
-  tetrahedron: "Tetrahedron",
-  cylinder: "Cylinder",
-  cone: "Cone",
-};
-/** The numbers each preset takes, with their labels and limits. */
-const PRESET_FIELDS: Record<PresetType, { key: string; label: string; min: number; max: number; step: number }[]> = {
-  cube: [
-    { key: "net", label: "Net (1 to 11)", min: 1, max: 11, step: 1 },
-    { key: "side", label: "Squares across a face", min: 1, max: 4, step: 1 },
-  ],
-  cuboid: [
-    { key: "length", label: "Length", min: 0.5, max: 12, step: 0.5 },
-    { key: "width", label: "Width", min: 0.5, max: 12, step: 0.5 },
-    { key: "height", label: "Height", min: 0.5, max: 12, step: 0.5 },
-  ],
-  "triangular-prism": [
-    { key: "a", label: "Triangle side a", min: 0.5, max: 12, step: 0.5 },
-    { key: "b", label: "Triangle side b", min: 0.5, max: 12, step: 0.5 },
-    { key: "length", label: "Length", min: 0.5, max: 12, step: 0.5 },
-  ],
-  "square-pyramid": [
-    { key: "base", label: "Base", min: 0.5, max: 12, step: 0.5 },
-    { key: "slant", label: "Triangle height", min: 0.5, max: 12, step: 0.5 },
-  ],
-  tetrahedron: [{ key: "side", label: "Side", min: 0.5, max: 12, step: 0.5 }],
-  cylinder: [
-    { key: "radius", label: "Radius", min: 0.5, max: 4, step: 0.5 },
-    { key: "height", label: "Height", min: 0.5, max: 12, step: 0.5 },
-  ],
-  cone: [
-    { key: "radius", label: "Base radius", min: 0.5, max: 6, step: 0.5 },
-    { key: "slant", label: "Slant height", min: 1, max: 12, step: 0.5 },
-  ],
-};
+const PRESET_NAMES = SHAPE_NAMES;
+/** The "Start from" strip (campaign change 3): plain nets first, one press each, Undo puts the teacher's back. */
+const START_FROM = ["nets-plain-cube", "nets-plain-cuboid", "nets-plain-triangular-prism", "nets-plain-square-pyramid", "nets-plain-cylinder", "nets-which-are-nets"];
 const MARK_NAMES: Record<Mark, string> = { none: "None", dot: "Dot", cross: "Cross", shade: "Shading" };
 /** The groups in What pupils see: every face, and every letter, mark, corner label and caption that has text. */
 type Kind = "faces" | "letters" | "marks" | "corners" | "captions";
@@ -167,12 +135,13 @@ function partsOf(doc: Doc, k: Kind): { show: Visibility }[] {
 }
 const everyPart = (doc: Doc) => KINDS.flatMap(([k]) => partsOf(doc, k));
 
-/** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
-const FieldErrors = createContext<{ lastError: () => string; report: (field: string, error: string | null) => void }>({
-  lastError: () => "",
-  report: () => undefined,
-});
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. A refused draft stays, marked invalid. */
+/** The reason the last refused change gave, for a live field to show beside itself. */
+const FieldErrors = createContext<{ lastError: () => string }>({ lastError: () => "" });
+/**
+ * A text setting that applies as it is typed (campaign change 2): one undo step per visit to the field, Escape puts
+ * back exactly what was there, and text that cannot be used stays with its reason beside it while the drawing keeps
+ * its last good version.
+ */
 function DraftField({
   id,
   label,
@@ -189,53 +158,76 @@ function DraftField({
   /** Ctrl+Z and Ctrl+Y with nothing typed: the diagram's undo and redo. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const own = useId();
+  const field = useLiveField({
+    id: id ?? own,
+    value,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || `${label} cannot take that text.`);
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      id={id}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={MAX_TEXT}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={MAX_TEXT}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="nets-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
+  );
+}
+/**
+ * A size in the Shape card (GEO-14): it redraws the net as it is typed, one undo step per visit. "3 cm" is read as
+ * 3 squares; a size out of range keeps its reason beside the field and the last good net stays drawn.
+ */
+function SizeField({ field: f, value, disabled, onSize, onRestore }: { field: (typeof NET_FIELDS)[PresetType][number]; value: number; disabled: boolean; onSize: (v: number) => boolean; onRestore: (v: number) => void }) {
+  const errors = useContext(FieldErrors);
+  // The size when the visit began: Escape puts the card back to it as the history drops the visit's step.
+  const start = useRef(value);
+  const live = useLiveField({
+    id: useId(),
+    value: String(value),
+    onVisitStart: () => void (start.current = value),
+    apply: (text) => {
+      const v = readSize(text),
+        problem = sizeProblem(f, v);
+      if (problem) throw Error(problem);
+      if (!onSize(v)) throw Error(errors.lastError() || "That size cannot be drawn.");
+    },
+  });
+  const { onKeyDown, ...inputProps } = live.inputProps;
+  return (
+    <label>
+      {f.label}
+      <input
+        aria-label={f.label}
+        inputMode="decimal"
+        disabled={disabled}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (ev.key === "Escape" && live.draft) onRestore(start.current);
+          onKeyDown(ev);
+        }}
+      />
+      {live.message && (
+        <span id={live.errorId} className="nets-error" role="alert">
+          {live.message}
+        </span>
+      )}
+    </label>
   );
 }
 const ptName = (p: Pt) => `(${p[0]}, ${p[1]})`;
@@ -244,6 +236,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
     history = documentHistory.history;
+  const [startedFrom, setStartedFrom] = useState<{ id: string; text: string } | null>(null);
   const [recovery, setRecovery] = useState<string | null>(startup.recovery),
     [protectedCopy, setProtectedCopy] = useState(false),
     [message, setMessage] = useState(startup.message),
@@ -281,20 +274,10 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
   }, [boxAnchor, selectedFace]);
 
   const lastError = useRef("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const fieldErrorContext = useRef({
-    lastError: () => lastError.current,
-    report: (field: string, error: string | null) =>
-      setFieldErrors((all) => {
-        if ((all[field] ?? null) === error) return all;
-        const next = { ...all };
-        if (error) next[field] = error;
-        else delete next[field];
-        return next;
-      }),
-  }).current;
-  const shownMessage = message || Object.values(fieldErrors)[0] || "";
-  function commit(next: Envelope | (() => Envelope), label?: string): boolean {
+  const fieldErrorContext = useRef({ lastError: () => lastError.current }).current;
+  const shownMessage = message;
+  /** Records a change as one undo step. A refused change says why in the foot strip, or only beside its field (`quiet`). */
+  function commit(next: Envelope | (() => Envelope), label?: string, quiet = false): boolean {
     if (recovery !== null) return false;
     try {
       const valid = validate(typeof next === "function" ? next() : next);
@@ -303,9 +286,17 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!quiet) setMessage(lastError.current);
       return false;
     }
+  }
+  /** The Shape card redraws the chosen net at once (GEO-14): no "Replace" step; Undo puts the old net back. */
+  function applyPreset(next: Preset, label: string, quiet = false) {
+    if (blocked) return false;
+    setPreset(next);
+    const ok = commit(() => makeNet(e, targetNet.id, next), label, quiet);
+    if (ok) setSelected(null);
+    return ok;
   }
   function patch(update: (n: Doc) => void, label?: string) {
     if (blocked) return false;
@@ -463,7 +454,6 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
   const vertexText = (p: Pt) => selectedNet?.vertices.find((v) => v.at[0] === p[0] && v.at[1] === p[1])?.label;
   const edgeText = (a: Pt, b: Pt) =>
     selectedNet?.edges.find((v) => (v.from[0] === a[0] && v.from[1] === a[1] && v.to[0] === b[0] && v.to[1] === b[1]) || (v.from[0] === b[0] && v.from[1] === b[1] && v.to[0] === a[0] && v.to[1] === a[1]))?.label;
-  const setPresetField = (key: string, value: number) => setPreset((p) => ({ ...p, [key]: value }) as Preset);
 
   return (
     <FieldErrors.Provider value={fieldErrorContext}>
@@ -541,6 +531,17 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                   const upload = ev.target.files?.[0];
                   ev.target.value = "";
                   if (upload) void importFile(upload);
+                }}
+              />
+              <StartFromStrip
+                tool="nets"
+                examples={netsGallery}
+                ids={START_FROM}
+                current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
+                disabled={blocked}
+                onUse={(resource, title, id) => {
+                  accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                  setStartedFrom({ id, text: canonical(validate(resource)) });
                 }}
               />
               <div className="pt-scroll editor-stage" ref={fitted.ref}>
@@ -626,7 +627,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                         value={selectedFace.label.text}
                         disabled={blocked}
                         onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
-                        onCommit={(v) => commit(() => setFace(e, selected.net, selected.face, { label: { text: v, ...(v.trim() ? {} : { show: "show" }) } }), "label face")}
+                        onCommit={(v) => commit(() => setFace(e, selected.net, selected.face, { label: { text: v, ...(v.trim() ? {} : { show: "show" }) } }), "label face", true)}
                       />
                     </label>
                     <label>
@@ -663,7 +664,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                                 value={v?.text ?? ""}
                                 disabled={blocked}
                                 onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
-                                onCommit={(t) => commit(() => setVertex(e, selected.net, p, { text: t, ...(t.trim() ? {} : { show: "show" }) }), "corner letter")}
+                                onCommit={(t) => commit(() => setVertex(e, selected.net, p, { text: t, ...(t.trim() ? {} : { show: "show" }) }), "corner letter", true)}
                               />
                             </label>
                             <label className="pt-hide">
@@ -682,7 +683,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                                 value={len?.text ?? ""}
                                 disabled={blocked}
                                 onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
-                                onCommit={(t) => commit(() => setEdge(e, selected.net, p, q, { text: t, ...(t.trim() ? {} : { show: "show" }) }), "edge label")}
+                                onCommit={(t) => commit(() => setEdge(e, selected.net, p, q, { text: t, ...(t.trim() ? {} : { show: "show" }) }), "edge label", true)}
                               />
                             </label>
                             <label className="pt-hide">
@@ -785,11 +786,29 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                   Double-click a face for a pupil space.
                 </PupilSpaceHint>
               </FoldCard>
+              <TypeTheMathsCard
+                document={e}
+                tool="nets"
+                disabled={blocked}
+                placeholder="cuboid 3 by 2 by 1"
+                examples={["cube net 5", "cylinder radius 1 height 4"]}
+                read={readNet}
+                help="Type a shape and its sizes in grid squares. MathsDock draws that net in place of the one chosen; it never folds, measures or fills anything in for pupils. Undo puts your net back."
+                onDraw={(text) => applyPreset(typedNet(text), `draw a ${SHAPE_NAMES[typedNet(text).type].toLowerCase()} net`)}
+              />
               <FoldCard tool="nets" title="Shape" icon={Shapes} defaultOpen summary={PRESET_NAMES[preset.type]}>
                 <div className="pt-fields">
                   <label>
                     Net of a
-                    <select aria-label="Shape" value={preset.type} disabled={blocked} onChange={(ev) => setPreset(DEFAULT_PRESETS[ev.target.value as PresetType])}>
+                    <select
+                      aria-label="Shape"
+                      value={preset.type}
+                      disabled={blocked}
+                      onChange={(ev) => {
+                        const t = ev.target.value as PresetType;
+                        applyPreset(DEFAULT_PRESETS[t], `change to a ${PRESET_NAMES[t].toLowerCase()} net`);
+                      }}
+                    >
                       {PRESET_TYPES.map((t) => (
                         <option key={t} value={t}>
                           {PRESET_NAMES[t]}
@@ -797,38 +816,41 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                       ))}
                     </select>
                   </label>
-                  {PRESET_FIELDS[preset.type].map((f) => (
-                    <label key={f.key}>
-                      {f.label}
-                      <input
-                        type="number"
-                        aria-label={f.label}
-                        min={f.min}
-                        max={f.max}
-                        step={f.step}
-                        disabled={blocked}
-                        value={(preset as unknown as Record<string, number>)[f.key]}
-                        onChange={(ev) => {
-                          const v = Number(ev.target.value);
-                          if (Number.isFinite(v)) setPresetField(f.key, Math.min(f.max, Math.max(f.min, v)));
-                        }}
-                      />
-                    </label>
+                  {NET_FIELDS[preset.type].map((f) => (
+                    <SizeField
+                      key={`${preset.type}-${f.key}`}
+                      field={f}
+                      disabled={blocked}
+                      value={(preset as unknown as Record<string, number>)[f.key]}
+                      onSize={(v) => applyPreset({ ...preset, [f.key]: v } as Preset, `change ${f.label.replace(/ \(.*\)$/, "").toLowerCase()}`, true)}
+                      onRestore={(v) => setPreset((p) => ({ ...p, [f.key]: v }) as Preset)}
+                    />
                   ))}
                 </div>
                 {preset.type === "cube" && <p className="pt-note">Net {preset.net}: {CUBE_NET_NAMES[preset.net - 1]}.</p>}
-                <div className="pt-row">
+                <p className="pt-note">Changes here redraw {netName(targetNet.id)} at once. Undo puts it back.</p>
+                {/* Next steps (campaign change 5): each chip offers one step and does nothing until pressed. */}
+                <div className="nets-next" role="group" aria-label="Next steps">
+                  <span>Next:</span>
                   <button
                     type="button"
-                    disabled={blocked}
-                    onClick={() => {
-                      if (commit(() => makeNet(e, targetNet.id, preset), "replace net")) setSelected(null);
-                    }}
+                    className="nets-chip"
+                    disabled={blocked || !targetNet.faces.length || targetNet.faces.every((f) => f.show === "hidden")}
+                    onClick={() => patch((n) => n.nets.find((x) => x.id === targetNet.id)!.faces.forEach((f) => (f.show = "hidden")), "pupil space on the net")}
                   >
-                    Replace {netName(targetNet.id)}
+                    Pupils draw it (every face a pupil space)
                   </button>
                   <button
                     type="button"
+                    className="nets-chip"
+                    disabled={blocked || targetNet.faces.length > 26 || targetNet.faces.every((f) => f.label.text)}
+                    onClick={() => patch((n) => n.nets.find((x) => x.id === targetNet.id)!.faces.forEach((f, k) => !f.label.text && (f.label.text = String.fromCharCode(65 + k))), "letter the faces")}
+                  >
+                    Letter the faces A, B, C…
+                  </button>
+                  <button
+                    type="button"
+                    className="nets-chip"
                     disabled={blocked || d.nets.length >= MAX_NETS}
                     onClick={() => {
                       const caption = d.nets.length === 1 && !d.nets[0].caption.text ? "B" : "";
@@ -843,7 +865,24 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                   Add squares to {netName(targetNet.id)} by clicking the grid
                 </label>
               </FoldCard>
-              <FoldCard tool="nets" title="Nets" icon={LayoutGrid} defaultOpen summary={d.nets.length === 1 ? "1 net" : `${d.nets.length} nets`}>
+              {/* Focused first screen (campaign change 3): each net's settings and the paper are folded here. */}
+              <FoldCard
+                tool="nets"
+                title="More options"
+                icon={SlidersHorizontal}
+                summary={`${d.nets.length === 1 ? "1 net" : `${d.nets.length} nets`} · ${d.grid === "squares" ? `${d.unitCm} cm squares` : d.grid === "dots" ? `${d.unitCm} cm dots` : "plain paper"}`}
+                help={
+                  <>
+                    <p className="pt-note">
+                      Cube and cuboid nets are checked: a teacher note says when one does not fold, and which lettered faces end up opposite. Nothing is
+                      marked for you unless you press Mark the opposite face.
+                    </p>
+                    <p className="pt-note">Copy for Word carries the physical size shown under the nets; preview zoom never changes it.</p>
+                  </>
+                }
+              >
+                <section className="nets-more" aria-label="Nets">
+                <h3>{d.nets.length === 1 ? "The net" : "Nets"}</h3>
                 {d.nets.map((net, i) => (
                   <fieldset key={net.id} className="md-kit-group">
                     <legend>{d.nets.length > 1 ? `Net ${i + 1}` : "The net"}</legend>
@@ -854,7 +893,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                           label={`Net ${i + 1} caption`}
                           value={net.caption.text}
                           disabled={blocked}
-                          onCommit={(t) => commit(() => setNet(e, net.id, { caption: { text: t, ...(t.trim() ? {} : { show: "show" }) } }), "caption")}
+                          onCommit={(t) => commit(() => setNet(e, net.id, { caption: { text: t, ...(t.trim() ? {} : { show: "show" }) } }), "caption", true)}
                         />
                       </label>
                       <label>
@@ -868,7 +907,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                         </select>
                       </label>
                       <label>
-                        Squares across (0 fits)
+                        Grid width in squares (0 = fit the net)
                         <input
                           type="number"
                           min={0}
@@ -880,7 +919,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                         />
                       </label>
                       <label>
-                        Squares down (0 fits)
+                        Grid height in squares (0 = fit the net)
                         <input
                           type="number"
                           min={0}
@@ -938,22 +977,9 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                     </div>
                   </fieldset>
                 ))}
-              </FoldCard>
-              <FoldCard
-                tool="nets"
-                title="Paper"
-                icon={Printer}
-                summary={d.grid === "squares" ? `${d.unitCm} cm squares` : d.grid === "dots" ? `${d.unitCm} cm dots` : "Plain paper"}
-                help={
-                  <>
-                    <p className="pt-note">
-                      Cube and cuboid nets are checked: a teacher note says when one does not fold, and which lettered faces end up opposite. Nothing is
-                      marked for you unless you press Mark the opposite face.
-                    </p>
-                    <p className="pt-note">Copy for Word carries the physical size shown under the nets; preview zoom never changes it.</p>
-                  </>
-                }
-              >
+                </section>
+                <section className="nets-more" aria-label="Paper">
+                <h3>Paper</h3>
                 <div className="pt-fields">
                   <label className="pt-wide">
                     Grid
@@ -981,6 +1007,7 @@ export default function NetsPage({ active = true }: { active?: boolean }) {
                     </select>
                   </label>
                 </div>
+                </section>
               </FoldCard>
             </aside>
           </section>

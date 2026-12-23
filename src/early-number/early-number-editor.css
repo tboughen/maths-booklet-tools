@@ -1,0 +1,4 @@
+/* Loaded with the early number page only (first-load CSS is at its budget). */
+.en-item > legend { padding: 0; }
+.md-kit .panel-card .en-item-toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+.en-item:has(> legend .en-item-toggle[aria-expanded="false"]) { padding-bottom: 2px; }

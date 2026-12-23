@@ -1,5 +1,7 @@
 import type { MenuKind } from "./site/EditorDownloadMenu";
 import { ExampleGallery, ReturnToDiagram } from "./examples/ExampleGallery";
+import { AnswerCopyToggle } from "./site/AnswerPreviewToggle";
+import "./graph-quick.css";
 import { graphGallery } from "./examples/galleryCatalogue";
 import { StartFromStrip } from "./examples/StartFromStrip";
 import { EditorFoot } from "./site/EditorFoot";
@@ -168,6 +170,11 @@ export default function App({ active = true }: { active?: boolean }) {
   const [objectsExpanded, setObjectsExpanded] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState<MenuKind | false>(false);
   const [copying, setCopying] = useState(false);
+  // Show answers (campaign change 1): off, the screen is the pupil copy and what pupils draw wears the pink
+  // teacher-only ghost; on, it is drawn in answer red as on the answers copy. Copy image and Copy for Word copy it.
+  const [showAnswers, setShowAnswers] = useState(false);
+  // The line the equation form would draw, previewed on the graph as it is typed (campaign change 2).
+  const [previewEquation, setPreviewEquation] = useState<LineEquation | null>(null);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "error">(
     "saved",
   );
@@ -614,8 +621,9 @@ export default function App({ active = true }: { active?: boolean }) {
     setCopying(true);
     setExportMenuOpen(false);
     try {
-      if (imageOnly) await copyPngToClipboard(() => renderDiagramPng(document));
-      else await copyDiagram(document);
+      const view = showAnswers ? "answer" : "pupil";
+      if (imageOnly) await copyPngToClipboard(() => renderDiagramPng(document, view));
+      else await copyDiagram(document, view);
       setToast({
         kind: "success",
         title: imageOnly ? "Image copied" : "Copied for Word",
@@ -706,7 +714,7 @@ export default function App({ active = true }: { active?: boolean }) {
         </PageHeading>
 
         <section className="workspace">
-          <Panel className="editor-card">
+          <Panel className={`editor-card ${showAnswers ? "graph-teacher-view" : "graph-pupil-view"}`}>
             <EditorToolbar
               examples={
                 <ExampleGallery
@@ -724,6 +732,7 @@ export default function App({ active = true }: { active?: boolean }) {
                   onWorked={(resource) => commit({ ...resource, selectedObjectId: null }, "use worked version")}
                 />
               }
+              answers={<AnswerCopyToggle checked={showAnswers} disabled={blocked} onChange={setShowAnswers} />}
               onUndo={undo}
               onRedo={redo}
               onReset={resetDiagram}
@@ -812,6 +821,18 @@ export default function App({ active = true }: { active?: boolean }) {
                 }}
               />
               <GraphCanvas
+                preview={
+                  previewEquation && equationOpen
+                    ? (() => {
+                        try {
+                          const [start, end] = pointsForEquation(previewEquation, getBounds(document));
+                          return { id: "preview", kind: "straight", display: "line", strokeStyle: "solid", start, end } as StraightObject;
+                        } catch {
+                          return null;
+                        }
+                      })()
+                    : null
+                }
                 zoom={previewZoom}
                 onScale={setViewScale}
                 disabled={blocked}
@@ -874,7 +895,7 @@ export default function App({ active = true }: { active?: boolean }) {
               scale={viewScale}
               size={
                 <CopyStatus
-                  teacher={false}
+                  teacher={showAnswers}
                   // A line or point pupils draw is a pupil space; the object itself is its answer.
                   count={{ spaces: drawnByPupils, answered: drawnByPupils }}
                   width={exportMetrics.widthCm}
@@ -930,6 +951,7 @@ export default function App({ active = true }: { active?: boolean }) {
                 key={`${editingEquationId ?? "new"}-${equationRevision}`}
                 disabled={recoveryConflict || copying}
                 editing={editingStraight}
+                onPreview={setPreviewEquation}
                 onSubmit={submitEquation}
                 onClose={() => {
                   drafts.cancel("equation");

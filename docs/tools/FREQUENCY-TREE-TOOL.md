@@ -58,3 +58,16 @@ Lines are normal or bold (the Lines control beside Branch length): bold multipli
   them (November 2018 1F Q17, November 2025 2F Q13). An empty object is not saved. The probability tree takes the
   same field for its outcome names.
 
+## Wave B usability (22 Dec 2026)
+
+Editor only; the document, exports and the MCP service are unchanged.
+
+- Every text field is live (`LiveText` in `src/probability-tree/LiveText.tsx`): one undo step per visit, Escape puts
+  back the visit's start, a refused value keeps its reason under the field.
+- A Start from strip shows the plain tree and the five exam trees.
+- A next-step chip offers "Save the 3 missing counts as pupil-space answers" when empty counts follow from the
+  others: it works them out as Work out missing counts does, and makes each newly filled count a pupil space, so
+  pupils still see blanks and the answers copy shows the counts. One undo step; nothing happens until it is pressed.
+- The Work out counts card's summary says what can be worked out now, not what the button does.
+- **Layout** is now **More options**.
+

@@ -44,7 +44,7 @@ test("types a column addition, writes a carry, makes the answer a pupil space an
 test("works long multiplication out only when asked, and changes method and squares", async ({ page }) => {
   await boot(page, examples.find((x) => x.id === "long-multiplication")!.make(false));
   expect((await saved(page)).document.answer.text).toBe("");
-  await page.getByRole("button", { name: "Work the method out", exact: true }).click();
+  // Work out sits in the Method card, under Type the maths, as the pink teacher-only button.
   await page.getByRole("button", { name: "Work out", exact: true }).click();
   let d = (await saved(page)).document;
   expect(d.answer).toEqual({ text: "23478", show: "hidden" });
@@ -55,7 +55,7 @@ test("works long multiplication out only when asked, and changes method and squa
   await page.getByRole("button", { name: "Move one column left" }).click();
   expect((await saved(page)).document.working[0].place).toBe(1);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Square size" }).selectOption("8");
   expect((await saved(page)).document.cellMm).toBe(8);
   await page.getByRole("combobox", { name: "Method", exact: true }).selectOption("short-division");
@@ -82,4 +82,30 @@ test("what pupils see: a switch per kind, leave out prints nothing in either cop
   expect((await saved(page)).document.answer.show).toBe("show");
   await page.getByRole("button", { name: "Undo" }).click();
   expect((await saved(page)).document.answer.show).toBe("hidden");
+});
+
+test("Type the maths shows the sum and sets out a new one as it is typed: method, numbers and empty working rows, nothing worked out", async ({ page }) => {
+  await page.goto("/tools/written-method");
+  const doc = () => page.evaluate(() => JSON.parse(localStorage.getItem("maths-booklet-tools:written-method:v1") ?? "null").document);
+  const typed = page.getByRole("textbox", { name: "Type the maths" });
+  // The box shows the sum on the drawing (the first screen's column addition).
+  await expect(typed).toHaveValue("4758 + 2696");
+  await typed.fill("346 x 2");
+  await typed.fill("346 x 27");
+  await expect(page.getByText("Set out as Long multiplication: 346 × 27.")).toBeVisible();
+  let d = await doc();
+  expect(d.method).toBe("multiply");
+  expect(d.numbers.map((n: { value: { text: string } }) => n.value.text)).toEqual(["346", "27"]);
+  expect(d.working.map((r: { value: { text: string } }) => r.value.text)).toEqual(["", ""]);
+  expect(d.answer.text).toBe("");
+  // Text that cannot be read keeps the last good drawing, with the reason beside the box.
+  await typed.fill("346 x");
+  await typed.press("Enter");
+  await expect(page.getByText("Type two numbers with a sign between them, such as 346 x 27.")).toBeVisible();
+  expect((await doc()).numbers.map((n: { value: { text: string } }) => n.value.text)).toEqual(["346", "27"]);
+  // Escape puts back the sum the visit began with, leaving no step.
+  await typed.press("Escape");
+  await expect(typed).toHaveValue("4758 + 2696");
+  d = await doc();
+  expect(d.method).toBe("add");
 });

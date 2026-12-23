@@ -74,9 +74,14 @@ import { PupilSpaceHint } from "../site/LabelTargets";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { commonVisibility, TARGET_TIP, TARGET_TIP_SPACE, togglePupilSpace, visibilityStep, visibilityWords, type Visibility } from "../editor-kit/visibility";
 import { houseVisibility, withHouseVisibility } from "../editor-kit/houseLabelVisibility";
+import { LiveDraftField, type CommitResult } from "../figures/LiveDraftField";
+import { typedLabel } from "../figures/typedLabel";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { Eye, Layers, Printer, Square, Tag } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:area:v1");
+/** The Start from strip (campaign change 3): the plain shapes, one press each. */
+const START_FROM = ["area-plain-rectangle", "area-plain-l-shape", "area-plain-triangle", "area-plain-trapezium", "area-plain-circle", "area-plain-semicircle"];
 type View = "pupil" | "answer";
 const ARC_NAMES: Record<ArcKind, string> = { none: "Straight", out: "Semicircle added", in: "Semicircle cut out" };
 const pointName = (id: string) => (id === "o" ? "The centre" : id === "a" ? "End A of the line" : id === "b" ? "End B of the line" : /^v\d+$/.test(id) ? `Corner ${id.slice(1)}` : id);
@@ -97,64 +102,23 @@ function initial() {
   return { e: start.document, recovery: start.recovery, message: start.message };
 }
 
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. */
-function DraftField({ label, value, onCommit, disabled, maxLength = 24, inputMode, onHistory }: {
+/**
+ * A settings field that applies as it is typed (campaign change 2, wave B): one undo step per visit, Escape puts back
+ * what the diagram held, and text that cannot be drawn keeps the last good drawing with its reason beside the field.
+ */
+function DraftField({ label, value, onCommit, disabled, maxLength = 24, inputMode, onHistory, onVisitStart, onEnter }: {
   /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
   label: string;
   value: string;
-  onCommit: (value: string) => boolean | void;
+  onCommit: (value: string) => CommitResult;
   disabled?: boolean;
   maxLength?: number;
   inputMode?: "decimal" | "text";
+  onVisitStart?: () => void;
+  onEnter?: () => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [refused, setRefused] = useState(false);
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
-  const commit = () => {
-    if (draft === value) {
-      setEditing(false);
-      setRefused(false);
-      return;
-    }
-    // A refused value stays in the box, marked, so the teacher can correct it.
-    const ok = onCommit(draft) !== false;
-    setRefused(!ok);
-    if (ok) setEditing(false);
-  };
-  return (
-    <input
-      aria-label={label}
-      aria-invalid={refused || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || refused)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setRefused(false);
-        }
-      }}
-    />
-  );
+  return <LiveDraftField label={label} value={value} onCommit={onCommit} disabled={disabled} maxLength={maxLength} inputMode={inputMode} onHistory={onHistory} onVisitStart={onVisitStart} onEnter={onEnter} />;
 }
 
 const num = (s: string) => (/^-?\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : NaN);
@@ -172,6 +136,10 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
     [menu, setMenu] = useState<MenuKind | false>(false),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
+    // A message for the open options box, beside its cause (GEO-11).
+    [boxNote, setBoxNote] = useState(""),
+    // The Start from example now showing, until the teacher changes it.
+    [startedFrom, setStartedFrom] = useState<{ id: string; text: string } | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -204,6 +172,8 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   }
   const current = selected && slots.some((x) => x.id === selected) ? selected : null;
   const chosen = current ? d.labels.find((l) => l.id === current) : undefined;
+  const labelAtVisit = useRef<ReturnType<typeof makeLabel> | null>(null);
+  useEffect(() => setBoxNote(""), [selected]);
   const pxPerMm = (96 / 25.4) * fitted.scale;
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
@@ -246,11 +216,19 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   }
   /** What pupils see of one label: one undo step. Nothing typed yet gives a message instead. */
   function setVisibility(id: string, v: Visibility) {
-    const next = withHouseVisibility(d.labels.find((l) => l.id === id) ?? makeLabel(id), v, "the length");
+    const label = d.labels.find((l) => l.id === id) ?? makeLabel(id);
+    let next = withHouseVisibility(label, v, "the length");
+    // A place with nothing typed becomes a pupil space at once, with no answer saved yet: the status line flags it
+    // and the box asks for the answer (GEO-11). A letter still needs its answer first, and the box says so.
+    if (typeof next === "string" && v === "hidden" && !label.text.trim() && !label.answer.trim()) next = { ...label, state: "hidden", text: "", answer: "" };
     if (typeof next === "string") {
-      setMessage(next);
+      if (boxAnchor) {
+        setBoxNote(next);
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.md-options-box input[aria-label^="Saved answer"]')?.focus());
+      } else setMessage(next);
       return false;
     }
+    setBoxNote("");
     return setLabel(id, (l) => void Object.assign(l, next), visibilityStep(v, `the label on ${slotName(id)}`));
   }
   /** Every label at once; one undo step. Labels with nothing typed stay as they are. */
@@ -274,9 +252,9 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
     patch((n) => void (n.labels = n.labels.filter((l) => l.id !== id)), "remove label");
   }
   /** A new shape keeps every label it still has a place for; Undo brings back any it lost. */
-  function setShape(update: (n: AreaDocument) => void, label: string) {
+  function setShape(update: (n: AreaDocument) => void, label: string, base: Envelope = e) {
     if (blocked) return false;
-    const n = structuredClone(e);
+    const n = structuredClone(base);
     update(n.document);
     if (!n.document.hole && n.document.shaded === "hole") n.document.shaded = "none";
     const kept = prune(n);
@@ -395,15 +373,19 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   /* ---------- Shape editing ---------- */
 
   const size = s.type === "polygon" ? extent(s) : null;
+  // The shape when the teacher came into the width or height field: a typed size stretches that shape, so typing
+  // "1", "12", "120" never compounds rounding through the sizes on the way (change 2).
+  const resizeBase = useRef<Envelope | null>(null);
   function resize(axis: "width" | "height", text: string) {
+    const base = resizeBase.current ?? e;
+    const size = base.document.shape.type === "polygon" ? extent(base.document.shape) : null;
     if (!size) return false;
     const v = num(text);
     if (!(v >= 10 && v <= 150)) {
-      setMessage("Give a size from 10 to 150 mm.");
-      return false;
+      return "Give a size from 10 to 150 mm.";
     }
     const k = v / size[axis];
-    return setShape((n) => Object.assign(n, stretch(n, axis === "width" ? k : 1, axis === "height" ? k : 1)), axis === "width" ? "change width" : "change height");
+    return setShape((n) => Object.assign(n, stretch(n, axis === "width" ? k : 1, axis === "height" ? k : 1)), axis === "width" ? "change width" : "change height", base);
   }
   /**
    * A new shape comes with its own example labels, so no old length is left on the wrong side (GEO-09). The old shape
@@ -434,8 +416,9 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   const anchors = hitAnchors(e, g);
   const currentPreset = presetOf(d);
   const slotName = (id: string) => slots.find((x) => x.id === id)?.name ?? id;
-  const mmField = (labelText: string, value: number, apply: (v: number) => boolean, min: number, max: number) => (
+  const mmField = (labelText: string, value: number, apply: (v: number) => CommitResult, min: number, max: number, onVisitStart?: () => void) => (
     <DraftField
+      onVisitStart={onVisitStart}
       label={labelText}
       value={String(round(value))}
       inputMode="decimal"
@@ -443,10 +426,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
       disabled={blocked}
       onCommit={(v) => {
         const x = num(v);
-        if (!(x >= min && x <= max)) {
-          setMessage(`Give a number from ${min} to ${max}.`);
-          return false;
-        }
+        if (!(x >= min && x <= max)) return `Type a number from ${min} to ${max}.`;
         return apply(x);
       }}
     />
@@ -528,6 +508,20 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="area"
+              examples={areaGallery}
+              ids={START_FROM}
+              current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's shape back.
+                if (busy || recovery !== null) return;
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setBoxAnchor(null);
+                setStartedFrom({ id, text: canonical(validate(resource)) });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -549,7 +543,9 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                         return { ...ghost, className: `area-hit${a.id === current ? " area-current" : ""}${m ? "" : " area-unmarked"} ${ghost.className}` };
                       })()}
                       style={{ left: a.at.x * pxPerMm, top: a.at.y * pxPerMm }}
-                      aria-label={`Select the label on ${a.name} (${a.id})${(() => {
+                      data-options-anchor
+                      data-slot={a.id}
+                      aria-label={`Select the label on ${a.name}${(() => {
                         const m = d.labels.find((x) => x.id === a.id);
                         const words = m ? visibilityWords(houseVisibility(m)) : "";
                         return words ? `, ${words}` : "";
@@ -571,35 +567,25 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                 </div>
                 {boxAnchor && current && (
                   <OptionsBox anchor={boxAnchor} anchorKey={current} focusField={!coarse} title={`The label on ${slotName(current)}`} onClose={() => setBoxAnchor(null)}>
-                    <VisibilitySwitch name="What pupils see" caption="What pupils see" value={chosen ? houseVisibility(chosen) : "omit"} disabled={blocked} onChange={(v) => setVisibility(current, v)} />
+                    {boxNote && (
+                      <p className="pt-note area-box-note" role="status">
+                        {boxNote}
+                      </p>
+                    )}
                     <div className="pt-fields">
                       <label>
-                        Length or letter
+                        {chosen && houseVisibility(chosen) === "hidden" && chosen.state !== "symbol" ? "Saved answer (answers copy only)" : "Length or letter"}
                         <DraftField
                           key={`${current}-text`}
                           onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
                           label={`Text of the label on ${slotName(current)}`}
                           value={chosen ? (houseVisibility(chosen) === "hidden" && chosen.state !== "symbol" ? chosen.answer : chosen.text) : ""}
                           disabled={blocked}
-                          onCommit={(v) =>
-                            setLabel(current, (l) => {
-                              const t = v.trim();
-                              // A pupil space keeps its words as the saved answer; a letter keeps its own text.
-                              if (houseVisibility(l) === "hidden" && l.state !== "symbol") {
-                                l.answer = t;
-                                if (!t) l.state = "blank";
-                                return;
-                              }
-                              // A left-out label keeps what was typed and stays left out; an empty place shows what is typed.
-                              const was = l.text;
-                              l.text = t;
-                              // Typing a length or a letter shows it; clearing it leaves the place blank.
-                              if (!t && (l.state === "value" || l.state === "symbol")) l.state = l.answer ? "hidden" : "blank";
-                              else if (t && l.state === "blank" && !was) l.state = /\d/.test(t) && !l.answer ? "value" : "symbol";
-                              else if (t && l.state === "value" && !/\d/.test(t)) l.state = "symbol";
-                              else if (t && l.state === "symbol" && /\d/.test(t) && !l.answer) l.state = "value";
-                            }, "edit label")
-                          }
+                          // The label as it was when the teacher came into the field: typing is read from there, so a
+                          // pupil space stays a pupil space whatever is typed on the way (wave B).
+                          onVisitStart={() => void (labelAtVisit.current = chosen ?? makeLabel(current))}
+                          onEnter={() => setBoxAnchor(null)}
+                          onCommit={(v) => setLabel(current, (l) => void Object.assign(l, typedLabel(labelAtVisit.current ?? l, v)), "edit label")}
                         />
                       </label>
                       {chosen?.state === "symbol" && (
@@ -611,11 +597,13 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                             label="Saved answer (answers copy only)"
                             value={chosen.answer}
                             disabled={blocked}
+                            onEnter={() => setBoxAnchor(null)}
                             onCommit={(v) => setLabel(current, (l) => void (l.answer = v.trim()), "edit answer")}
                           />
                         </label>
                       )}
                     </div>
+                    <VisibilitySwitch name="What pupils see" caption="What pupils see" value={chosen ? houseVisibility(chosen) : "omit"} disabled={blocked} onChange={(v) => setVisibility(current, v)} />
                     {chosen && houseVisibility(chosen) === "hidden" && chosen.state !== "symbol" && (
                       <label className="pt-hide">
                         <input
@@ -628,7 +616,10 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                       </label>
                     )}
                     {chosen && houseVisibility(chosen) === "hidden" && chosen.answer && (
-                      <p className="pt-note">The answers copy prints {printed(chosen, "answer").text} here in pink; the pupil copy never shows it.</p>
+                      <p className="pt-note">The answers copy prints {printed(chosen, "answer").text} here in red; the pupil copy never shows it.</p>
+                    )}
+                    {chosen && houseVisibility(chosen) === "hidden" && !chosen.answer.trim() && (
+                      <p className="pt-note area-box-note">Pupil space with no answer saved yet: type the answer above for the answers copy.</p>
                     )}
                     <p className="pt-note">Type lengths with their units (8 cm). 1/2 prints as a stacked fraction, ^2 as ² and pi as π, so “25π cm²” stays exact.</p>
                     <div className="md-options-actions">
@@ -715,20 +706,25 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                     ))}
                   </select>
                 </label>
-                {size && (
-                  <>
-                    <label>
-                      Width (mm)
-                      {mmField("Shape width", size.width, (v) => resize("width", String(v)), 10, 150)}
-                    </label>
-                    <label>
-                      Height (mm)
-                      {mmField("Shape height", size.height, (v) => resize("height", String(v)), 10, 150)}
-                    </label>
-                  </>
-                )}
               </div>
-              <p className="pt-note">A new shape brings its own example lengths; changing the width or height keeps your labels. The drawing does not have to match the lengths you print.</p>
+              <p className="pt-note">A new shape brings its own example lengths. The drawing does not have to match the lengths you print.</p>
+              {size && (
+                // GEO-07: the drawing's size shapes the picture only, never the printed lengths, so it folds away.
+                <details className="area-shape-size">
+                  <summary>Shape of the drawing</summary>
+                  <div className="pt-fields">
+                    <label>
+                      Drawing width (mm)
+                      {mmField("Shape width", size.width, (v) => resize("width", String(v)), 10, 150, () => void (resizeBase.current = e))}
+                    </label>
+                    <label>
+                      Drawing height (mm)
+                      {mmField("Shape height", size.height, (v) => resize("height", String(v)), 10, 150, () => void (resizeBase.current = e))}
+                    </label>
+                  </div>
+                  <p className="pt-note">Changing the drawing&apos;s width or height keeps your labels.</p>
+                </details>
+              )}
               {s.type === "circle" && (
                 <>
                   <div className="pt-fields">
@@ -976,9 +972,10 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                   ))}
                 </div>
             </FoldCard>
+            {/* Focused first screen (campaign change 3): printing and the rarer settings are under More options. */}
             <FoldCard
               tool="area"
-              title="Printing"
+              title="More options"
               icon={Printer}
               summary={`${d.fontPt ?? 11} pt${d.grid ? " · cm squares" : ""}${d.notToScale ? " · not accurately drawn" : ""}`}
               help={

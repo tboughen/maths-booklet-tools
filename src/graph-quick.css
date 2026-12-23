@@ -1,0 +1,14 @@
+/* Graph editor rules from the 22 Dec 2026 campaign, loaded with the graph page (not the first-load stylesheet). */
+/* The graph's Show answers (campaign change 1). Off, the screen is the pupil copy: what pupils draw keeps its place
+   as a pink dashed, teacher-only ghost. On, it is drawn in answer red, as on the answers copy. Screen only: exports
+   render their own copy. */
+.graph-pupil-view .graph-straight--answer,
+.graph-pupil-view .graph-point--answer,
+.graph-pupil-view .graph-polygon--answer { stroke: #b0125b; stroke-dasharray: 3 3; stroke-opacity: .8; }
+.graph-pupil-view .graph-polygon--answer.graph-polygon--shaded,
+.graph-pupil-view .graph-region--answer { fill: #b0125b; fill-opacity: .08; }
+.graph-pupil-view .graph-vector-arrow--answer { fill: #b0125b; fill-opacity: .7; }
+.graph-pupil-view .point-labels .point-label--answer text,
+.graph-pupil-view .object-names .object-name--answer { fill: #b0125b; }
+/* The line the equation form would draw, while it is typed (campaign change 2). Screen only. */
+.graph-preview-line { stroke: #1d6fe0; stroke-width: 1.4; stroke-dasharray: 5 4; stroke-opacity: .85; pointer-events: none; }

@@ -7,10 +7,14 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { probabilityObjectsGallery } from "../examples/galleryCatalogue";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { LiveText, LiveTypingField } from "../probability-tree/LiveText";
+import { liveEditSession } from "../editor-kit/liveField";
+import { listOf, setCounters, setFaces, setSectors } from "./typeLists";
 import { housePreference, setLines } from "../site/houseStyle";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { copyStorageKey } from "../site/copyDocument";
@@ -75,7 +79,7 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { FONT } from "../../packages/function-machine-core/src/maths-text";
-import { Eye, Ruler, Shapes } from "lucide-react";
+import { Eye, Shapes, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:probability-objects:v1");
 /** A label on the diagram: its object and its place on the object. */
 type Address = { object: string; slot: Slot };
@@ -102,27 +106,12 @@ function initial() {
   return { e: fresh(), recovery: null, message: "" };
 }
 
-/** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
-const FieldErrors = createContext<{ lastError: () => string; report: (field: string, error: string | null) => void }>({
-  lastError: () => "",
-  report: () => undefined,
-});
 /**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
+ * Every field here is live (campaign change 2): applied as typed, one undo step per visit, the reason under the
+ * field when the text cannot be used. `onCommit` returns false after its commit refused the change; the commit
+ * then throws while typing, so the reason shows under the field.
  */
-function DraftField({
-  id,
-  label,
-  value,
-  onCommit,
-  disabled,
-  maxLength,
-  className,
-  inputMode,
-  onFocus,
-  onHistory,
-}: {
+function DraftField({ onCommit, inputMode, ...rest }: {
   id?: string;
   label: string;
   value: string;
@@ -131,64 +120,21 @@ function DraftField({
   maxLength: number;
   className?: string;
   inputMode?: "decimal" | "text";
-  onFocus?: () => void;
-  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  // A field that goes away takes its refused draft's reason with it.
-  useEffect(() => () => errors.report(label, null), [errors, label]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
   return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
+    <LiveTypingField
+      {...rest}
       inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
+      onCommit={(v) => {
+        if (!onCommit(v)) throw Error("That label cannot be used.");
       }}
     />
   );
 }
+
+/** The Start from strip's pictures (campaign change 3); a first visit opens on a fair spinner, already a finished example. */
+const START_FROM = ["po-plain-spinner-4", "po-plain-spinner-5", "po-plain-spinner-unequal", "po-plain-dice", "po-plain-bag-two", "po-two-spinners"];
 
 const TYPE_NAMES: Record<ProbabilityObject["type"], string> = { spinner: "spinner", dice: "dice", bag: "bag" };
 const SLOT_NAMES = { sector: "sector", face: "face", group: "group of counters" } as const;
@@ -244,20 +190,12 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
   const spaceCount = d.objects.reduce((n, o) => n + labels(o).filter((v) => v.show === "hidden").length, 0);
   const tally = countPupilSpaces(d.objects.flatMap((o) => labels(o)), (v) => v.show === "hidden", (v) => !!v.text.trim());
 
-  const lastError = useRef("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const fieldErrorContext = useRef({
-    lastError: () => lastError.current,
-    report: (field: string, error: string | null) =>
-      setFieldErrors((all) => {
-        if ((all[field] ?? null) === error) return all;
-        const next = { ...all };
-        if (error) next[field] = error;
-        else delete next[field];
-        return next;
-      }),
-  }).current;
-  const shownMessage = message || Object.values(fieldErrors)[0] || "";
+  const shownMessage = message;
+  const [startedFrom, setStartedFrom] = useState<{ id: string; e: Envelope } | null>(null);
+  /** What pupils saw of the label when the teacher came into its field: a pupil space retyped stays a pupil space. */
+  const visitShow = useRef<Visibility | null>(null);
+  /** The diagram when a list field's visit began: the list is applied to it, so typing never loses labels on the way. */
+  const visitBase = useRef<Envelope | null>(null);
   function commit(next: Envelope | (() => Envelope), label?: string): boolean {
     if (recovery !== null) return false;
     try {
@@ -266,8 +204,9 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
       setMessage("");
       return true;
     } catch (err) {
-      lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      // A live field's change shows its reason under the field instead (campaign change 2).
+      if (liveEditSession() !== null) throw err;
+      setMessage(err instanceof Error ? err.message : String(err));
       return false;
     }
   }
@@ -447,14 +386,8 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
         inputMode="decimal"
         disabled={blocked}
         onCommit={(text) => {
-          try {
-            const v = readNumber(text, min, max, label.toLowerCase());
-            return change(o.id, `change ${label.toLowerCase()}`, (x) => set(x, v));
-          } catch (err) {
-            lastError.current = err instanceof Error ? err.message : String(err);
-            setMessage(lastError.current);
-            return false;
-          }
+          const v = readNumber(text, min, max, label.toLowerCase().replace(/ \(.*\)$/, ""));
+          return change(o.id, `change ${label.toLowerCase()}`, (x) => set(x, v));
         }}
       />
     </label>
@@ -499,12 +432,38 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
     </label>
   );
 
+  /** Type the labels as one list (campaign change 4): "A, B, B, C" for a spinner, "3 R, 2 B" for a bag. */
+  const listField = (o: ProbabilityObject) => {
+    const [name, hint, set] =
+      o.type === "spinner"
+        ? (["Sectors", "A, B, B, C", setSectors] as const)
+        : o.type === "dice"
+          ? (["Faces", o.view === "cube" ? "front, top, right: 3, 1, 2" : "1, 2, 3, 4, 5, 6", setFaces] as const)
+          : (["Counters", "3 R, 2 B", setCounters] as const);
+    return (
+      <label className="type-list">
+        {name}, in order
+        <LiveText
+          id={`po-list-${o.id}`}
+          label={`${objectName(o.id)}: ${name.toLowerCase()}`}
+          placeholder={hint}
+          value={listOf(o)}
+          maxLength={240}
+          disabled={blocked}
+          onVisitStart={() => (visitBase.current = history.present)}
+          apply={(text) => {
+            const base = visitBase.current ?? e;
+            commit(() => set(base, o.id, text), `change ${name.toLowerCase()}`);
+          }}
+        />
+      </label>
+    );
+  };
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(answerSvg), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
   const selectedSector = selectedObject?.type === "spinner" && selected ? selectedObject.sectors[slotIndex(selected.slot)] : undefined;
   const selectedGroup = selectedObject?.type === "bag" && selected ? selectedObject.groups[slotIndex(selected.slot)] : undefined;
   return (
-    <FieldErrors.Provider value={fieldErrorContext}>
     <div className="app-shell booklet-editor pt-editor po-editor">
       <main className="main-content" id={active ? "main-content" : undefined} tabIndex={-1}>
         <PageHeading title="Spinners, dice and bags" description="Draw spinners with equal or unequal sectors, dice and bags of counters, with labels left blank or hidden for pupils.">
@@ -585,6 +544,17 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="probability-objects"
+              examples={probabilityObjectsGallery}
+              ids={START_FROM}
+              current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -634,14 +604,21 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                     <div className="pt-fields">
                       <label>
                         Label
-                        <DraftField
+                        <LiveText
                           key={`${selected.object}-${selected.slot}`}
+                          id={`po-box-${selected.object}-${selected.slot.replace(":", "-")}`}
                           onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
                           label={`Text of the ${slotName(selected)}`}
                           value={selectedValue.text}
                           maxLength={MAX_TEXT}
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setLabel(e, selected.object, selected.slot, { text: v }))}
+                          onVisitStart={() => (visitShow.current = selectedValue.show)}
+                          apply={(v) => {
+                            // Blank, zero and pupil-space states stay as they were when the field was entered.
+                            const start = visitShow.current ?? selectedValue.show;
+                            const show = v.trim() ? start : start === "hidden" ? "show" : start;
+                            commit(() => setLabel(e, selected.object, selected.slot, { text: v, show }), "change label");
+                          }}
                         />
                       </label>
                     </div>
@@ -661,14 +638,8 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                             inputMode="decimal"
                             disabled={blocked || selectedObject.shape === "polygon"}
                             onCommit={(text) => {
-                              try {
-                                const angle = text.trim() ? readNumber(text, 1, 359, "a sector angle") : null;
-                                return change(selectedObject.id, "change sector angle", (x) => void ((x as typeof selectedObject).sectors[slotIndex(selected.slot)].angle = angle));
-                              } catch (err) {
-                                lastError.current = err instanceof Error ? err.message : String(err);
-                                setMessage(lastError.current);
-                                return false;
-                              }
+                              const angle = text.trim() ? readNumber(text, 1, 359, "a sector angle") : null;
+                              return change(selectedObject.id, "change sector angle", (x) => void ((x as typeof selectedObject).sectors[slotIndex(selected.slot)].angle = angle));
                             }}
                           />
                         </label>
@@ -799,6 +770,13 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                           <option value="polygon">Polygon ({o.sectors.length} sides)</option>
                         </select>
                       </label>
+                      {listField(o)}
+                    </div>
+                  )}
+                  {o.type === "spinner" && (
+                    <details className="po-more">
+                      <summary>Pointer, size and caption</summary>
+                    <div className="pt-fields">
                       <label>
                         Pointer
                         <select
@@ -812,21 +790,22 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                           <option value="none">None</option>
                         </select>
                       </label>
-                      {numberField(o, "Pointer direction (°)", o.pointerAngle, 0, 359, (x, v) => void ((x as typeof o).pointerAngle = v))}
-                      {numberField(o, "Turn (°)", o.rotation, 0, 359, (x, v) => void ((x as typeof o).rotation = v))}
+                      {numberField(o, "Pointer points to (degrees clockwise from the top)", o.pointerAngle, 0, 359, (x, v) => void ((x as typeof o).pointerAngle = v))}
+                      {numberField(o, "Turn the spinner (degrees)", o.rotation, 0, 359, (x, v) => void ((x as typeof o).rotation = v))}
                       {numberField(o, "Size (mm)", o.sizeMm, SPINNER_MM.min, SPINNER_MM.max, (x, v) => void ((x as typeof o).sizeMm = v))}
                       {emptySelect(o)}
                       {captionField(o)}
                     </div>
-                  )}
-                  {o.type === "spinner" && (
-                    <>
                       {o.shape === "circle" && (
                         <label className="pt-hide">
                           <input type="checkbox" disabled={blocked} checked={o.rightAngles} onChange={(ev) => change(o.id, "change right angles", (x) => void ((x as typeof o).rightAngles = ev.target.checked))} />
                           Mark right angles
                         </label>
                       )}
+                    </details>
+                  )}
+                  {o.type === "spinner" && (
+                    <>
                       <div className="pt-row">
                         <button type="button" disabled={blocked || o.sectors.length >= MAX_SECTORS} onClick={() => commit(() => addSector(e, o.id), "add sector")}>
                           Add a sector
@@ -870,10 +849,16 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                             <option value="numbers">Numbers</option>
                           </select>
                         </label>
-                        {numberField(o, "Size (mm)", o.sizeMm, DICE_MM.min, DICE_MM.max, (x, v) => void ((x as typeof o).sizeMm = v))}
-                        {emptySelect(o)}
-                        {captionField(o)}
+                        {listField(o)}
                       </div>
+                      <details className="po-more">
+                        <summary>Size and caption</summary>
+                        <div className="pt-fields">
+                          {numberField(o, "Size (mm)", o.sizeMm, DICE_MM.min, DICE_MM.max, (x, v) => void ((x as typeof o).sizeMm = v))}
+                          {emptySelect(o)}
+                          {captionField(o)}
+                        </div>
+                      </details>
                       {o.view === "faces" && (
                         <div className="pt-row">
                           <button type="button" disabled={blocked || o.faces.length >= MAX_FACES} onClick={() => change(o.id, "add face", (x) => void (x as typeof o).faces.push(value()))}>
@@ -890,6 +875,9 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                   )}
                   {o.type === "bag" && (
                     <>
+                      <div className="pt-fields">{listField(o)}</div>
+                      <details className="po-more">
+                        <summary>Caption and rows</summary>
                       <div className="pt-fields">
                         {captionField(o)}
                         <label>
@@ -915,6 +903,7 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
                           </select>
                         </label>
                       </div>
+                      </details>
                       <p className="pt-note">
                         {o.groups.map((gr) => `${gr.count} ${gr.label.text || "plain"}`).join(", ")}. Click a counter to change its group.
                       </p>
@@ -960,8 +949,8 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
             </FoldCard>
             <FoldCard
               tool="probability-objects"
-              title="Layout"
-              icon={Ruler}
+              title="More options"
+              icon={SlidersHorizontal}
               summary={d.lines === "bold" ? "Bold lines" : "Normal lines"}
               help={
                 <>
@@ -1051,6 +1040,5 @@ export default function ProbabilityObjectsPage({ active = true }: { active?: boo
         )}
       </main>
     </div>
-    </FieldErrors.Provider>
   );
 }

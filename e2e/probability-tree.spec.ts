@@ -42,7 +42,7 @@ test("edits a probability from the tree, makes it a pupil space and undoes", asy
   // Typing, then pressing somewhere else, keeps what was typed (one undo step).
   await target.click();
   await page.keyboard.type("3/7");
-  await page.getByRole("button", { name: "Examples" }).hover();
+  await page.getByRole("button", { name: "Examples", exact: true }).hover();
   await page.mouse.down();
   await page.mouse.up();
   await page.keyboard.press("Escape");
@@ -121,9 +121,9 @@ test("what pupils see: double-click, typing first, leave out, the kind switches 
   expect(await undoName()).toContain("clear 6 pupil spaces");
   await page.getByRole("button", { name: "Undo" }).click();
   expect(await shows()).toEqual(Array(6).fill("hidden"));
-  // The folded Layout row says what is set, and its stepper takes a typed size.
-  await expect(page.locator(".md-fold").filter({ hasText: "Layout" })).toContainText("32 mm branches · 14 mm spacing");
-  await page.getByRole("button", { name: "Layout" }).click();
+  // The folded More options row says what is set, and its stepper takes a typed size.
+  await expect(page.locator(".md-fold").filter({ hasText: "More options" })).toContainText("32 mm branches · 14 mm spacing");
+  await page.getByRole("button", { name: "More options" }).click();
   const length = page.getByRole("textbox", { name: "Branch length (mm)" });
   await length.fill("30");
   await length.press("Enter");
@@ -176,8 +176,10 @@ test("grows an unequal tree, fills from a bag and calculates a given-that answer
   expect((await saved(page)).document.branches).toHaveLength(8);
   // The rarer groups are folded into one row each; pressing the row opens it.
   await page.getByRole("button", { name: "Fill probabilities" }).click();
+  // The bag starts empty (STA-15) and filling asks nothing: Undo takes it back (STA-18).
+  await page.getByRole("textbox", { name: "Items in the bag, in branch order" }).fill("5, 3");
   await page.getByRole("button", { name: "Fill from bag" }).click();
-  await page.getByRole("button", { name: "Use this tree" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect((await saved(page)).document.branches.map((b: { probability: { text: string } }) => b.probability.text)).toEqual([
     "5/8", "4/7", "3/6", "3/6", "3/7", "3/8", "5/7", "2/7",
   ]);
@@ -213,7 +215,7 @@ test("exports a 600 ppi PNG and an SVG at the stated physical size", async ({ pa
 
 test("work survives leaving the page and reloading", async ({ page }) => {
   await boot(page);
-  await page.getByRole("button", { name: "Layout" }).click();
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel("Stage 1 title").fill("Bag A");
   await page.getByLabel("Stage 1 title").press("Enter");
   await switchTool(page, "Venn diagrams");
@@ -228,7 +230,7 @@ test("bold lines are saved, printed and undoable; normal lines are not saved (U1
   const art = page.getByTestId("tree-resource").locator("svg").first();
   const first = async () => Number((await art.innerHTML()).match(/stroke-width="([\d.]+)"/)![1]);
   const normal = await first();
-  await page.getByRole("button", { name: "Layout" }).click();
+  await page.getByRole("button", { name: "More options" }).click();
   const lines = page.getByLabel("Lines", { exact: true });
   await lines.selectOption("bold");
   await expect.poll(async () => (await saved(page))?.document.lines).toBe("bold");

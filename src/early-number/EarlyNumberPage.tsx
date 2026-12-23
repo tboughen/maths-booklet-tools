@@ -86,6 +86,7 @@ import {
 import { LINK_PREFIX, earlyNumberLink, parseEarlyNumberLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { liveEditSession, useLiveField } from "../editor-kit/liveField";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
@@ -94,13 +95,17 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Eye, LayoutGrid, Ruler } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import "./early-number-editor.css";
+import { ChevronDown, ChevronRight, Eye, LayoutGrid, SlidersHorizontal } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:early-number:v1");
 /** A printed text slot on the diagram: an item's label or a part-whole circle. */
 type Address = { itemId: string; slot: Slot };
 const LETTERS = "ABCDEFGH";
-const CELL_WORDS: Record<CellCode, string> = { ".": "empty", a: "first colour counter", b: "second colour counter", "?": "hidden answer counter" };
+const CELL_WORDS: Record<CellCode, string> = { ".": "empty", a: "first colour counter", b: "second colour counter", "?": "pupil space counter" };
+/** The Start from strip's pictures (campaign change 3); a first visit opens on the default ten frame. */
+const START_FROM = ["early-number-how-many", "early-number-part-whole", "early-number-bond-to-ten", "early-number-plain-number-track", "early-number-missing-numbers"];
 const SQUARE_NEXT: Record<SquareState, SquareState> = { show: "blank", blank: "hidden", hidden: "show" };
 const SQUARE_WORDS: Record<SquareState, string> = { show: "shown", blank: "blank", hidden: "hidden answer" };
 const PART_NEXT: Record<CardPart, CardPart> = { show: "blank", blank: "hidden", hidden: "show", omit: "show" };
@@ -145,68 +150,68 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. A refused draft stays, marked invalid. */
+/**
+ * A live field (campaign change 2): what is typed applies as it is typed, one undo step per visit. Text that cannot
+ * be drawn stays in the field with its reason beside it, and the diagram keeps its last good version. Escape puts back
+ * exactly what the visit began with; with nothing typed it passes on, so it closes an options box.
+ */
 function DraftField({
+  id,
   label,
   value,
   onCommit,
   disabled,
   maxLength,
+  className,
+  inputMode,
+  onFocus,
   onHistory,
 }: {
+  id?: string;
   label: string;
   value: string;
+  /** Use the typed text; false when it cannot be drawn (the page's last error says why). */
   onCommit: (value: string) => boolean;
   disabled?: boolean;
   maxLength: number;
+  className?: string;
+  inputMode?: "decimal" | "text";
+  /** A visit begins: read what the value showed before typing, so a pupil space retyped stays a pupil space. */
+  onFocus?: () => void;
+  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  useEffect(() => () => errors.report(label, null), [errors, label]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const field = useLiveField({
+    id: id ?? `en-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    value,
+    onVisitStart: onFocus,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || "This can't be drawn yet.");
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        className={className}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="pt-error md-live-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -235,6 +240,9 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<Address | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
+    // The Items card shows one item's settings at a time: null is the last item, "" none (R7).
+    [expanded, setExpanded] = useState<string | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope }>(() => ({ id: null, e: startup.e })),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
@@ -289,7 +297,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!liveEditSession()) setMessage(lastError.current);
       return false;
     }
   }
@@ -312,6 +320,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
     setPending(null);
     setSelected(null);
     setBoxAnchor(null);
+    setExpanded(null);
     setView("pupil");
   }
   /** "item B (ten frame)": letters follow the order on the page. */
@@ -327,7 +336,10 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
   function choose(a: Address, anchor: HTMLElement) {
     setSelected(a);
     setBoxAnchor(anchor);
+    setExpanded(a.itemId);
   }
+  /** What a value showed before this visit to its field typed anything, so a pupil space retyped stays one. */
+  const visitShow = useRef<Visibility | null>(null);
   /** What pupils see of one label or circle: one undo step. A blank is already a space for pupils. */
   function setVisibility(a: Address, v: Visibility) {
     const l = valueAt(a);
@@ -494,8 +506,8 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               </select>
             </label>
             <label>
-              Hidden answers
-              <select aria-label={`Item ${L}: hidden answer counters`} value={h} disabled={blocked} onChange={(ev) => fill(a, b, Number(ev.target.value), "change hidden counters")}>
+              Pupil spaces
+              <select aria-label={`Item ${L}: pupil space counters`} value={h} disabled={blocked} onChange={(ev) => fill(a, b, Number(ev.target.value), "change hidden counters")}>
                 {range(0, item.size - a - b).map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -504,7 +516,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               </select>
             </label>
           </div>
-          <p className="pt-note">Counts fill in reading order. Click a cell on the frame to change just that cell: empty, first colour, second colour, hidden answer.</p>
+          <p className="pt-note">Counts fill in reading order. Click a cell on the frame to change just that cell: empty, first colour, second colour, pupil space (a counter on the answers copy).</p>
         </>
       );
     }
@@ -555,8 +567,8 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               </select>
             </label>
             <label>
-              Hidden answers
-              <select aria-label={`Item ${L}: hidden answer objects`} value={item.answer} disabled={blocked} onChange={(ev) => set((i) => void (i.answer = Number(ev.target.value)), "change hidden objects")}>
+              Pupil spaces
+              <select aria-label={`Item ${L}: pupil space objects`} value={item.answer} disabled={blocked} onChange={(ev) => set((i) => void (i.answer = Number(ev.target.value)), "change hidden objects")}>
                 {range(item.count ? 0 : 1, MAX_OBJECTS - item.count).map((n) => (
                   <option key={n} value={n}>
                     {n === 0 ? "None" : `${n} to draw`}
@@ -630,7 +642,11 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               value={v.text}
               maxLength={MAX_CIRCLE_TEXT}
               disabled={blocked}
-              onCommit={(t) => commit(() => setValue(e, item.id, slot, { text: t }), `change ${name.toLowerCase()}`)}
+              onFocus={() => (visitShow.current = null)}
+              onCommit={(t) => {
+                const was = (visitShow.current ??= v.show);
+                return commit(() => setValue(e, item.id, slot, { text: t, show: t.trim() && was === "hidden" ? "hidden" : undefined }), `change ${name.toLowerCase()}`);
+              }}
             />
           </label>
         );
@@ -662,7 +678,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               </select>
             </label>
           </div>
-          <p className="pt-note">Click a circle to hide its number for pupils. An empty circle is a blank.</p>
+          <p className="pt-note">Click a circle to type its number; double-click it for a pupil space. An empty circle is a pupil space with no answer.</p>
         </>
       );
     }
@@ -722,7 +738,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               />
             </label>
           </div>
-          <p className="pt-note">Click a square to change it: shown, blank (no answer), hidden answer.</p>
+          <p className="pt-note">Click a square to change it: Show, Pupil space (no answer), Pupil space (answer saved).</p>
           {shown > 0 && (
             <div className="pt-row">
               <button
@@ -945,6 +961,17 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                   if (upload) void importFile(upload);
                 }}
               />
+              <StartFromStrip
+                tool="early-number"
+                examples={earlyNumberGallery}
+                ids={START_FROM}
+                current={startedFrom.id && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+                disabled={blocked}
+                onUse={(resource, title, id) => {
+                  accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                  setStartedFrom({ id, e: resource });
+                }}
+              />
               <div className="pt-scroll editor-stage" ref={fitted.ref}>
                 <div className="pt-stage">
                   <div className="pt-resource" data-testid="early-number-resource" style={{ width: ((g.width * 96) / 25.4) * fitted.scale, height: ((g.height * 96) / 25.4) * fitted.scale }}>
@@ -1061,7 +1088,11 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                             value={selectedValue.text}
                             maxLength={selected.slot === "label" ? MAX_TEXT : MAX_CIRCLE_TEXT}
                             disabled={blocked}
-                            onCommit={(t) => commit(() => setValue(e, selected.itemId, selected.slot, { text: t }), "change text")}
+                            onFocus={() => (visitShow.current = null)}
+                            onCommit={(t) => {
+                              const was = (visitShow.current ??= selectedValue.show);
+                              return commit(() => setValue(e, selected.itemId, selected.slot, { text: t, show: t.trim() && was === "hidden" ? "hidden" : undefined }), "change text");
+                            }}
                           />
                         </label>
                       </div>
@@ -1099,11 +1130,11 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                 title="What pupils see"
                 icon={Eye}
                 defaultOpen
-                summary={answerCount === 0 ? "Nothing hidden" : `${answerCount} hidden answer${answerCount === 1 ? "" : "s"}`}
+                summary={answerCount === 0 ? "Everything shows" : `${answerCount} pupil space${answerCount === 1 ? "" : "s"}`}
                 help={
                   <p className="pt-note">
-                    Hidden answer: a space for pupils; the answers copy shows it in red. Blank: a space with no answer, on both copies. Leave out: nothing prints, not even a blank. Nothing
-                    is ever counted or filled in for you.
+                    Show: pupils see it. Pupil space: a space for pupils; the answers copy shows it in red. An empty label or circle is a pupil space with no answer, on both copies. Leave
+                    out: nothing prints, not even a space. Nothing is ever counted or filled in for you.
                   </p>
                 }
               >
@@ -1116,11 +1147,19 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                 </PupilSpaceHint>
               </FoldCard>
               <FoldCard tool="early-number" title="Items" icon={LayoutGrid} defaultOpen summary={`${d.items.length} item${d.items.length === 1 ? "" : "s"}`}>
-                {d.items.map((item, k) => (
-                  <fieldset key={item.id} className="md-kit-group" data-testid={`early-number-item-${k}`}>
+                {d.items.map((item, k) => {
+                  const open = expanded === null ? k === d.items.length - 1 : expanded === item.id;
+                  const Chevron = open ? ChevronDown : ChevronRight;
+                  return (
+                  <fieldset key={item.id} className="md-kit-group en-item" data-testid={`early-number-item-${k}`}>
                     <legend>
-                      {LETTERS[k]}: {kindWords(item)}
+                      <button type="button" className="en-item-toggle" aria-expanded={open} onClick={() => setExpanded(open ? "" : item.id)}>
+                        <Chevron size={14} aria-hidden="true" />
+                        {LETTERS[k]}: {kindWords(item)}
+                      </button>
                     </legend>
+                    {open && (
+                    <>
                     {itemSettings(item, k)}
                     <div className="pt-fields">
                       <label>
@@ -1132,25 +1171,21 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                           value={item.label.text}
                           maxLength={MAX_TEXT}
                           disabled={blocked}
-                          onCommit={(t) => commit(() => setValue(e, item.id, "label", { text: t, show: item.label.show === "omit" && t.trim() ? "show" : undefined }), "change label")}
+                          onFocus={() => (visitShow.current = null)}
+                          onCommit={(t) => {
+                            const was = (visitShow.current ??= item.label.show);
+                            return commit(() => setValue(e, item.id, "label", { text: t, show: !t.trim() ? undefined : was === "hidden" ? "hidden" : was === "omit" ? "show" : undefined }), "change label");
+                          }}
                         />
                       </label>
-                      <label>
-                        What pupils see
-                        <select
-                          aria-label={`Item ${LETTERS[k]}: label prints`}
-                          value={item.label.show}
-                          disabled={blocked}
-                          onChange={(ev) => setVisibility({ itemId: item.id, slot: "label" }, ev.target.value as Visibility)}
-                        >
-                          <option value="show">{item.label.text ? "Show" : "Show (a blank line)"}</option>
-                          <option value="hidden" disabled={!item.label.text}>
-                            Pupil space
-                          </option>
-                          <option value="omit">Leave out</option>
-                        </select>
-                      </label>
                     </div>
+                    <VisibilitySwitch
+                      name={`Item ${LETTERS[k]}: what pupils see of the label`}
+                      caption="What pupils see"
+                      value={item.label.show}
+                      disabled={blocked}
+                      onChange={(v) => setVisibility({ itemId: item.id, slot: "label" }, v)}
+                    />
                     <div className="pt-row">
                       <button type="button" disabled={blocked || k === 0} onClick={() => commit(() => moveItem(e, item.id, -1), "move left")}>
                         Move {LETTERS[k]} left
@@ -1170,11 +1205,14 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                         </button>
                       )}
                     </div>
+                    </>
+                    )}
                   </fieldset>
-                ))}
+                  );
+                })}
                 <div className="pt-row" role="group" aria-label="Add an item">
                   {ADD.map((x) => (
-                    <button key={x.type} type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newItem(x.type, "n1")), `add ${x.name.toLowerCase()}`)}>
+                    <button key={x.type} type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newItem(x.type, "n1")), `add ${x.name.toLowerCase()}`) && setExpanded(null)}>
                       Add {x.name.toLowerCase()}
                     </button>
                   ))}
@@ -1182,8 +1220,8 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               </FoldCard>
               <FoldCard
                 tool="early-number"
-                title="Layout"
-                icon={Ruler}
+                title="More options"
+                icon={SlidersHorizontal}
                 summary={d.print === "colour" ? "Colour" : "Black and white"}
                 help={
                   <>

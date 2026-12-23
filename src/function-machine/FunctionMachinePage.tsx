@@ -7,7 +7,7 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { functionMachineGallery } from "../examples/galleryCatalogue";
@@ -64,7 +64,12 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { FONT } from "../../packages/function-machine-core/src/maths-text";
-import { Eye, Ruler, Wand2, Workflow } from "lucide-react";
+import { Eye, Ruler, Workflow } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { TypeMathsCard } from "./TypeMathsCard";
+import { LiveBoxField } from "./LiveBoxField";
+import { drawMachines, machinesText, readMachines } from "./typeMaths";
+import "./algebra-strand.css";
 const STORAGE = copyStorageKey("maths-booklet-tools:function-machine:v1");
 type Doc = Envelope["document"];
 /** An item on the diagram: its machine and its place on the machine. */
@@ -73,6 +78,15 @@ type Address = { machine: string; slot: Slot };
 /** A new diagram starts from the house style's lines (U111). */
 function fresh() {
   const e = create();
+  if (housePreference().lines === "bold") e.document.lines = "bold";
+  return e;
+}
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "fm-plain-two-step";
+const START_FROM = ["fm-plain-one-step", FIRST_EXAMPLE, "fm-plain-inverse", "fm-find-output", "fm-find-input", "fm-letters"];
+function first() {
+  const plain = functionMachineGallery.find((x) => x.id === FIRST_EXAMPLE);
+  const e = plain ? plain.make(false) : fresh();
   if (housePreference().lines === "bold") e.document.lines = "bold";
   return e;
 }
@@ -89,7 +103,7 @@ function initial() {
   } catch {
     return { e: fresh(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
   }
-  return { e: fresh(), recovery: null, message: "" };
+  return { e: first(), recovery: null, message: "", example: FIRST_EXAMPLE };
 }
 
 /** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
@@ -97,87 +111,6 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
- */
-function DraftField({
-  id,
-  label,
-  value,
-  onCommit,
-  disabled,
-  maxLength,
-  className,
-  inputMode,
-  onFocus,
-  onHistory,
-}: {
-  id?: string;
-  label: string;
-  value: string;
-  onCommit: (value: string) => boolean;
-  disabled?: boolean;
-  maxLength: number;
-  className?: string;
-  inputMode?: "decimal" | "text";
-  onFocus?: () => void;
-  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
-  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
-  return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
-  );
-}
-
 export default function FunctionMachinePage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
@@ -194,7 +127,10 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [hideFilled, setHideFilled] = useState(true),
     [between, setBetween] = useState(true),
-    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
+    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope | null }>(() => ({ id: startup.example ?? null, e: startup.example ? startup.e : null }));
+  // The diagram when a typing visit began: a pupil space retyped stays a pupil space (never read from the live diagram).
+  const typedFrom = useRef<Envelope | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
   const e = history.present,
@@ -285,6 +221,25 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
   function choose(a: Address, anchor: HTMLElement) {
     setSelected(a);
     setBoxAnchor(anchor);
+  }
+  /** A change typed in a live field: validated here, so an unusable value throws its reason to the field. */
+  function live(next: Envelope, label: string) {
+    if (blocked) throw Error("Finish the step in progress first.");
+    documentHistory.commit(validate(next), label);
+    setMessage("");
+    setStartedFrom({ id: null, e: null });
+  }
+  /** Enter in a box moves to the next item along the machine (then the next machine), like Tab. */
+  function openNext(a: Address) {
+    const drawn = g.hits.filter((h) => valueAt({ machine: h.machineId, slot: h.slot }));
+    const at = drawn.findIndex((h) => h.machineId === a.machine && h.slot === a.slot);
+    const next = drawn[at + 1];
+    if (!next) return setBoxAnchor(null);
+    requestAnimationFrame(() => {
+      const el = document.querySelectorAll<HTMLElement>(".fm-editor .pt-resource .pt-hit")[at + 1];
+      if (el) choose({ machine: next.machineId, slot: next.slot }, el);
+      else setBoxAnchor(null);
+    });
   }
   const valueAt = (a: Address) => {
     const m = d.machines.find((x) => x.id === a.machine);
@@ -491,6 +446,17 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="function-machine"
+              examples={functionMachineGallery}
+              ids={START_FROM}
+              current={startedFrom.id && startedFrom.e && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -537,6 +503,9 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
                     anchor={boxAnchor}
                     anchorKey={`${selected.machine}:${selected.slot}`}
                     focusField={!coarse}
+                    // Beside the whole machine, so the box never covers the next box (ALG-16).
+                    placeBy={boxAnchor.closest<HTMLElement>(".pt-resource")}
+                    bounds={boxAnchor.closest<HTMLElement>(".editor-card")}
                     title={`The ${slotName(selected)}`}
                     onClose={() => setBoxAnchor(null)}
                   >
@@ -544,14 +513,15 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
                     <div className="pt-fields">
                       <label>
                         {selected.slot.startsWith("op:") ? "Operation" : "Text or number"}
-                        <DraftField
+                        <LiveBoxField
                           key={`${selected.machine}-${selected.slot}`}
-                          onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+                          id={`fm-box-${selected.machine}-${selected.slot}`}
                           label={`Text of the ${slotName(selected)}`}
                           value={selectedValue.text}
                           maxLength={MAX_TEXT}
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setSlot(e, selected.machine, selected.slot, { text: v }))}
+                          apply={(v) => live(setSlot(e, selected.machine, selected.slot, { text: v }), `edit the ${slotName(selected)}`)}
+                          onEnter={() => openNext(selected)}
                         />
                       </label>
                     </div>
@@ -624,6 +594,53 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
           <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Function machine settings">
             <ReturnToDiagram />
             {/* One column (the usability pilot, rolled out 22 Nov 2026): the main cards open, the rarer groups folded. */}
+            <TypeMathsCard
+              tool="function-machine"
+              id="fm-type"
+              label="Type the machine"
+              value={machinesText(e)}
+              placeholder="7 → ×4 → +3 → ?"
+              examples={["5 → ×3 → ?", "x → ×3 → +2 → ?", "? → ×2 → −5 → 17", "12 → ÷4 → ? → +6 → ?"]}
+              summary={`${d.machines.length} machine${d.machines.length === 1 ? "" : "s"} · ${d.machines.reduce((n, m) => n + m.steps.length, 0)} boxes`}
+              help={
+                <>
+                  <p className="pt-note">Type the start, each box and the end with arrows between them (→ or -&gt;). ? or nothing is a blank for pupils. Type x3, /2 or -8: they print as × 3, ÷ 2 and − 8. A number between two boxes is the value on that arrow. One machine per line.</p>
+                  <p className="pt-note">Nothing is worked out as you type. A pupil space you retype stays a pupil space.</p>
+                </>
+              }
+              chipsOf={(text) => {
+                const r = readMachines(text);
+                return r.error ? [...r.chips, { key: "?", text: r.error, ok: false }] : r.chips;
+              }}
+              disabled={blocked}
+              onVisitStart={() => (typedFrom.current = e)}
+              onApply={(text) => {
+                const r = readMachines(text);
+                live(drawMachines(e, r, typedFrom.current ?? e), "type the machine");
+                setSelected(null);
+                setBoxAnchor(null);
+              }}
+            >
+              <button
+                type="button"
+                className="qs-teacher"
+                disabled={blocked}
+                onClick={() => {
+                  try {
+                    const r = complete(e, undefined, hideFilled, between);
+                    if (r.filled) commit(r.envelope, "work out machines");
+                    else setMessage("There is nothing to work out. Put a number at the start (or at the end, with a blank start) and fill every box.");
+                  } catch (err) {
+                    setMessage(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+              >
+                Work the machines out
+              </button>
+              <p className="qs-teacher-note">
+                Teacher only. Fills the blanks {hideFilled ? "as pupil spaces (answers copy only)" : "for pupils to see"}; nothing is filled until you press it. One undo step.
+              </p>
+            </TypeMathsCard>
             <FoldCard
               tool="function-machine"
               title="What pupils see"
@@ -699,48 +716,9 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
             </FoldCard>
             <FoldCard
               tool="function-machine"
-              title="Work the machines out"
-              icon={Wand2}
-              summary={hideFilled ? "Fills blanks as pupil spaces" : "Fills blanks for pupils to see"}
-              help={
-                <p className="pt-note">
-                  Work out goes forwards from a number at the start, or backwards from a number at the end when the start is blank. It
-                  fills blanks and can write the value on each arrow. What you entered is kept. Nothing happens until you press the button,
-                  and it can be undone.
-                </p>
-              }
-            >
-              <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={between} onChange={(ev) => setBetween(ev.target.checked)} />
-                Write the values between the boxes
-              </label>
-              <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={hideFilled} onChange={(ev) => setHideFilled(ev.target.checked)} />
-                Make what it fills pupil spaces
-              </label>
-              <div className="pt-row">
-                <button
-                  type="button"
-                  disabled={blocked}
-                  onClick={() => {
-                    try {
-                      const r = complete(e, undefined, hideFilled, between);
-                      if (r.filled) commit(r.envelope, "work out machines");
-                      else setMessage("There is nothing to work out. Put a number at the start (or at the end, with a blank start) and fill every box.");
-                    } catch (err) {
-                      setMessage(err instanceof Error ? err.message : String(err));
-                    }
-                  }}
-                >
-                  Work out
-                </button>
-              </div>
-            </FoldCard>
-            <FoldCard
-              tool="function-machine"
-              title="Layout"
+              title="More options"
               icon={Ruler}
-              summary={`${d.boxShape === "pentagon" ? "Arrow-shaped boxes" : "Rectangles"}${d.lines === "bold" ? " · bold lines" : ""}`}
+              summary={`${d.boxShape === "pentagon" ? "Arrow-shaped boxes" : "Rectangles"}${d.lines === "bold" ? " · bold lines" : ""} · Work out ${hideFilled ? "fills pupil spaces" : "fills shown values"}`}
               help={
                 <>
                   <p className="pt-note">
@@ -754,6 +732,14 @@ export default function FunctionMachinePage({ active = true }: { active?: boolea
                 </>
               }
             >
+              <label className="pt-hide">
+                <input type="checkbox" disabled={blocked} checked={between} onChange={(ev) => setBetween(ev.target.checked)} />
+                Work out writes the values between the boxes
+              </label>
+              <label className="pt-hide">
+                <input type="checkbox" disabled={blocked} checked={hideFilled} onChange={(ev) => setHideFilled(ev.target.checked)} />
+                Make what it fills pupil spaces
+              </label>
               <div className="pt-fields">
                 <label>
                   Boxes

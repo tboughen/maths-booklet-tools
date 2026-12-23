@@ -90,9 +90,31 @@ Lines are normal or bold (the Lines control beside Branch length): bold multipli
 ## Exam options (22 December 2026)
 
 - `gapMm` (path spacing) now runs from 8 to 40 mm (it stopped at 24). Exam trees with wide second stages or tall
-  fractions use more (June 2019 2H Q10, November 2023 2H Q10, November 2018 1F Q27). The editor stepper still stops
-  at 24 until the editor is updated.
+  fractions use more (June 2019 2H Q10, November 2023 2H Q10, November 2018 1F Q27). The editor's Path spacing
+  stepper runs from 8 to 40 mm too (steps of 4 mm above 24).
 - `branchNames: {bold?: true, twoLines?: true}` (optional, also in `set_settings`): outcome names print bold, and/or
   break onto two lines at the most even space ("Does / not win"), as some papers set them (November 2025 2F Q13,
   Mock Set 7 3F Q16). End-column names and probabilities are unchanged. An empty object is not saved.
+
+## Wave B usability (22 Dec 2026)
+
+Editor only; the document, exports and the MCP service are unchanged.
+
+- **Live fields.** Every text field (the options box, the Branches card, stage titles, questions) applies as it is
+  typed through `LiveText` (`src/probability-tree/LiveText.tsx`, on `useLiveField`): one undo step per visit,
+  Escape puts back exactly what the visit began with, and a refused value keeps its reason under the field. Renaming
+  a first-stage outcome now redraws linked names as each letter is typed.
+- **Start from strip** under the toolbar: the three plain trees, two bags, without replacement and given that.
+- **Next-step chips** under the drawing (`NextSteps`, `src/probability-tree/nextSteps.ts`), each one undo step and
+  nothing done until pressed:
+  - after a probability is typed on a two-branch group: "Make Blue 0.7 (1 − p)". The value keeps the typed form:
+    3/8 gives 5/8, 6/20 gives 14/20 (never simplified), 0.3 gives 0.7, 30% gives 70% (STA-14). When the other
+    branch is an empty space pupils write in, the chip reads "Save Blue 0.7 as a pupil-space answer (1 − p)" and
+    saves it as a pupil space (show "hidden"): pupils still see the space, the answers copy shows the value;
+  - after a first-stage rename that did not reach the later stages: "Rename Red to Green on every stage" (STA-16).
+- **Fill from bag** starts empty with an example placeholder taken from the tree (STA-15), and fills at once with a
+  named undo step instead of asking (STA-18); the toolbar's step note says what it filled, with Undo. Fill missing
+  1 − p explains how to use it when nothing is empty.
+- **Stage titles** are click targets on the tree with their own options box (STA-17).
+- **Layout** is now **More options**; the + Branch and + Stage links reach 28 px (STA-22).
 

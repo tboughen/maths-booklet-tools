@@ -159,7 +159,8 @@ test("settings are one folding column; a clicked label opens its box and the car
     0,
   );
   const headings = page.locator(".cb-inspector h2");
-  await expect(headings).toHaveText(["What pupils see", "Shape", "Labels", "Shading", "Print settings"]);
+  // Type the maths (campaign change 4, wave B) comes before Shape.
+  await expect(headings).toHaveText(["What pupils see", "Type the maths", "Shape", "Labels", "Shading", "Print settings"]);
   await expect(page.getByLabel("Width", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Edit height label/ }).click();
   await expect(page.getByRole("dialog", { name: "Height", exact: true })).toBeVisible();
@@ -392,4 +393,18 @@ test("shading and area save through editable exports and real greyscale image do
     path: join(report, "base-area.png"),
     fullPage: true,
   });
+});
+
+test("Type the maths sets the edges as typed, one undo step, and never works out a volume", async ({ page }) => {
+  await page.goto("/tools/cuboids");
+  const typed = page.getByRole("textbox", { name: "Type the maths" });
+  await typed.fill("7 × 3 × 2 cm");
+  await expect(page.getByRole("group", { name: "How MathsDock read it" })).toContainText("Length 7 cm");
+  await typed.press("Enter");
+  await expect(page.getByLabel("Width", { exact: true })).toHaveValue("7");
+  await expect(page.getByLabel("Depth", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Height", { exact: true })).toHaveValue("2");
+  await expect(resource(page)).not.toContainText("42");
+  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  await expect(page.getByLabel("Width", { exact: true })).not.toHaveValue("7");
 });

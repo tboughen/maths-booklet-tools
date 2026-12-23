@@ -248,8 +248,9 @@ test("on a tall window the action bar keeps its words, and gives them up only wh
   };
   // [width, height, tool, Examples and Start again show their words, the copy buttons show their icons]
   for (const [width, height, tool, examples, copyIcon] of [
-    // Bar modelling and Elevations have an answers switch (Bar modelling's since campaign change 1); Cuboids and Graph do not.
-    [1080, 1920, "cuboids", true, true], [1000, 1300, "graph", true, true],
+    // Bar modelling, Graph and Elevations have an answers switch (Bar modelling's and Graph's since campaign change 1);
+    // Cuboids does not.
+    [1080, 1920, "cuboids", true, true], [1000, 1300, "graph", false, false],
     [1080, 1920, "elevations", false, true], [1080, 1920, "bar-model", false, true], [1037, 1400, "elevations", false, false], [1173, 1600, "elevations", true, true],
     // Exactly four fifths, a 1280 x 1024 monitor turned on its side, counts as tall.
     [1024, 1280, "cuboids", true, true],

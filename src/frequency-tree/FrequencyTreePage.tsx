@@ -63,15 +63,19 @@ import { LINK_PREFIX, frequencyTreeLink, parseFrequencyTreeLink } from "./links"
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
+import { liveEditSession } from "../editor-kit/liveField";
+import { LiveTypingField } from "../probability-tree/LiveText";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
-import { LabelHit, PupilSpaceHint, QuickTip, StateTag, TypingField } from "../site/LabelTargets";
+import { LabelHit, PupilSpaceHint, QuickTip, StateTag } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Calculator, Eye, GitFork, MessageCircleQuestion, Ruler } from "lucide-react";
+import { Calculator, Eye, GitFork, MessageCircleQuestion, SlidersHorizontal } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { NextSteps } from "../probability-tree/NextSteps";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:frequency-tree:v1");
 type Doc = Envelope["document"];
@@ -87,8 +91,11 @@ function initial() {
   return { e: start.document, recovery: start.recovery, message: start.message };
 }
 
-/** The settings fields and the options box share one typing field. */
-const DraftField = TypingField;
+/** The Start from strip's pictures (campaign change 3); a first visit opens on the house tree, already a finished example. */
+const START_FROM = ["ftree-plain-two-levels", "ftree-coffee", "ftree-lunches", "ftree-handedness", "ftree-text-or-email", "ftree-three-years"];
+
+/** The settings fields and the options box share one live field (campaign change 2): applied as typed, one undo step per visit. */
+const DraftField = LiveTypingField;
 
 type Kind = "total" | "category" | "count" | "answer";
 /** The kinds of label, in the order the What pupils see card lists them. */
@@ -123,7 +130,8 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
-    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
+    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string; e: Envelope } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const e = history.present,
     d = e.document,
@@ -143,7 +151,10 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
 
   function commit(next: Envelope | null, failure = "That change is not possible for this tree.", label?: string) {
     if (recovery !== null) return;
+    // A live field's change shows its reason under the field instead (campaign change 2).
+    const typing = liveEditSession() !== null;
     if (!next) {
+      if (typing) throw Error(failure);
       setMessage(failure);
       return;
     }
@@ -152,8 +163,33 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
       documentHistory.commit(valid, label);
       setMessage("");
     } catch (err) {
+      if (typing) throw err;
       setMessage(err instanceof Error ? err.message : String(err));
     }
+  }
+  // How many empty counts follow from the others: counted for the offer only, nothing is filled until it is pressed.
+  const countsReady = useMemo(() => {
+    try {
+      return fillCounts(e).filled;
+    } catch {
+      return 0;
+    }
+  }, [e]);
+  function workOutCounts() {
+    const r = fillCounts(e);
+    if (r.filled) commit(r.envelope, undefined, `work out ${r.filled} count${r.filled === 1 ? "" : "s"}`);
+    else setMessage("No empty count follows from the others yet. Enter more counts first.");
+  }
+  /** The next-step chip: work the missing counts out as saved answers, so pupils still see blanks (one undo step). */
+  function countsAsSpaces() {
+    const r = fillCounts(e);
+    if (!r.filled) return;
+    const n = r.envelope;
+    const was = [e.document.total, ...e.document.nodes.map((x) => x.count)];
+    [n.document.total, ...n.document.nodes.map((x) => x.count)].forEach((l, i) => {
+      if (!was[i].text.trim() && l.text.trim() && l.show === "show") l.show = "hidden";
+    });
+    commit(n, undefined, `save ${r.filled} missing count${r.filled === 1 ? "" : "s"} as pupil spaces`);
   }
   function patch(update: (n: Doc) => void) {
     if (blocked) return;
@@ -381,6 +417,17 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="frequency-tree"
+              examples={frequencyTreeGallery}
+              ids={START_FROM}
+              current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -490,6 +537,21 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
               }
             >
             </EditorFoot>
+            <NextSteps
+              disabled={blocked}
+              steps={
+                countsReady
+                  ? [
+                      {
+                        key: "counts",
+                        label: `Save the ${countsReady === 1 ? "missing count" : `${countsReady} missing counts`} as pupil-space answers`,
+                        title: "Works out each empty count that follows from the others. Pupils still see blanks; the answers copy shows the counts. One undo step.",
+                        run: countsAsSpaces,
+                      },
+                    ]
+                  : []
+              }
+            />
             {(issue || g.notes.length > 0) && (
               <div className="pt-status" aria-live="polite">
                 {g.issues.map((x) => (
@@ -609,18 +671,14 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
               tool="frequency-tree"
               title="Work out counts"
               icon={Calculator}
-              summary="Fills empty counts that follow from the others"
+              summary={countsReady ? `${countsReady} empty count${countsReady === 1 ? "" : "s"} can be worked out` : "Nothing to work out yet"}
               help={<p className="pt-note">A group is the sum of its branches, and one empty branch is its group minus the rest. Nothing is filled until you press the button, and it can be undone.</p>}
             >
               <div className="pt-row">
                 <button
                   type="button"
                   disabled={blocked}
-                  onClick={() => {
-                    const r = fillCounts(e);
-                    if (r.filled) commit(r.envelope);
-                    else setMessage("No empty count follows from the others yet. Enter more counts first.");
-                  }}
+                  onClick={workOutCounts}
                 >
                   Work out missing counts
                 </button>
@@ -688,8 +746,8 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
             </FoldCard>
             <FoldCard
               tool="frequency-tree"
-              title="Layout"
-              icon={Ruler}
+              title="More options"
+              icon={SlidersHorizontal}
               summary={`${d.labelPlace === "branch" ? "Names on the branches" : "Names beside the ovals"} · ${d.nodeShape === "oval" ? "ovals" : "boxes"} · ${d.branchMm} mm branches · ${d.gapMm} mm spacing`}
               help={<p className="pt-note">Copy for Word carries the physical size shown under the tree; preview zoom never changes it. Download PNG (600 ppi) if your browser blocks copying.</p>}
             >

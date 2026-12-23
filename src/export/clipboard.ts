@@ -88,13 +88,14 @@ export function copyWordSizedHtml(html: string): boolean {
   }
 }
 
-export async function copyDiagram(document: DiagramDocumentV1): Promise<void> {
+/** Copy for Word: the pupil copy, or with `view` "answer" the answers copy (the graph's Show answers). */
+export async function copyDiagram(document: DiagramDocumentV1, view: GraphView = "pupil"): Promise<void> {
   assertClipboardSupport();
   const metrics = getExportMetrics(document);
-  const png = await renderDiagramPng(document);
+  const png = await renderDiagramPng(document, view);
   await assertPrintReadyPng(png, metrics.widthCm, metrics.heightCm);
   const dataUrl = await blobToDataUrl(png);
-  const html = `<img src="${dataUrl}" width="${metrics.widthCm}cm" height="${metrics.heightCm}cm" style="width:${metrics.widthCm}cm;height:${metrics.heightCm}cm" alt="${svgAlt(renderDiagramSvg(document), "Coordinate graph")}">`;
+  const html = `<img src="${dataUrl}" width="${metrics.widthCm}cm" height="${metrics.heightCm}cm" style="width:${metrics.widthCm}cm;height:${metrics.heightCm}cm" alt="${svgAlt(renderDiagramSvg(document, view), "Coordinate graph")}">`;
   try {
     // Word ignores PNG density metadata from a raw browser clipboard image. Native
     // webpage copying preserves both the original PNG bytes and the CSS size in cm.

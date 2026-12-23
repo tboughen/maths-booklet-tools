@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Check, X } from "lucide-react";
 import type { GalleryExample } from "./galleryCatalogue";
-import { previewUrl } from "./examplePreviews";
+import { previewUrl, svgThumb } from "./examplePreviews";
 import "./start-from.css";
 
 /**
@@ -9,14 +9,26 @@ import "./start-from.css";
  * press opens the example ready to change, as one undoable step (no confirm: Undo puts the teacher's diagram back).
  * "All examples" opens the gallery. The strip folds away with ×, remembered on this device, and is never exported.
  */
+/** A start that is not a gallery example (a tool's own starting diagram): its picture is drawn in the page. */
+export interface StartFromLead<T> {
+  id: string;
+  title: string;
+  make: () => T;
+  /** The diagram's SVG, drawn once when the strip first shows. */
+  picture: () => string;
+}
+
 export function StartFromStrip<T>({
   tool,
   examples,
   ids,
+  lead = [],
   current,
   disabled = false,
   onUse,
 }: {
+  /** Starts shown before the gallery examples, such as the diagram a first visit opens on. */
+  lead?: StartFromLead<T>[];
   /** The tool id, for remembering that the strip was folded away. */
   tool: string;
   examples: GalleryExample<T>[];
@@ -44,7 +56,11 @@ export function StartFromStrip<T>({
       /* Folding still works for this visit. */
     }
   };
-  const chosen = ids.map((id) => examples.find((e) => e.id === id)).filter((e): e is GalleryExample<T> => !!e);
+  const picked = ids.map((id) => examples.find((e) => e.id === id)).filter((e): e is GalleryExample<T> => !!e);
+  const chosen = [
+    ...lead.map((item) => ({ id: item.id, title: item.title, make: () => item.make(), picture: item.picture })),
+    ...picked.map((example) => ({ id: example.id, title: example.title, make: () => example.make(false), picture: undefined })),
+  ];
   if (folded)
     return (
       <div className="start-from start-from--folded">
@@ -68,14 +84,14 @@ export function StartFromStrip<T>({
               data-example-id={example.id}
               aria-current={current === example.id ? "true" : undefined}
               disabled={disabled}
-              onClick={() => onUse(example.make(false), example.title, example.id)}
+              onClick={() => onUse(example.make(), example.title, example.id)}
             >
               {current === example.id && (
                 <em className="start-from-now">
                   <Check size={11} aria-hidden="true" /> Now
                 </em>
               )}
-              <img src={previewUrl(example.id)} alt="" width={64} height={36} loading="lazy" />
+              {example.picture ? <Drawn svg={example.picture} /> : <img src={previewUrl(example.id)} alt="" width={64} height={36} loading="lazy" />}
               <span>{example.title}</span>
             </button>
           </li>
@@ -102,4 +118,16 @@ export function StartFromStrip<T>({
       </button>
     </section>
   );
+}
+
+/** A lead start's picture, drawn once when it first shows. */
+function Drawn({ svg }: { svg: () => string }) {
+  const [src] = useState(() => {
+    try {
+      return svgThumb(svg());
+    } catch {
+      return "";
+    }
+  });
+  return src ? <img src={src} alt="" width={64} height={36} /> : <span className="start-from-blank" aria-hidden="true" />;
 }
