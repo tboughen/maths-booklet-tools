@@ -132,6 +132,21 @@ describe("Cloudflare release construction", () => {
     expect(() => verifyQualificationCatalogues(site, release.manifest)).not.toThrow();
     expect(() => verifyQualificationCatalogues(site, {...release.manifest, qualifications: []})).toThrow(/differ from the inventory/);
     expect(() => verifyQualificationCatalogues(site, {...release.manifest, qualifications: [{...release.manifest.qualifications![0], catalogueSha256: "0".repeat(64)}]})).toThrow(/does not match inventory/);
+    // A second qualification keeps the listing order (A level Maths first), which is not alphabetical.
+    const further = "bank/post16/alevel-further/";
+    mkdirSync(join(site, further, "catalogue-papers"), {recursive: true});
+    const furtherSplit = splitCatalogue(released, text => digest(text), further);
+    writeFileSync(join(site, `${further}catalogue.json`), release.post16[0].catalogueJson);
+    writeFileSync(join(site, `${further}catalogue-index.json`), furtherSplit.index);
+    for (const file of furtherSplit.files) writeFileSync(join(site, file.path), file.json);
+    const both = {...release.manifest, qualifications: [release.manifest.qualifications![0], {...release.manifest.qualifications![0], id: "alevel-further"}]};
+    writeFileSync(join(site, "bank/post16/qualifications.json"), JSON.stringify({schemaVersion: 1, qualifications: [{id: "alevel-maths"}, {id: "alevel-further"}]}));
+    expect(() => verifyQualificationCatalogues(site, both)).not.toThrow();
+    expect(() => verifyQualificationCatalogues(site, {...both, qualifications: [both.qualifications[0], both.qualifications[0]]})).toThrow(/repeats a qualification/);
+    writeFileSync(join(site, "bank/post16/qualifications.json"), JSON.stringify({schemaVersion: 1, qualifications: [{id: "alevel-further"}, {id: "alevel-maths"}]}));
+    expect(() => verifyQualificationCatalogues(site, both)).toThrow(/qualification list differs/);
+    rmSync(join(site, further), {recursive: true});
+    writeFileSync(join(site, "bank/post16/qualifications.json"), JSON.stringify({schemaVersion: 1, qualifications: [{id: "alevel-maths", label: "A level Maths", questions: 1}]}));
     // A question of another qualification in a post-16 catalogue, or in the GCSE one, stops the release.
     writeFileSync(join(root, "bank/assets/data/post16/alevel-maths/catalogue.json"), JSON.stringify({version: "a1", qualification: "alevel-maths", questions: [{...question, qualification: "alevel-further"}]}));
     expect(() => prepareRelease(root, "commit")).toThrow(/another qualification \(A1\)/);

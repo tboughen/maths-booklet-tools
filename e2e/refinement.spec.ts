@@ -149,6 +149,12 @@ for (const [tool, key, paper, stage] of tools) {
       await tip.first().click();
       await expect(tip).toHaveCount(0);
     }
+    // A returning teacher can hide the Start from strip (#852) too; with it open the preview is shorter by its row.
+    const strip = page.getByRole("button", { name: "Hide Start from", exact: true });
+    if (await strip.count()) {
+      await strip.first().click();
+      await expect(strip).toHaveCount(0);
+    }
     // The preview re-fits after a resize observer and a state update, so poll the height.
     if (["graph", "value-table-graph"].includes(tool))
       await expect

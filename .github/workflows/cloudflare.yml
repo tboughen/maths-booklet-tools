@@ -35,8 +35,9 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # The first gated release needs a complete audit of ~17,000 objects (about 23 minutes on 27 Oct).
-    timeout-minutes: 45
+    # The first gated release needs a complete audit of ~17,000 objects (about 23 minutes on 27 Oct). A complete
+    # audit of 26,829 objects took ~40 minutes on 22 Dec; 50,769 on 23 Dec (practice papers, Further Maths) passed 45.
+    timeout-minutes: 120
     environment: ${{ inputs.target == 'production' && 'mathsdock-production' || 'mathsdock-preview' }}
     steps:
       - name: Require the reviewed main workflow

@@ -78,7 +78,7 @@ const contentTypes = { pdf: "application/pdf", png: "image/png", json: "applicat
 
 /**
  * The post-16 qualifications in the bank checkout (bankData.ts): every folder under data/post16 that holds a
- * catalogue.json, in id order. A checkout without the folder (the lite bank of a pull-request check) has none.
+ * catalogue.json, in listing order (POST16_ORDER first, then any others by id). A checkout without the folder (the lite bank of a pull-request check) has none.
  */
 /** The order the Question bank lists post-16 qualifications in (Tim, 22 Dec 2026): A level Maths first; any other after these, by id. */
 const POST16_ORDER = ["alevel-maths", "alevel-further"];

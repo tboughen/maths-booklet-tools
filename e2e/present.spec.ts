@@ -485,8 +485,11 @@ test("teacher notes from the answers copy show on the pupil copy on screen only,
   // The link lies exactly over its chip.
   const spot = side1.getByRole("link", { name: "Open NCETM Explain Gradient 4.2" });
   await expect(spot).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
-  const [chipBox, spotBox] = [await side1.locator(".present-page-chip").boundingBox(), await spot.boundingBox()];
-  for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(chipBox![k] - spotBox![k])).toBeLessThan(1);
+  // Measured once the page has settled: the chip and its link are placed in separate frames while it lays out.
+  await expect(async () => {
+    const [chipBox, spotBox] = [await side1.locator(".present-page-chip").boundingBox(), await spot.boundingBox()];
+    for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(chipBox![k] - spotBox![k])).toBeLessThan(1);
+  }).toPass({ timeout: 5000 });
   await expect(present.locator('.present-side[data-side="2"] .present-page-watch')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("present-notes.png") });
   // Each kind has its own tick.

@@ -102,14 +102,24 @@
   color: #4a5563;
   cursor: pointer;
 }
+/* Folded, the strip takes no row: its link floats over the stage's top-left corner, so hiding it gives the
+   diagram all of the strip's room back (release guard e2e/refinement.spec.ts, 1280 x 720). */
 .start-from--folded {
   display: block;
-  padding: 2px 16px;
-}
-.start-from .start-from-unfold {
-  padding: 2px 0;
+  height: 0;
+  padding: 0;
   border: 0;
   background: none;
+  z-index: 2;
+}
+.start-from .start-from-unfold {
+  position: absolute;
+  top: 4px;
+  left: 12px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.85);
   color: #1d4f9c;
   font: inherit;
   font-size: 12px;
