@@ -89,3 +89,52 @@ test("double-click a face for a pupil space, leave the letters out in one step, 
   await expect(box(page)).toContainText("Face 1 (A)");
   expect(await page.getByTestId("nets-resource").locator(".pt-art .md-options-box").count()).toBe(0);
 });
+
+test("the Shape card redraws the net as it is typed, one undo step a field, and Escape puts it back (GEO-14)", async ({ page }) => {
+  await boot(page);
+  await page.getByRole("combobox", { name: "Shape", exact: true }).selectOption("cuboid");
+  expect((await saved(page)).document.nets[0].solid).toBe("cuboid");
+  const length = page.getByRole("textbox", { name: "Length", exact: true });
+  await length.fill("3 cm");
+  await expect(art(page)).toHaveAttribute("aria-label", /6 faces/);
+  const width = (await saved(page)).document.nets[0].faces.map((f: { points: number[][] }) => Math.max(...f.points.map((p) => p[0])));
+  // A size out of range keeps its reason beside the field and the last good net.
+  await length.fill("30");
+  await expect(page.getByRole("alert").filter({ hasText: "Length goes from 0.5 to 12." })).toBeVisible();
+  expect((await saved(page)).document.nets[0].faces.map((f: { points: number[][] }) => Math.max(...f.points.map((p) => p[0])))).toEqual(width);
+  await length.fill("3");
+  await length.press("Enter");
+  // The whole visit was one step: Undo goes back to the default cuboid, then to the cube.
+  await page.getByRole("button", { name: "Undo", exact: false }).first().click();
+  expect((await saved(page)).document.nets[0].solid).toBe("cuboid");
+  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  expect((await saved(page)).document.nets[0].solid).toBe("cube");
+  // Escape cancels a visit exactly, the card too.
+  await page.getByRole("combobox", { name: "Shape", exact: true }).selectOption("cylinder");
+  const before = await saved(page);
+  const height = page.getByRole("textbox", { name: "Height", exact: true });
+  await height.fill("7");
+  await height.press("Escape");
+  expect(await saved(page)).toEqual(before);
+  await expect(height).toHaveValue("4");
+});
+
+test("Type the maths draws a net, and the next-step chips act only when pressed", async ({ page }) => {
+  await boot(page);
+  const typed = page.getByRole("textbox", { name: "Type the maths" });
+  await typed.fill("cuboid 3 by 2 by 1");
+  await expect(page.getByRole("group", { name: "How MathsDock read it" })).toContainText("Length 3");
+  await typed.press("Enter");
+  expect((await saved(page)).document.nets[0].solid).toBe("cuboid");
+  expect((await saved(page)).document.nets[0].faces.every((f: { show: string }) => f.show === "show")).toBe(true);
+  await page.getByRole("button", { name: "Pupils draw it (every face a pupil space)" }).click();
+  expect((await saved(page)).document.nets[0].faces.every((f: { show: string }) => f.show === "hidden")).toBe(true);
+  await expect(page.getByTestId("copy-status")).toContainText("6 pupil spaces");
+  // Text that cannot be drawn keeps its reason under the field; the net stays as it was, and Escape puts the text back.
+  const before = await saved(page);
+  await typed.fill("dodecahedron");
+  await expect(page.getByRole("alert").filter({ hasText: /Start with a shape/ })).toBeVisible();
+  expect(await saved(page)).toEqual(before);
+  await typed.press("Escape");
+  await expect(typed).toHaveValue("cuboid 3 by 2 by 1");
+});

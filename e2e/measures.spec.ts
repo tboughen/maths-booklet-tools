@@ -84,3 +84,41 @@ test("the PNG and PDF downloads keep the ruler's true size", async ({ page }, in
   const pdf = await save("Download PDF (actual size)", "ruler.pdf");
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
 });
+
+test("an empty reading says it is a blank, and a new picture announces the answer it replaces (GEO-26)", async ({ page }) => {
+  await boot(page, create());
+  // The default blank prints a dotted line with nothing saved: said in words, not counted as a pupil space.
+  await expect(page.getByTestId("copy-status")).toContainText("no pupil spaces yet");
+  await expect(settings(page).getByText("Nothing typed: pupils see a dotted line, and the answers copy matches the pupil copy.")).toBeVisible();
+  await settings(page).getByRole("button", { name: "Use the drawn value as a hidden answer" }).click();
+  await expect(page.getByTestId("copy-status")).toContainText("1 pupil space (1 with answer)");
+  await expect(settings(page).getByText(/^Nothing typed/)).toHaveCount(0);
+  // A new picture starts with its own blank: the old answer is announced, not dropped silently.
+  await settings(page).getByRole("combobox", { name: "Picture" }).selectOption("dial");
+  await expect(page.getByText("The saved reading 7 cm went with the old picture. Undo brings it back.")).toBeVisible();
+  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  expect((await saved(page)).document.picture.reading).toEqual({ text: "7", show: "hidden" });
+});
+
+test("the object's length steps on the drawing, one undo step each, and a stale answer is flagged, never changed", async ({ page }) => {
+  await boot(page, create());
+  await settings(page).getByRole("button", { name: "Use the drawn value as a hidden answer" }).click();
+  await page.getByRole("button", { name: "Longer by 0.5 cm" }).click();
+  expect((await saved(page)).document.picture).toMatchObject({ objectCm: 7.5, reading: { text: "7", show: "hidden" } });
+  await expect(page.getByText(/^Teacher note: The reading says 7 but the picture shows 7.5 cm/)).toBeVisible();
+  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  expect((await saved(page)).document.picture.objectCm).toBe(7);
+  // The steps are editor furniture: never in the artwork.
+  expect(await art(page).locator("button").count()).toBe(0);
+  await expect(page.getByTestId("measures-resource").locator(".measures-steps")).toBeVisible();
+});
+
+test("the reading applies as it is typed and Escape puts back exactly what was there", async ({ page }) => {
+  await boot(page, create());
+  const field = settings(page).getByRole("textbox", { name: "Reading" });
+  const before = await saved(page);
+  await field.fill("7");
+  expect((await saved(page)).document.picture.reading.text).toBe("7");
+  await field.press("Escape");
+  expect(await saved(page)).toEqual(before);
+});

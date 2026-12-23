@@ -8,7 +8,7 @@ const copies = ["graph", "value-table-graph", "number-line", "ratio-table", "bar
 const previews = ["expanding-factorising", "triangle"];
 // Tools on the honest answer model show the copy in the status line under the preview instead
 // of the corner label, and download either copy from the Download menu (APP-HOUSE-STYLE.md).
-const chipTools = ["elevations", "solids"];
+const chipTools: string[] = [];
 const PINK = "rgb(176, 18, 91)";
 
 for (const tool of [...copies, ...previews])
@@ -67,13 +67,14 @@ for (const tool of [...copies, ...previews])
 
 test("on a phone the label wraps inside the card and the switch is a full-height target", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  // Elevations still shows the pink corner label (it is not on the status line yet).
+  // Every tool now says which copy shows on its status line (wave B, 23 Dec 2026), which stays inside the card.
   await page.goto("/tools/elevations");
   const shown = page.locator(".site-page:not([hidden])");
   await shown.getByRole("checkbox", { name: "Teacher copy: show answers", exact: true }).check();
-  const card = (await shown.locator(".editor-card").boundingBox())!, chip = (await shown.locator(".answer-chip").boundingBox())!;
-  expect(chip.x).toBeGreaterThanOrEqual(card.x);
-  expect(chip.x + chip.width).toBeLessThanOrEqual(card.x + card.width);
+  await expect(shown.getByTestId("copy-status")).toContainText("Teacher copy");
+  const card = (await shown.locator(".editor-card").boundingBox())!, line = (await shown.getByTestId("copy-status").boundingBox())!;
+  expect(line.x).toBeGreaterThanOrEqual(card.x);
+  expect(line.x + line.width).toBeLessThanOrEqual(card.x + card.width);
   expect((await shown.locator("label.answer-switch").boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

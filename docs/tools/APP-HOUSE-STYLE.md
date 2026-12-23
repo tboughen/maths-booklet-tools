@@ -342,7 +342,7 @@ shared shell; a tool adopts it with a few lines. Pink is teacher only; red #cc00
   ("Pupil space (no answer)").
 
 Bar model, Venn, charts, constructions, maps, the graph, number lines, ratio tables and Plotting quadratics are on it
-(wave B, 22 Dec 2026); solids and elevations still show the pink corner label. The graph, number lines, ratio tables
+(wave B, 22 Dec 2026), and so are 3D solids and Plans and elevations. The graph, number lines, ratio tables
 and Plotting quadratics gained the Show answers switch then: off, the graph draws what pupils draw as a pink dashed
 ghost; on, in answer red. Plotting quadratics saves no answers, so its answers copy is the worked version made on the
 fly (`workedVersion` in `src/value-graph/export.ts`: each pupil-space y value from the equation, the table plotted,
@@ -356,7 +356,7 @@ the curve drawn), never saved; the pupil table keeps its blanks. The number line
 - **Copy note**: the Download menu's last line says Copy image and Copy for Word copy the copy on screen. A tool whose
   copy buttons ignore the screen passes `copyNote` to `EditorDownloadMenu` (`COPY_MENU_NOTE_PUPIL`).
 
-**Adopting it in a tool** (solids and elevations are next):
+**Adopting it in a tool** (every diagram tool is on it after wave B):
 1. `import { CopyStatus } from "../site/CopyStatus"` and `{ answersCopyNote, countPupilSpaces, pupilSpaceGhost }` from
    `../site/pupilSpaces`; compute `const tally = countPupilSpaces(…)`.
 2. Foot strip: `size={<CopyStatus teacher={view === "answer"} count={tally} width={…} height={…} />}`.

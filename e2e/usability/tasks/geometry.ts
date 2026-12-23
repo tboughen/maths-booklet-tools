@@ -84,9 +84,10 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
         await n.key("Enter");
       } else {
         await chooseExample(n, /^Triangular prism$/);
-        await relabel(n, /^Select length .*\(l\)$/, "10 cm");
+        // Lengths are named by their label since GEO-12 (wave A), never by internal ids such as (l).
+        await relabel(n, /^Select length 12 cm\b/, "10 cm");
       }
-      await n.dblclick(p.getByRole("button", { name: /^Select length .*\(h\)$/ }), "double-click 6 cm for a pupil space");
+      await n.dblclick(p.getByRole("button", { name: /^Select length 6 cm\b/ }), "double-click 6 cm for a pupil space");
     },
   },
 
@@ -98,11 +99,10 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       const p = n.page;
       await n.select(p.getByRole("combobox", { name: "Shape", exact: true }), { label: "Cuboid" }, "Net of a: Cuboid");
-      await n.type(p.getByRole("spinbutton", { name: "Length" }), "3", "Length 3");
-      await n.type(p.getByRole("spinbutton", { name: "Width" }), "2", "Width 2");
-      await n.type(p.getByRole("spinbutton", { name: "Height" }), "1", "Height 1");
-      await n.click(p.getByRole("button", { name: "Replace the net" }), "Replace the net");
-      await n.confirmIfAsked();
+      // The Shape card redraws the net as it is typed (GEO-14, wave B): no Replace step.
+      await n.type(p.getByRole("textbox", { name: "Length", exact: true }), "3", "Length 3");
+      await n.type(p.getByRole("textbox", { name: "Width", exact: true }), "2", "Width 2");
+      await n.type(p.getByRole("textbox", { name: "Height", exact: true }), "1", "Height 1");
     },
     async verify(n) {
       const label = (await n.page.locator("main").getByRole("img").first().getAttribute("aria-label")) ?? "";
@@ -128,7 +128,8 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     auditActions: 3,
     budget: 2,
     async run(n) {
-      await n.select(n.page.getByRole("combobox", { name: "Cubes in row 1 from the front, column 2 from the left" }), "2", "middle front stack: 2");
+      // The dropdown grid became a plan of +1 squares (GEO-19, wave A): one click adds a cube to the 1-cube stack.
+      await n.click(n.page.getByRole("button", { name: /^Row 1 from the front, column 2 from the left: 1 cube\b/ }), "middle front stack: add a cube");
     },
     async verify(n) {
       const label = (await n.page.locator("main").getByRole("img").first().getAttribute("aria-label")) ?? "";

@@ -1,0 +1,48 @@
+/* Type the maths card for 3D solids, nets and cuboids (campaign change 4). Loaded with the tool page. */
+.md-type {
+  display: flex;
+  gap: 6px;
+}
+.md-type input {
+  flex: 1;
+  min-width: 0;
+}
+.md-type input[aria-invalid="true"] {
+  border-color: #b45309;
+}
+.md-type-draw {
+  font-weight: 600;
+}
+.md-type-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.md-type-chips p {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted, #5b6675);
+  margin: 2px 0 0;
+}
+.md-type-chips-title {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted, #5b6675);
+}
+.md-type-chip {
+  border: 1px solid var(--line, #dbe3ec);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  background: #fff;
+}
+.md-type-example {
+  cursor: pointer;
+}
+.md-type-error {
+  color: #92400e;
+  font-size: 13px;
+  margin: 6px 0 0;
+}

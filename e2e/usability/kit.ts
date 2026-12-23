@@ -280,6 +280,7 @@ async function pressMenuItem(page: Page, name: RegExp): Promise<Buffer | null> {
     await closeMenu(page);
     return null;
   }
+  // By accessible name: in the "Which copy?" menu the visible text is short ("SVG") and the name is the full label.
   const item = page.getByRole("menu").last().getByRole("menuitem", { name: label, exact: true }).first();
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }), item.click({ timeout: STEP_TIMEOUT })]);
   return readDownload(download);
