@@ -84,9 +84,10 @@ export const diagramSchema = diagramInput.superRefine((d, ctx) => {
 
 /**
  * beside: true prints an item to the right of the item before it, in one row of the card (a small
- * graph with its ratio table beside it). Only two items share a row. A diagram or grid paper keeps
+ * graph with its ratio table beside it). Up to BESIDE_MAX items share a row (each after the first has beside). A diagram or grid paper keeps
  * its printed width; text and other flowing items take the rest of the row (Tim, 15 Nov 2026).
  */
+export const BESIDE_MAX = 4;
 const beside = z.literal(true).optional();
 const answerLine = z
   .object({
@@ -120,7 +121,13 @@ const answerLine = z
      * answers, printed in the brackets only in the answers view (or in ink with given). With right: true the frame sits at
      * the card's right margin. Not with blanks, answer or inline.
      */
-    vector: z.object({ top: text(20).default(""), bottom: text(20).default("") }).strict().optional(),
+    vector: z.object({ top: text(20).nullable().default(""), bottom: text(20).nullable().default("") }).strict().optional(),
+    /**
+     * The length of each blank in mm (10 to 80) in an answer frame (blanks) or a column-vector answer (vector), in place
+     * of the 20 mm frame blank or 16 mm vector blank; a blank is still longer if its saved answer needs it. A blank's own
+     * widthMm overrides it. Omitted, frames print exactly as before.
+     */
+    blankMm: z.number().min(10).max(80).optional(),
     /**
      * An answer frame: two or more short blanks (20 mm each) on one left-aligned line, with fixed
      * text before, between and after them, in place of one long line. The prefix comes before the
@@ -129,7 +136,16 @@ const answerLine = z
      * Each blank's saved answer prints only in the answers view; leave answer empty.
      */
     blanks: z
-      .array(z.object({ before: text(20).default(""), answer: text(40).default("") }).strict())
+      .array(
+        z
+          .object({
+            before: text(20).default(""),
+            answer: text(40).default(""),
+            /** This blank's length in mm (10 to 80), in place of the frame's blankMm or 20 mm. */
+            widthMm: z.number().min(10).max(80).optional(),
+          })
+          .strict(),
+      )
       .min(2)
       .max(4)
       .optional(),
@@ -138,14 +154,24 @@ const answerLine = z
   .superRefine((l, ctx) => {
     if (l.blanks && l.answer)
       ctx.addIssue({ code: "custom", path: ["answer"], message: "An answer frame keeps a saved answer in each of its blanks; leave answer empty." });
+    if (l.blankMm !== undefined && !l.blanks && !l.vector)
+      ctx.addIssue({ code: "custom", path: ["blankMm"], message: "blankMm sets the blanks of an answer frame (blanks) or a column-vector answer (vector); use widthMm for a right-hand line." });
     if (l.vector && (l.blanks || l.answer || l.inline))
       ctx.addIssue({ code: "custom", path: ["vector"], message: "A column-vector answer keeps its saved answers in vector.top and vector.bottom, on a row of its own: leave answer and blanks out and inline off." });
   });
 
+/** The tallest working or drawing space (mm): the printable height of one exam-paper card. */
+export const SPACE_MAX_MM = 263;
 const leafItems = [
   /** A newline (or br{}) in the text starts a new line; align: "centre" centres every line. */
   z.object({ type: z.literal("text"), beside, text: flowingText(600), align }).strict(),
   z.object({ type: z.literal("info"), beside, text: text(400) }).strict(),
+  /**
+   * A plain bordered box (an exam's word box, recipe, scale or offer box): unshaded, a thin black border, centred on the
+   * card. widthMm sets the box's outside width (the card's width when left out); align: "centre" centres every line of
+   * its text. A newline (or br{}) starts a new line.
+   */
+  z.object({ type: z.literal("box"), beside, text: flowingText(600), align, widthMm: z.number().min(20).max(400).optional() }).strict(),
   z.object({ type: z.literal("claim"), beside, text: text(300) }).strict(),
   z.object({ type: z.literal("bullets"), beside, items: z.array(text(200)).min(1).max(8) }).strict(),
   z
@@ -157,8 +183,13 @@ const leafItems = [
        * same cell states as any row: a table of values along the page (P11) whose x row holds
        * blanks or hidden answers.
        */
-      columns: z.array(text(40)).min(2).max(6).optional(),
-      rows: z.array(z.array(cellSchema).min(2).max(6)).min(1).max(12),
+      columns: z.array(text(40)).min(1).max(10).optional(),
+      rows: z.array(z.array(cellSchema).min(1).max(10)).min(1).max(12),
+      /**
+       * Each column's width in mm (6 to 160), one a column, in place of the natural widths. The table must fit its card:
+       * a table wider than the card, or a column narrower than its text, is reported (type is never shrunk).
+       */
+      columnWidthsMm: z.array(z.number().min(6).max(160)).min(1).max(10).optional(),
       /** "centre" centres the table across the card (a table keeps its natural width). */
       align,
       /** true prints the first row as an ordinary row: no shading and no bold, as a plain exam-paper table. */
@@ -173,6 +204,8 @@ const leafItems = [
         if (r.length > want)
           ctx.addIssue({ code: "custom", path: ["rows", i], message: `This row has ${r.length} cells but the table has ${want} columns.` });
       });
+      if (t.columnWidthsMm && t.columnWidthsMm.length !== want)
+        ctx.addIssue({ code: "custom", path: ["columnWidthsMm"], message: `columnWidthsMm gives ${t.columnWidthsMm.length} widths but the table has ${want} columns: give one width a column.` });
     }),
   z
     .object({
@@ -195,7 +228,8 @@ const leafItems = [
       beside,
       /** working: blank room for calculations. drawing: open area for a sketch or chart. */
       kind: z.enum(["working", "drawing"]),
-      heightMm: z.number().min(8).max(200),
+      /** Up to SPACE_MAX_MM: a whole printable exam page (the card height check still applies). */
+      heightMm: z.number().min(8).max(SPACE_MAX_MM),
       /**
        * Model working written in the space on the answers copy only, in the answer colour, from
        * the top. A line break starts a new line. The pupil copy keeps the space empty.
@@ -265,7 +299,11 @@ export function besideIssueAt(list: readonly Listed[], i: number): string | null
   const inline = (x: Listed) => x.type === "answerLine" && !!x.inline;
   if (!prev) return "The first item has beside, but there is no item before it to sit beside.";
   if (prev.type === "part") return "An item cannot sit beside a lettered part. Put both items inside the part instead.";
-  if (prev.beside) return "Only two items share a row: this item and the one before it both have beside.";
+  // Up to BESIDE_MAX items share a row: the first, then each with beside.
+  let start = i - 1;
+  while (start > 0 && list[start]?.beside) start--;
+  if (list[start]?.type === "part") return "An item cannot sit beside a lettered part. Put both items inside the part instead.";
+  if (i - start + 1 > BESIDE_MAX) return `Only ${BESIDE_MAX} items share a row: this item would be number ${i - start + 1} in its row.`;
   if (inline(it) || inline(prev)) return "Inline answer lines share a row already; they cannot also use beside.";
   return null;
 }
@@ -297,11 +335,31 @@ export const workingSchema = z
   .refine((s) => ![...s].some((c) => c.charCodeAt(0) < 32 && c !== "\n"), "Use ordinary text: line breaks are the only control characters allowed.")
   .describe("Hidden worked solution: stored with the question, never printed.");
 
-export const partSchema = z
+/**
+ * marks prints the part's marks as "(n)", bold at the card's right edge on a line of its own after the part's last
+ * item, as exam papers print them. Left out, nothing prints.
+ */
+const partMarks = z.number().int().min(1).max(30).optional();
+/**
+ * A roman sub-part inside a lettered part: (i), (ii)… printed at the part's text indent, its text indented again, as
+ * exam papers print "(a) (i)". Its items are leaf items only (no deeper parts).
+ */
+export const subPartSchema = z
   .object({
     type: z.literal("part"),
     text: text(400),
     items: itemList(leafSchema, 8).default([]),
+    marks: partMarks,
+    working: workingSchema.optional(),
+  })
+  .strict();
+export const partSchema = z
+  .object({
+    type: z.literal("part"),
+    text: text(400),
+    /** Leaf items, or roman sub-parts (a part inside a part prints (i), (ii)…). */
+    items: itemList(z.discriminatedUnion("type", [...leafItems, subPartSchema]), 8).default([]),
+    marks: partMarks,
     working: workingSchema.optional(),
   })
   .strict();
@@ -433,6 +491,7 @@ export type Side = z.infer<typeof sideSchema>;
 export type Card = z.infer<typeof cardSchema>;
 export type Item = z.infer<typeof itemSchema>;
 export type Leaf = z.infer<typeof leafSchema>;
+export type SubPart = z.infer<typeof subPartSchema>;
 export type Cell = z.infer<typeof cellSchema>;
 /**
  * A table's shaded heading row and the rows under it. With columns, the heading row is those

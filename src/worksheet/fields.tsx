@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Item } from "../../packages/resource-core/src/index";
-import { ANSWER_MAX, besideIssueAt } from "../../packages/resource-core/src/schema";
+import { ANSWER_MAX, besideIssueAt, SPACE_MAX_MM } from "../../packages/resource-core/src/schema";
 import { FAMILIES } from "../../packages/diagram-core/src/registry";
 
 /** Editing controls shared by the worksheet and booklet editors. */
@@ -104,7 +104,8 @@ export function LeafEditor({ item, set, label, disabled: blocked, editDiagram }:
       case "text":
       case "info":
       case "claim":
-        return <Field label={item.type === "info" ? `${label} key fact` : item.type === "claim" ? `${label} pupil's claim` : `${label} text`} value={item.text} max={item.type === "text" ? 600 : item.type === "info" ? 400 : 300} multiline disabled={blocked} onCommit={(text) => set({ ...item, text })} />;
+      case "box":
+        return <Field label={item.type === "info" ? `${label} key fact` : item.type === "claim" ? `${label} pupil's claim` : item.type === "box" ? `${label} boxed text` : `${label} text`} value={item.text} max={item.type === "text" || item.type === "box" ? 600 : item.type === "info" ? 400 : 300} multiline disabled={blocked} onCommit={(text) => set({ ...item, text })} />;
       case "bullets":
         return item.items.map((b, i) => <Field key={i} label={`${label} bullet ${i + 1}`} value={b} max={200} disabled={blocked} onCommit={(v) => set({ ...item, items: item.items.map((x, j) => (j === i ? v : x)) })} />);
       case "table":
@@ -263,7 +264,7 @@ export function LeafEditor({ item, set, label, disabled: blocked, editDiagram }:
       case "space":
         return (
           <>
-            <NumberField label={`${label} ${item.kind === "drawing" ? "drawing" : "working"} space (mm)`} value={item.heightMm} min={8} max={200} disabled={blocked} onCommit={(heightMm) => set({ ...item, heightMm })} />
+            <NumberField label={`${label} ${item.kind === "drawing" ? "drawing" : "working"} space (mm)`} value={item.heightMm} min={8} max={SPACE_MAX_MM} disabled={blocked} onCommit={(heightMm) => set({ ...item, heightMm })} />
             <Field
               label={`${label} model working (answers PDF only)`}
               value={item.answer ?? ""}
@@ -372,7 +373,7 @@ export function WorkingField({ label, value, onCommit, disabled }: { label: stri
 /**
  * "Beside the item before": prints an item to the right of the one before it, in one row of the
  * card. Shown only where the item can take it (not the first item, not after a lettered part,
- * not a third item in a row, not with inline answer lines).
+ * not a fifth item in a row, not with inline answer lines).
  */
 export function BesideToggle({ list, index, set, disabled }: { list: readonly Item[]; index: number; set: (on: boolean) => void; disabled: boolean }): ReactNode {
   const item = list[index];

@@ -161,3 +161,42 @@ export function recordQuestion<V>(maker: ExamMaker<V>, record: ExamRecord, seed:
     throw e;
   }
 }
+
+/** What a class set did for one question: how many different variants its pupils got, and how often each repeats. */
+export type ClassSetSpread = { question: string; pupils: number; distinct: number; fixed: boolean; mostUses: number; leastUses: number };
+
+/** How many seeds a class set tries for one pupil's question before it settles for the least-used variant. */
+const CLASS_SET_TRIES = 60;
+
+/**
+ * One variant of a question for each pupil of a class set, no two the same while the maker has enough (the same
+ * `key`, or the same answers, counts as the same). Pupil p tries `${seed}-${p}-Q<n>`, then `.1`, `.2` ... (the seed it
+ * used is in its RecordQuestion, so that one question can be made again alone); when every try repeats a variant the
+ * set already has, it takes the least-used one, so a small pool spreads its repeats evenly. The same seed and number
+ * of pupils always give the same set. A fixed maker gives every pupil the faithful copy.
+ */
+export function classSetQuestions<V>(maker: ExamMaker<V>, record: ExamRecord, pupils: number, seed: string): { questions: RecordQuestion<V>[]; spread: ClassSetSpread } {
+  const questions: RecordQuestion<V>[] = [];
+  const uses = new Map<string, number>();
+  const answersSeen = new Set<string>();
+  for (let p = 1; p <= pupils; p++) {
+    const base = `${seed}-${p}-Q${record.number}`;
+    if (maker.fixed) { questions.push(recordQuestion(maker, record, base)); continue; }
+    let best: { q: RecordQuestion<V>; key: string; n: number } | null = null;
+    for (let i = 0; i < CLASS_SET_TRIES; i++) {
+      const q = recordQuestion(maker, record, i ? `${base}.${i}` : base);
+      const key = maker.key(q.values), n = uses.get(key) ?? 0;
+      if (n === 0 && !answersSeen.has(joinAnswers(q.answers))) { best = { q, key, n }; break; }
+      if (!best || n < best.n) best = { q, key, n };
+    }
+    const got = best!;
+    uses.set(got.key, got.n + 1);
+    answersSeen.add(joinAnswers(got.q.answers));
+    questions.push(got.q);
+  }
+  const counts = [...uses.values()];
+  const spread: ClassSetSpread = maker.fixed
+    ? { question: record.question, pupils, distinct: Math.min(1, pupils), fixed: true, mostUses: pupils, leastUses: pupils }
+    : { question: record.question, pupils, distinct: uses.size, fixed: false, mostUses: Math.max(0, ...counts), leastUses: counts.length ? Math.min(...counts) : 0 };
+  return { questions, spread };
+}

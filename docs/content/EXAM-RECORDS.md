@@ -74,9 +74,17 @@ matches).
 ## Printing
 
 - `render <question> <outDir> [--variants N]`: PNGs and SVG of the copy (with and without answers) and N variants.
-- `paper <paper> <outDir> [--pupils 30] [--seed S]`: `copy.pdf` (+ answers, mark scheme), one paper per pupil in
+- `paper <paper> <outDir> [--pupils 36] [--seed S]`: `copy.pdf` (+ answers, mark scheme), one paper per pupil in
   `pupils/` (+ answers, mark scheme), and `class-set*.pdf` merged for printing. `set.json` lists which variant each pupil
-  got. Pages are A4, questions keep the exam's working space, and long questions use the record's page split.
+  got and the seed each question used (that seed alone makes the question again). Pages are A4, questions keep the
+  exam's working space, and long questions use the record's page split.
+- Class sets (`classSetQuestions` in `record.ts`): no two pupils get the same variant of a question (same maker `key` or
+  same answers) while the maker has enough. Pupil p tries `<S>-<p>-Q<n>`, then `.1`, `.2` …; when a maker has fewer
+  variants than pupils, repeats are spread evenly and the run prints "only N different variants for P pupils". The same
+  seed and pupil count always give the same set.
+- Page breaks (`paper-html.ts`): a card never splits, a question's later cards start a new page, and the total line and
+  the rule under it sit inside the last card's block, so a total never starts a page alone. Nothing is scaled to fit; a
+  card over 263 mm fails `check`.
 
 PNGs come from Chromium with the STIX and Inter fonts embedded (resvg dropped STIX italic text). The paper composer gives
 every SVG its own ids, because several SVGs on one HTML page otherwise share clip-path ids.
@@ -111,6 +119,68 @@ Added 22 Dec 2026 (maths notation, which booklet cards use; all optional, old ca
 - Line break inside a text item: `"First line\nSecond line"` or `"First line br{} Second line"` starts a new line at
   normal line spacing (not a paragraph gap). Close bold and italic before the break.
 - Square root: `sqrt{43.56}` prints √ with a bar over the whole radicand; also inside fractions, `{sqrt{3}/2}`.
-  Radicand up to 16 characters, no braces (and no slash inside a fraction).
-- Point names: `*ABCD*`, `*AN*`, `*OACB*` (any italic run of 2 to 5 capitals) print in maths italic like single
-  letters; `*AN*` is never read as the word "an".
+  Radicand up to 24 pieces; powers and subscripts with braces are allowed inside (`sqrt{x_{n}^2 + 1}`).
+- Point names: `*ABCD*`, `*AN*`, `*OACB*`, `*ABCDEFGH*` (any italic run of 2 to 10 capitals) print in STIX maths
+  italic like single letters; `*AN*` is never read as the word "an".
+- Blank column-vector frame: `{ "type": "answerLine", "prefix": "**p** =", "vector": {}, "right": true }` (or
+  `"top": null` / `""`) prints the brackets with two empty dotted blanks on both copies; saved entries print only on
+  the answers copy. Word gives the same column vector of dots.
+- Blank widths: `"blankMm": 12` (10 to 80) on an answer frame (`blanks`) or a `vector` sets every blank's length; a
+  blank's own `"widthMm": 30` overrides it: `{ "type": "answerLine", "prefix": "(", "blanks": [{ "widthMm": 30 },
+  { "before": "," }], "suffix": ")", "blankMm": 12, "right": true }`. A saved answer can still lengthen a blank.
+  `"right": true` puts any frame ("…… , ……", "( …… , …… )") flush with the card's right margin, on worksheet and
+  booklet cards and in Word.
+- Tables: 1 to 10 columns. `"columnWidthsMm": [10, 25, 15]` (6 to 160 each, one a column) sets the widths exactly; a
+  table wider than its card, or a column narrower than its text, is reported (type is never shrunk). A headerless
+  table is `rows` only with `"plainHeader": true` (no shaded or bold row).
+- Answer box: `"Write <, > or = in the box. 0.5 box{>} 0.45"` prints a square for one symbol; the pupil copy is
+  always empty and the saved symbol (up to 3 characters, optional: `box{}`) prints in red on the answers copy, in text,
+  table cells or options. The line takes a fraction line's height. Word prints an equation border box.
+- Bracketed fraction: `paren{2/3}^2` prints the stacked fraction inside round brackets as tall as it (Word: growing
+  equation brackets). `({2/3})` keeps ordinary brackets.
+
+Added 22 Dec 2026 (text and typesetting; SVG/PDF, Word and booklet pages all print these):
+
+- Function names print upright, as Edexcel prints them: `"f(x) = 3x + 2"`, `"Find fg(4)"`, `"gf(x)"`, `"f^-1(x)"`
+  print f, g, h, fg upright with an italic *x*. A lone letter is upright too once the same text calls it
+  (`"The function f is such that f(x) = 2x"`). `h(h + 3)` (the letter inside its own bracket) and letters you typeset
+  (`*f*(*d* + 2)`) stay italic. sin, cos, tan and log are upright everywhere, now inside fractions too
+  (`{sin x/cos x}`), and so is any word of four or more letters in a fraction part (`{force/area}`).
+- Units print upright: after a number (`5 m`, `40p`), in a rate named with a word (`"30 newtons/m²"`), beside "per"
+  (`"80 g per m²"`), in `£000s` and `1990s`, and as an answer line's unit suffix: `{ "type": "answerLine", "suffix": "p" }`,
+  `"suffix": "newtons/m²"`, `"suffix": "g per m²"`.
+- Upright override: `up{...}` prints its letters upright (bold in bold text) anywhere, in running text, a power, a
+  fraction part or a root: `"up{f}(*x*)"`, `"{up{m}/s}"`, `"2^{up{k}}"`. Single algebra letters stay italic without it.
+- Stacked fractions take up to 30 pieces a side (was 12 characters) and may hold powers, subscripts and roots:
+  `"{(x + 1)(x − 2)(x + 3)/x^2 + 3x − 10}"`, `"{x_1 + x_2/2}"`, `"{x^{1/2}/sqrt{y}}"`. A numerator with a descender
+  (g, y) or a subscript sits a little higher, and a denominator with a power a little lower, so neither touches the bar.
+- Fractional index: `"27^{2/3}"`, `"8^{-1/3}"`, `"x^{1/n}"` print a small stacked fraction in the exponent (in Word, a
+  superscript fraction on its base) at ordinary line height. Power of a power: `"12^{50^2}"` raises the 2 again, smaller.
+- Root with an index: `"sqrt[3]{x}"` prints ∛*x* with its bar (Word: a radical with a degree). Root over a fraction:
+  `"sqrt{{a + b/c}}"` or `"sqrt[3]{{8 − x/2}}"` draws one radical as tall as the fraction, its bar across all of it.
+- Recurring dots (`dot{4}`) now sit centred over their digit: each dotted digit (and each `vec{}`) starts its own text
+  element, so kerning earlier in the line can no longer shift the letters from their marks.
+
+Card layout items (22 Dec 2026; all optional, old cards print as before). Each prints the same in the SVG/PDF card,
+Word and booklet pages (booklets draw cards with the same layout code):
+
+- Plain bordered box (word box, recipe, scale or offer box): `{ "type": "box", "text": "red br{} blue br{} green",
+  "align": "centre", "widthMm": 40 }` prints the text inside a thin black border with no shading, centred on the card.
+  Leave out `widthMm` for the card's width and `align` for left-aligned text. A box wider than its card is reported,
+  never shrunk. Word: a one-cell table with four thin black borders. (`info` stays the shaded key-fact panel.)
+- Three or four items in one row: give each item after the first `"beside": true`, e.g. three diagrams
+  `[{diagram}, {diagram, "beside": true}, {diagram, "beside": true}]`. Diagrams and grid paper keep their printed width
+  and a row of diagrams spreads its spare width so each sits centred in an equal slot; text shares the room left
+  equally. All items sit at the row's top, except an answer line beside a space or diagram (row's foot). At most 4 a
+  row; a row too wide is reported. A label under each diagram belongs in the diagram itself (a row cell holds one item).
+  Word: one borderless table, a 4 mm gap column between items.
+- Part marks: `{ "type": "part", "text": "…", "items": […], "marks": 2 }` prints **(2)** bold at the card's right
+  edge on a line of its own under the part's last item, as exam papers print it (1 to 30). The question total is
+  printed by the paper under the card, so the two never meet.
+- Roman sub-parts: a `part` inside a `part` prints (i), (ii)… at the lettered part's text indent, its own text 10 mm
+  further in: `{ "type": "part", "text": "Look at the table.", "items": [{ "type": "part", "text": "Find p.", "items":
+  [{ "type": "answerLine", "prefix": "p =", "right": true }], "marks": 1 }, { "type": "part", "text": "Find q.", … }] }`.
+  Sub-parts take `marks` too; no third level. Use this in place of no-break spaces before "(i)". The worksheet,
+  booklet and starter editors show a sub-part as a note (change it with the AI or in the JSON).
+- Tall working space: `{ "type": "space", "kind": "working", "heightMm": 240 }` now goes up to 263 mm (was 200), a
+  whole printable card; the 263 mm card check still applies.

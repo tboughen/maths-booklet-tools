@@ -1,8 +1,8 @@
-import { typesetForPrint } from "./typeset";
+import { boxesForView, typesetForPrint } from "./typeset";
 import { drawDiagram, svgSizeMm } from "../../diagram-core/src/registry";
 import { renderSvg as constructionSvg, type Envelope as ConstructionEnvelope } from "../../construction-core/src/index";
 import { answerLeaks } from "../../diagram-core/src/answer-leaks";
-import { diagramEnvelope, LAYOUTS, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource, type Side } from "./schema";
+import { BESIDE_MAX, diagramEnvelope, LAYOUTS, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource, type Side } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
 import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import { measuredWidths, type FontStyle } from "./metrics";
@@ -56,11 +56,23 @@ export interface Ctx<W extends object = { side: number; column: number; question
   marks?: boolean;
   /** The item path so far while marking a part's own items ("2." inside part 2). */
   markAt?: string;
+  /** Set while laying out a part's own items: a part inside a part is a roman sub-part, labelled (i), (ii)… */
+  inPart?: boolean;
 }
 
 const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
 /** A part's label: a), b)… or, in a lettered question, i), ii)… */
 export const partLabel = (k: number, roman?: boolean) => (roman ? ROMAN[k] ?? String(k + 1) : String.fromCharCode(97 + k)) + ")";
+/** A roman sub-part's label inside a lettered part, as exam papers print it: (i), (ii)… */
+export const subPartLabel = (k: number) => `(${ROMAN[k] ?? String(k + 1)})`;
+/** A sub-part's hanging indent (mm): room for its widest label, "(viii)", before its text. */
+export const SUBPART_INDENT = 10;
+/** Printed part marks: "(n)" in bold at the right edge, on a line of their own (one body line high) after the part. */
+export const partMarksText = (marks: number) => `(${marks})`;
+/** The label, hanging indent and marks of a part, or of a roman sub-part inside a part (ctx.inPart). */
+export function partHead(k: number, ctx: { romanParts?: boolean; inPart?: boolean }): { label: string; indent: number } {
+  return ctx.inPart ? { label: subPartLabel(k), indent: SUBPART_INDENT } : { label: partLabel(k, ctx.romanParts), indent: SIZE.partIndent };
+}
 
 const S = SIZE;
 const lineBox = (size: number) => size * S.lineHeight;
@@ -121,6 +133,20 @@ function para(source: string, width: number, ctx: AnyCtx, opts: { size?: number;
   return { h: lines.length * fh, svg, first: fb };
 }
 
+/**
+ * Problems with a table's own column widths (columnWidthsMm): wider than the card altogether, or a column narrower than
+ * its widest text (`natural`, with its padding). Shared by the SVG and Word writers.
+ */
+export function setWidthIssues(set: readonly number[], natural: readonly number[], w: number): string[] {
+  const out: string[] = [];
+  const sum = set.reduce((a, b) => a + b, 0);
+  if (sum > w + 0.01) out.push(`A table's column widths add up to ${n(sum)} mm, but the card has ${n(w)} mm. Narrow the columns or give the table a wider card; type is never shrunk to fit.`);
+  natural.forEach((need, j) => {
+    if (set[j] !== undefined && set[j] + 0.01 < need) out.push(`Table column ${j + 1} is ${n(set[j])} mm wide but its text needs ${n(need)} mm. Widen it in columnWidthsMm.`);
+  });
+  return out;
+}
+
 function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): Frag {
   const size = S.body;
   const cardW = w;
@@ -147,12 +173,15 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5,
   );
   const total = natural.reduce((a, b) => a + b, 0);
-  if (total > w + 0.01) issue(ctx, `A table needs ${n(total - w)} mm more width than the column has.`);
+  // columnWidthsMm: the teacher's own widths, exactly; each problem is reported, never shrunk away.
+  const set = item.columnWidthsMm;
+  if (set) for (const message of setWidthIssues(set, natural, w)) issue(ctx, message);
+  else if (total > w + 0.01) issue(ctx, `A table needs ${n(total - w)} mm more width than the column has.`);
   const roomy = natural.map((v) => Math.max(v, 14));
   // A table keeps its natural width (cells at least 14 mm), every cell centred, on worksheets as
   // in booklets (Tim, 16 Nov 2026); only a table too wide for that is stretched to the column.
-  const compact = roomy.reduce((a, b) => a + b, 0) <= w;
-  const widths = compact ? roomy : natural.map((v) => (v * w) / total);
+  const compact = set ? true : roomy.reduce((a, b) => a + b, 0) <= w;
+  const widths = set ? head.map((_, j) => set[j] ?? 14) : compact ? roomy : natural.map((v) => (v * w) / total);
   w = compact ? roomy.reduce((a, b) => a + b, 0) : w;
   const xs = widths.map((_, j) => widths.slice(0, j).reduce((a, b) => a + b, 0));
   // Tally marks are never squeezed: a column stretched narrower than its marks is reported.
@@ -268,8 +297,9 @@ export function vectorAnswerLayout(l: Extract<Leaf, { type: "answerLine" }>, wid
   const v = l.vector ?? { top: "", bottom: "" };
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
-  const answerW = Math.max(...[v.top, v.bottom].map((a) => (a.trim() ? widthOf(vectorEntry(a)) : 0))) * (l.given ? 1 : ANSWER_SCALE);
-  const blank = Math.max(VECTOR_ANSWER.blank, answerW ? answerW + 4 : 0);
+  // A blank entry (empty or null) prints an empty dotted blank in both copies.
+  const answerW = Math.max(...[v.top ?? "", v.bottom ?? ""].map((a) => (a.trim() ? widthOf(vectorEntry(a)) : 0))) * (l.given ? 1 : ANSWER_SCALE);
+  const blank = Math.max(l.blankMm ?? VECTOR_ANSWER.blank, answerW ? answerW + 4 : 0);
   return { pre, post, blank, width: pre + 2 * VECTOR_ANSWER.side + blank + post };
 }
 
@@ -277,7 +307,7 @@ export function vectorAnswerLayout(l: Extract<Leaf, { type: "answerLine" }>, wid
 export function answerNeed(l: Extract<Leaf, { type: "answerLine" }>, maths: boolean) {
   const widthOf = (s: string) => (maths ? lineWidth(parseRuns(stackAnswerText(s), "regular", true), S.body) : plainWidth(s, S.body));
   if (l.vector) return vectorAnswerLayout(l, widthOf).width;
-  if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix).width;
+  if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix, l.blankMm).width;
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
   return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) * (l.given ? 1 : ANSWER_SCALE) + 2 : 0);
@@ -336,7 +366,7 @@ function vectorRow(l: Extract<Leaf, { type: "answerLine" }>, w: number, ctx: Any
     `<path d="M ${n(x)} ${n(V.hi)} Q ${n(x - dir * 3.2)} ${n(mid)} ${n(x)} ${n(V.lo)}" fill="none" stroke="${ctx.st.ink}" stroke-width="0.35"/>`;
   out.push(`<g data-answer="vector">${bracket(left + 2.4, 1)}${bracket(right - 2.4, -1)}`);
   const show = ctx.view === "answers" || !!l.given;
-  for (const [y, entry] of [[V.top, l.vector?.top ?? ""], [V.bottom, l.vector?.bottom ?? ""]] as const) {
+  for (const [y, entry] of [[V.top, l.vector?.top ?? ""], [V.bottom, l.vector?.bottom ?? ""]] as [number, string][]) {
     out.push(answerRule(x1, x2, y, ctx.st.ink));
     if (show && entry.trim())
       out.push(textSvg(runsOf(vectorEntry(entry)), (x1 + x2) / 2, y - 1.4 - (answerHasFraction(entry, maths) ? FRAC_ANSWER_RAISE : 0), size, l.given ? ctx.st.ink : ctx.st.answer, "middle"));
@@ -405,7 +435,7 @@ function frameSvg(l: Extract<Leaf, { type: "answerLine" }>, x0: number, base: nu
   const maths = !!ctx.maths;
   const runsOf = (s: string) => parseRuns(maths ? stackAnswerText(s) : s, "regular", maths);
   const widthOf = (s: string) => (maths ? lineWidth(runsOf(s), size) : plainWidth(s, size));
-  return answerFrame(widthOf, l.prefix, l.blanks ?? [], l.suffix)
+  return answerFrame(widthOf, l.prefix, l.blanks ?? [], l.suffix, l.blankMm)
     .pieces.map((p) => {
       if (p.kind === "text") return textSvg(runsOf(p.text), x0 + p.x, base, size, ctx.st.ink);
       const line = answerRule(x0 + p.x, x0 + p.end, base + 0.8, ctx.st.ink);
@@ -515,6 +545,24 @@ function letters(item: Extract<Leaf, { type: "choice" }>, w: number, ctx: AnyCtx
   return { h: y, svg: out.join("") };
 }
 
+/** A plain bordered box's padding inside its border and its border's width (mm). */
+export const BOX = { pad: 2.4, stroke: 0.35 } as const;
+/** A plain box's outside width (mm): its widthMm, or the card's width; never shrunk (a box wider than its card is reported). */
+export const boxWidth = (item: Extract<Leaf, { type: "box" }>, w: number) => item.widthMm ?? w;
+/** A plain bordered box: unshaded, a thin black border, centred on the card, its text left or centred inside. */
+function box(item: Extract<Leaf, { type: "box" }>, w: number, ctx: AnyCtx): Frag {
+  const bw = boxWidth(item, w);
+  if (bw > w + 0.01) issue(ctx, `A box is ${n(bw)} mm wide; the card has ${n(w)} mm. Boxes are never shrunk: give it a smaller widthMm.`);
+  const f = para(item.text, bw - 2 * BOX.pad, ctx, { x: BOX.pad, ...(item.align === "centre" ? { align: "middle" as const } : {}) });
+  const h = f.h + 2 * BOX.pad;
+  const x = Math.max(0, (w - bw) / 2);
+  const half = BOX.stroke / 2;
+  return {
+    h,
+    svg: `<g data-box="true" transform="translate(${n(x)},0)"><rect x="${n(half)}" y="${n(half)}" width="${n(bw - BOX.stroke)}" height="${n(h - BOX.stroke)}" fill="none" stroke="${ctx.st.ink}" stroke-width="${BOX.stroke}"/>${at(f, 0, BOX.pad)}</g>`,
+  };
+}
+
 function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
   const st = ctx.st;
   switch (item.type) {
@@ -525,6 +573,8 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
       const f = para(item.text, w - pad * 2, ctx, { x: pad });
       return { h: f.h + pad * 2, svg: `<rect width="${n(w)}" height="${n(f.h + pad * 2)}" rx="1.2" fill="${st.tint}"/><rect width="0.9" height="${n(f.h + pad * 2)}" fill="${st.navy}"/>${at(f, 0, pad)}` };
     }
+    case "box":
+      return box(item, w, ctx);
     case "claim": {
       const f = para(`“${item.text}”`, w - 5, ctx, { x: 4.2, base: "italic" });
       return { h: f.h + 1, svg: `<rect x="0.6" y="0" width="0.8" height="${n(f.h + 1)}" fill="${st.navy}"/>${at(f, 0, 0.5)}` };
@@ -589,6 +639,16 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
   }
 }
 
+/**
+ * A part's printed marks: "(n)" in bold, right-aligned at the card's right edge on a body line of its own under the part's
+ * last item (its last answer line), as exam papers print them. No marks, no line.
+ */
+function withPartMarks(f: Frag, marks: number | undefined, w: number, ctx: AnyCtx): Frag {
+  if (!marks) return f;
+  const label = textSvg([{ text: partMarksText(marks), style: "bold" }], w, f.h + baseline(S.body), S.body, ctx.st.ink, "end");
+  return { ...f, h: f.h + lineBox(S.body), svg: `${f.svg}<g data-marks="${marks}">${label}</g>` };
+}
+
 /** A card's items laid out in a column `w` wide, without the card frame (silent starters draw their own slots). */
 export function items(list: Item[], w: number, ctx: AnyCtx, extra: number, firstPart = 0): Frag {
   const frags: Frag[] = [];
@@ -604,16 +664,16 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number, first
       while (list[i + 1]?.type === "answerLine" && (list[i + 1] as typeof it).inline) group.push(list[++i] as typeof it);
       for (const rowLines of (ctx.maths ? packAnswerLines(group, w, (l) => answerNeed(l, true)) : [group])) frags.push(marked(start, answerRow(rowLines, w, ctx, group.length === 1)));
     } else if (it.type === "part") {
-      const label = partLabel(part++, ctx.romanParts);
+      const { label, indent } = partHead(part++, ctx);
       // An answer frame always takes a row of its own.
       const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right && !it.items[0].vector ? it.items[0] : null;
-      const textW = w - S.partIndent;
+      const textW = w - indent;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
       if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits((textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0)) / (only.given ? 1 : ANSWER_SCALE), only.answer, S.body, !!ctx.maths)) {
         // A short answer goes on the question's last line, which grows to a full answer row.
         const lift = S.answerRow - lineBox(S.body);
-        const head = para(it.text, textW, ctx, { x: S.partIndent });
+        const head = para(it.text, textW, ctx, { x: indent });
         const row = answerRow([only], textW - lastW - 3, ctx);
         const svg =
           `<g transform="translate(0,${n(lift)})">` +
@@ -621,24 +681,44 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number, first
           head.svg +
           "</g>" +
           (ctx.marks ? `<g data-item="${at0}${i}.0">` : "") +
-          at(row, S.partIndent + lastW + 3, head.h - lineBox(S.body) + lift - (S.answerRow - 2.6 - baseline(S.body))) +
+          at(row, indent + lastW + 3, head.h - lineBox(S.body) + lift - (S.answerRow - 2.6 - baseline(S.body))) +
           (ctx.marks ? "</g>" : "");
-        frags.push(marked(i, { h: head.h + lift, svg }));
+        frags.push(marked(i, withPartMarks({ h: head.h + lift, svg }, it.marks, w, ctx)));
         continue;
       }
-      const head = para(it.text, textW, ctx, { x: S.partIndent });
+      const head = para(it.text, textW, ctx, { x: indent });
       let sub: Frag = { h: 0, svg: "" };
       if (it.items.length) {
-        const outer = ctx.markAt;
+        const outer = ctx.markAt, inPart = ctx.inPart;
         if (ctx.marks) ctx.markAt = `${at0}${i}.`;
+        ctx.inPart = true;
         try {
-          sub = items(it.items, w - S.partIndent, ctx, extra);
+          sub = items(it.items as Item[], w - indent, ctx, extra);
         } finally {
           if (ctx.marks) ctx.markAt = outer;
+          ctx.inPart = inPart;
         }
       }
-      const svg = textSvg([{ text: label, style: "regular" }], 0, head.first ?? baseline(S.body), S.body, ctx.st.ink) + head.svg + at(sub, S.partIndent, head.h + S.itemGap);
-      frags.push(marked(i, { h: head.h + (sub.h ? S.itemGap + sub.h : 0), svg }));
+      const svg = textSvg([{ text: label, style: "regular" }], 0, head.first ?? baseline(S.body), S.body, ctx.st.ink) + head.svg + at(sub, indent, head.h + S.itemGap);
+      frags.push(marked(i, withPartMarks({ h: head.h + (sub.h ? S.itemGap + sub.h : 0), svg }, it.marks, w, ctx)));
+    } else if ((list[i + 2] as Leaf | undefined)?.beside && (list[i + 1] as Leaf | undefined)?.beside) {
+      // Three or four items in one row (each after the first has beside).
+      const start = i;
+      const row = [it as Leaf];
+      while (row.length < BESIDE_MAX && (list[i + 1] as Leaf | undefined)?.beside) row.push(list[++i] as Leaf);
+      const lay = besideRowPlacement(row, ctx, w, true);
+      if (lay.problem) issue(ctx, lay.problem);
+      const h = lay.h + (row.some((x) => x.type === "space") ? extra : 0);
+      let x = lay.offset;
+      const svg = row
+        .map((item, k) => {
+          const f = lay.frags[k];
+          const s = mark(start + k, at(f, x, lay.bottom[k] ? h - f.h : 0));
+          x += lay.widths[k] + BESIDE_GAP;
+          return s;
+        })
+        .join("");
+      frags.push({ h, svg });
     } else if ((list[i + 1] as Leaf | undefined)?.beside) {
       const right = list[++i] as Leaf;
       const lay = besideLayout(it, right, w, ctx);
@@ -699,6 +779,33 @@ export function besideLayout(a: Leaf, b: Leaf, w: number, ctx: AnyCtx): { left: 
       ? `Two items side by side need ${n(total - w - pad)} mm more width than the card has (${n(w + pad)} mm, using its padding as a single diagram may). Diagrams are never shrunk to fit: remove beside to stack them, use a smaller diagram, or use a wider column layout.`
       : undefined;
   return { left, right, offset: total > w ? -(total - w) / 2 : 0, problem };
+}
+
+/**
+ * Three or four items in one row: a diagram or grid paper keeps its printed width and flowing items share the rest
+ * equally (at least BESIDE_MIN each); a row of diagrams alone shares its spare width equally, so each sits centred in its
+ * own slot. Every item sits at the row's top, except an answer line beside a space or a diagram, which sits at the
+ * row's bottom (as in a row of two). Measured without spare height. A row too wide for the card may use the card's
+ * padding, centred, as a row of two may; wider still is reported. Shared by the SVG and Word writers.
+ * `draw` keeps each item's drawing (the page); otherwise items are measured quietly (Word).
+ */
+export function besideRowPlacement(row: Leaf[], ctx: AnyCtx, w: number, draw = false): { widths: number[]; offset: number; problem?: string; h: number; bottom: boolean[]; frags: Frag[] } {
+  const fixed = row.map((it) => fixedWidth(it, ctx));
+  const gaps = (row.length - 1) * BESIDE_GAP;
+  const room = w - gaps - fixed.reduce<number>((a, b) => a + (b ?? 0), 0);
+  const flowing = fixed.filter((f) => f === null).length;
+  const spare = Math.max(0, room) / row.length;
+  const widths = fixed.map((f) => (flowing ? (f ?? Math.max(BESIDE_MIN, room / flowing)) : (f ?? 0) + spare));
+  const total = widths.reduce((a, b) => a + b, 0) + gaps;
+  const pad = 2 * (S.cardPad - 0.6);
+  const problem =
+    total > w + pad + 0.01
+      ? `${row.length} items side by side need ${n(total - w - pad)} mm more width than the card has (${n(w + pad)} mm, using its padding as a single diagram may). Diagrams are never shrunk to fit: remove beside to stack them, use smaller diagrams, or use a wider column layout.`
+      : undefined;
+  const use: AnyCtx = draw ? ctx : { ...ctx, issues: [], diagrams: 0, inline: undefined };
+  const frags = row.map((it, k) => leaf(it, widths[k], use, 0));
+  const bottom = row.map((it, k) => row.some((other, j) => j !== k && besideBottom(it, other)));
+  return { widths, offset: total > w ? -(total - w) / 2 : 0, problem, h: Math.max(...frags.map((f) => f.h)), bottom, frags };
 }
 
 /** The baseline of a ratio table's bottom row above the table's foot (mm), or null for any other item. */
@@ -770,7 +877,7 @@ export function growLastSpace(c: Card, mm: number): Card | null {
     const out = [...list];
     for (let i = out.length - 1; i >= 0 && !done; i--) {
       const it = out[i];
-      if (it.type === "part") out[i] = { ...it, items: grow(it.items) as typeof it.items };
+      if (it.type === "part") out[i] = { ...it, items: grow(it.items as Item[]) as typeof it.items };
       else if (it.type === "space" && it.kind === "working" && !it.beside && !(out[i + 1] as Leaf | undefined)?.beside) {
         out[i] = { ...it, heightMm: it.heightMm + mm };
         done = true;
@@ -790,11 +897,12 @@ export function countSpaces(list: Item[]): number {
   let c = 0;
   for (let i = 0; i < list.length; i++) {
     const it = list[i];
-    if (it.type === "part") c += countSpaces(it.items);
+    if (it.type === "part") c += countSpaces(it.items as Item[]);
     else if ((list[i + 1] as Leaf | undefined)?.beside) {
-      // A row of two items, paired as items() pairs them, takes one share if either is a space.
-      const b = list[++i] as Leaf;
-      if (it.type === "space" || b.type === "space") c++;
+      // A row of two to four items, grouped as items() groups them, takes one share if any is a space.
+      let any = it.type === "space";
+      for (let k = 1; k < BESIDE_MAX && (list[i + 1] as Leaf | undefined)?.beside; k++) any = list[++i].type === "space" || any;
+      if (any) c++;
     } else if (it.type === "space") c++;
   }
   return c;
@@ -1062,7 +1170,8 @@ export function missingGlyphIssues(resource: Resource): Issue[] {
 }
 
 export function renderResource(saved: Resource, options: RenderOptions = {}): Rendered {
-  const resource = typesetForPrint(saved);
+  // An answer box's saved symbol prints on the answers copy only.
+  const resource = boxesForView(typesetForPrint(saved), options.view);
   const doc = resource.document;
   const st = styles[options.style ?? "mathsdock"];
   const ctx: Ctx<{ side: number; column: number; question?: number }> = {

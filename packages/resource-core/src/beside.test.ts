@@ -46,10 +46,11 @@ describe("beside: two items in one row", () => {
     const issues = renderResource(sheet([wide, { ...ratio, beside: true }])).issues.map((i) => i.message);
     expect(issues.some((m) => /Two items side by side need [\d.]+ mm more width/.test(m))).toBe(true);
   });
-  it("refuses beside on the first item, after a part, or as a third item in a row", () => {
+  it("refuses beside on the first item, after a part, or as a fifth item in a row", () => {
     expect(() => sheet([{ ...ratio, beside: true }])).toThrow(/no item before it/);
     expect(() => sheet([{ type: "part", text: "Find it.", items: [] }, { ...ratio, beside: true }])).toThrow(/lettered part/);
-    expect(() => sheet([graph, { ...ratio, beside: true }, { type: "text", text: "Third.", beside: true }])).toThrow(/Only two items share a row/);
+    const t = (k: number) => ({ type: "text", text: `Item ${k}.`, beside: true });
+    expect(() => sheet([graph, t(2), t(3), t(4), t(5)])).toThrow(/Only 4 items share a row/);
     expect(() => sheet([{ type: "answerLine", prefix: "a", inline: true }, { type: "text", text: "x", beside: true }])).toThrow(/Inline answer lines/);
   });
   it("works inside a lettered part", () => {
@@ -80,6 +81,7 @@ describe("beside: two items in one row", () => {
     const space = { type: "space", heightMm: 20 };
     expect(countSpaces([space, { ...space, beside: true }] as never)).toBe(1);
     expect(countSpaces([graph, { ...space, beside: true }, space] as never)).toBe(2);
-    expect(countSpaces([space, { ...space, beside: true }, { ...space, beside: true }] as never)).toBe(2);
+    // Three items in a row (22 Dec 2026) are one row, so one share.
+    expect(countSpaces([space, { ...space, beside: true }, { ...space, beside: true }] as never)).toBe(1);
   });
 });
