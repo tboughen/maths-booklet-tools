@@ -1,5 +1,5 @@
 import { setTiles, type Envelope } from "../../packages/algebra-tile-core/src";
-import { matchPrior } from "../editor-kit/matchPrior";
+import { matchPrior } from "../editor-kit";
 
 const key = (t: { count: number; long: number; short: number }) => `${t.count}|${t.long}|${t.short}`;
 

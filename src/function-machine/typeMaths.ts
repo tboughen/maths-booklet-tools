@@ -4,7 +4,7 @@
  * start, the operations, any value written between boxes and the end. It never works anything out; "?" (or nothing)
  * is a blank for pupils, and Work the machines out stays a separate button.
  */
-import { matchPrior } from "../editor-kit/matchPrior";
+import { matchPrior } from "../editor-kit";
 import { MAX_MACHINES, MAX_STEPS, MAX_TEXT, opLabel, readOp, validate, value, values, type Envelope, type Machine, type Value } from "../../packages/function-machine-core/src";
 
 export interface ReadMachine {

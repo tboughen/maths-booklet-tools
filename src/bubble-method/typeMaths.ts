@@ -3,7 +3,7 @@
  * it is written, "5x − 4 = 21" or "2x + 1 ≥ 9", and the first line is drawn as they type. Only the two sides and the
  * sign are read. Nothing is solved: the bubbles and the lines under it are left as they were.
  */
-import { matchPrior } from "../editor-kit/matchPrior";
+import { matchPrior } from "../editor-kit";
 import { MAX_SIDE, RELATIONS, validate, type Envelope, type Relation } from "../../packages/bubble-method-core/src";
 
 export interface Reading {

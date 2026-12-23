@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchPrior } from "./matchPrior";
+import { matchPrior } from "./liveField";
 
 const id = (s: string) => s;
 describe("matchPrior", () => {

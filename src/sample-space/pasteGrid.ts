@@ -1,5 +1,5 @@
 import { MAX_OUTCOMES, addColumn, addRow, cell, removeColumn, removeRow, setCell, setHeading, validate, type Envelope } from "../../packages/sample-space-core/src";
-import { matchPrior } from "../editor-kit/matchPrior";
+import { matchPrior } from "../editor-kit";
 
 export { readPastedTable } from "../two-way-table/pasteTable";
 

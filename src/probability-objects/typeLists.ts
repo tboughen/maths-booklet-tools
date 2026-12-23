@@ -12,7 +12,7 @@ import {
   type ProbabilityObject,
   type Value,
 } from "../../packages/probability-objects-core/src";
-import { matchPrior } from "../editor-kit/matchPrior";
+import { matchPrior } from "../editor-kit";
 
 /**
  * Type the maths (campaign change 4) for spinners, dice and bags: one line lists the labels in order, as a teacher

@@ -1,4 +1,4 @@
-import { matchPrior } from "../editor-kit/matchPrior";
+import { matchPrior } from "../editor-kit";
 import { COIN_NAMES, NOTE_NAMES, type CoinName, type NoteName } from "../../packages/money-core/src";
 
 export type TypedItem = { type: "coin"; coin: CoinName } | { type: "note"; note: NoteName } | { type: "space" };
