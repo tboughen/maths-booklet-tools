@@ -33,10 +33,17 @@ for (const tool of toolIds) {
     const redo = bar.getByRole("button", { name: "Redo", exact: true });
     await expect(undo).toBeDisabled();
     let start = await settled(page);
-    await page.getByRole("button", { name: "Examples", exact: true }).click();
+    // Some tools open on a plain example whose worked copy is the opening resource itself (wave B, #858), and
+    // using it changes nothing, so no step: take the first worked copy that changes the resource.
     const gallery = page.getByRole("dialog");
-    await gallery.getByRole("button", { name: /worked|answers|complete/i }).first().click();
-    await expect(gallery).toHaveCount(0);
+    for (let i = 0; ; i++) {
+      await page.getByRole("button", { name: "Examples", exact: true }).click();
+      const choices = gallery.getByRole("button", { name: /worked|answers|complete/i });
+      expect(i, "a worked copy that changes the opening resource").toBeLessThan(await choices.count());
+      await choices.nth(i).click();
+      await expect(gallery).toHaveCount(0);
+      if (await undo.isEnabled() || (await settled(page)) !== start) break;
+    }
     await expect(undo).toBeEnabled();
     const edited = await settled(page);
     expect(edited).not.toBe(start);
