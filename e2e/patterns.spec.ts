@@ -22,9 +22,14 @@ test("the pattern to draw is blank paper for pupils and drawn on the answers cop
   await expect(art(page).locator('rect[width="7"]')).toHaveCount(24);
 });
 
-test("clicking a pattern leaves it for pupils to draw, and undo brings it back", async ({ page }) => {
+test("a click opens a pattern's options; a double-click leaves it for pupils to draw, and undo brings it back (ALG-15)", async ({ page }) => {
   await boot(page, create());
-  await page.getByRole("button", { name: "Pattern number 3: drawn" }).click();
+  await page.getByRole("button", { name: "Edit Pattern number 3: drawn" }).click();
+  // A single click selects: nothing changes until a choice is made.
+  expect((await saved(page)).document.pattern.steps[2]).toEqual({ n: 3, state: "drawn" });
+  await expect(page.getByRole("dialog", { name: "Pattern number 3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Edit Pattern number 3: drawn" }).dblclick();
   expect((await saved(page)).document.pattern.steps[2]).toEqual({ n: 3, state: "draw" });
   await page.getByRole("button", { name: "Undo" }).click();
   expect((await saved(page)).document.pattern.steps[2]).toEqual({ n: 3, state: "drawn" });
@@ -40,10 +45,10 @@ test("changes tiles and adds the next pattern without counting for pupils", asyn
   await expect(art(page).locator("text", { hasText: /^\d+$/ })).toHaveCount(0);
 });
 
-test("a repeating pattern's gap is a dashed box for pupils; a click fills it", async ({ page }) => {
+test("a repeating pattern's gap is a dashed box for pupils; a double-click fills it", async ({ page }) => {
   await boot(page, examples.find((x) => x.id === "fill-the-gap")!.make(false));
-  await page.getByRole("button", { name: "Place 5: a gap" }).click();
+  await page.getByRole("button", { name: "Edit Place 5: a gap" }).dblclick();
   expect((await saved(page)).document.pattern.gaps).toEqual([7]);
-  await page.getByRole("button", { name: "Place 2: a shape" }).click();
+  await page.getByRole("button", { name: "Edit Place 2: a shape" }).dblclick();
   expect((await saved(page)).document.pattern.gaps).toEqual([1, 7]);
 });
