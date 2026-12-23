@@ -25,3 +25,22 @@ access is the `sample-space` kind of the generic connector tools, adapted by
 exactly (fractions stay fractions, decimals stay decimals), hidden by default; cells holding anything are kept.
 An arithmetic fill puts its sign in an empty corner. With a `+`, `×` or `−` corner, any number that disagrees
 with its outcomes adds a teacher note (never printed, never corrected) unless the diagram has a deliberate error.
+
+## Wave B usability (22 Dec 2026)
+
+Editor only; the document, exports and the MCP service are unchanged.
+
+- **First screen.** With nothing saved the tool opens on the plain "Two dice, sums" example; Start again still gives
+  the empty 6 × 6 grid. A Start from strip shows four plain shapes and two exam examples.
+- **Type the outcomes.** "Outcomes down the side" and "Outcomes across the top" take a list ("1, 2, 3, 4", "H T").
+  The rows or columns follow the list and cells already typed in the ones that stay are kept (`setOutcomes` in
+  `src/sample-space/pasteGrid.ts`). Outcomes are kept exactly as typed.
+- **Paste a table** into any box of the entry grid (`pasteGrid`): into the corner it becomes the whole diagram,
+  elsewhere it fills from that box and adds outcomes as needed. One undo step; cells keep their What pupils see.
+- **Live fields** everywhere (`LiveText`); a cell retyped keeps the What pupils see it had when the field was entered.
+- **Next-step chips** follow the corner sign: "Fill the 9 empty cells with products" and, when cells follow another
+  sign, "Work out the products in every cell". The second is also a button, **Work out every cell**, in the Fill the
+  cells card (`fillEveryCell` in `src/sample-space/fillAll.ts`): it replaces every cell's text and keeps each cell's
+  What pupils see and circle. Both are one undo step and nothing happens until pressed.
+- The outcomes and the corner on the drawing are click targets that take the cursor to their box in the grid.
+- **Layout** is now **More options**.

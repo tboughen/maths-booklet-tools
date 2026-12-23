@@ -7,10 +7,14 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { twoWayTableGallery } from "../examples/galleryCatalogue";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { LiveText } from "../probability-tree/LiveText";
+import { NextSteps } from "../probability-tree/NextSteps";
+import { pasteTable, readPastedTable, type GridAt } from "./pasteTable";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
@@ -58,102 +62,23 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Eye, Ruler, Sigma } from "lucide-react";
+import { Eye, Sigma, SlidersHorizontal } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:two-way-table:v1");
 type Doc = Envelope["document"];
 /** A cell address: a row ID (or "total") and a column ID (or "total"). */
 type Address = { row: string; column: string };
 
-function initial() {
-  const start = openDraft({ key: STORAGE, parse: parseFile, fresh: create, recoveryMessage: "Saved table data needs recovery. Download the original before starting afresh." });
-  return { e: start.document, recovery: start.recovery, message: start.message };
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "twt-plain-three-by-two";
+const START_FROM = [FIRST_EXAMPLE, "twt-plain-two-by-two", "twt-plain-three-by-three", "twt-complete", "twt-totals", "twt-probability"];
+function first() {
+  const plain = twoWayTableGallery.find((x) => x.id === FIRST_EXAMPLE);
+  return plain ? plain.make(false) : create();
 }
-
-/** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
-const FieldErrors = createContext<{ lastError: () => string; report: (field: string, error: string | null) => void }>({
-  lastError: () => "",
-  report: () => undefined,
-});
-/**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
- */
-function DraftField({
-  id,
-  label,
-  value,
-  onCommit,
-  disabled,
-  maxLength,
-  className,
-  inputMode,
-  onFocus,
-  onHistory,
-}: {
-  id?: string;
-  label: string;
-  value: string;
-  onCommit: (value: string) => boolean;
-  disabled?: boolean;
-  maxLength: number;
-  className?: string;
-  inputMode?: "decimal" | "text";
-  onFocus?: () => void;
-  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
-  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
-  return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
-  );
+function initial() {
+  const start = openDraft({ key: STORAGE, parse: parseFile, fresh: first, recoveryMessage: "Saved table data needs recovery. Download the original before starting afresh." });
+  return { e: start.document, recovery: start.recovery, message: start.message };
 }
 
 export default function TwoWayTablePage({ active = true }: { active?: boolean }) {
@@ -194,20 +119,12 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
   const tally = countPupilSpaces(everyCell, (c) => c.show === "hidden", (c) => !!c.text.trim());
   const spaceCount = everyCell.filter((c) => c.show === "hidden").length;
 
-  const lastError = useRef("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const fieldErrorContext = useRef({
-    lastError: () => lastError.current,
-    report: (field: string, error: string | null) =>
-      setFieldErrors((all) => {
-        if ((all[field] ?? null) === error) return all;
-        const next = { ...all };
-        if (error) next[field] = error;
-        else delete next[field];
-        return next;
-      }),
-  }).current;
-  const shownMessage = message || Object.values(fieldErrors)[0] || "";
+  const shownMessage = message;
+  const [startedFrom, setStartedFrom] = useState<{ id: string; e: Envelope } | null>(() =>
+    startup.recovery === null && canonical(startup.e) === canonical(first()) ? { id: FIRST_EXAMPLE, e: startup.e } : null,
+  );
+  /** What pupils saw of the cell when the teacher came into its field: a pupil space retyped stays a pupil space. */
+  const visitShow = useRef<Record<string, Visibility>>({});
   function commit(next: Envelope | (() => Envelope), label?: string): boolean {
     if (recovery !== null) return false;
     try {
@@ -216,16 +133,55 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
       setMessage("");
       return true;
     } catch (err) {
-      lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      setMessage(err instanceof Error ? err.message : String(err));
       return false;
     }
   }
-  function patch(update: (n: Doc) => void) {
+  /** A live field's change (campaign change 2): throws the teacher-worded reason, shown under the field. */
+  function live(next: () => Envelope, label?: string) {
+    if (blocked || recovery !== null) throw Error("Wait until the table can be changed again.");
+    documentHistory.commit(validate(next()), label);
+    setMessage("");
+  }
+  /** A cell typed live: blank, zero and pupil-space states stay as they were when the field was entered. */
+  function typeCell(row: string, column: string, text: string) {
+    const start = visitShow.current[`${row}:${column}`] ?? cellAt(d, row, column).show;
+    const show = text.trim() ? start : start === "hidden" ? "show" : start;
+    live(() => setCell(e, row, column, text, show), "change cell");
+  }
+  const startVisit = (row: string, column: string) => () => {
+    visitShow.current[`${row}:${column}`] = cellAt(history.present.document, row, column).show;
+  };
+  /** A table pasted into any box of the entry grid (campaign change 4): one undo step. Returns false for a single value. */
+  function pasteAt(at: GridAt, text: string) {
+    const grid = readPastedTable(text);
+    if (!grid || blocked) return false;
+    try {
+      const r = pasteTable(e, grid, at);
+      if (commit(r.envelope, "paste table")) setMessage(`Pasted ${grid.length} rows of ${Math.max(...grid.map((l) => l.length))}. Undo takes the paste back.`);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
+    return true;
+  }
+  // How many empty totals could be completed now: only counted for the offer, nothing is filled until it is pressed.
+  const totalsReady = useMemo(() => {
+    try {
+      return d.totalColumn || d.totalRow ? completeTotals(e, true).filled : 0;
+    } catch {
+      return 0;
+    }
+  }, [e, d.totalColumn, d.totalRow]);
+  function completeTotalsNow() {
+    const r = completeTotals(e, hideFilled);
+    if (r.filled) commit(r.envelope, `complete ${r.filled} total${r.filled === 1 ? "" : "s"}`);
+    else setMessage("No empty total has all of its parts yet. Enter more numbers first.");
+  }
+  function patch(update: (n: Doc) => void, label = "change table") {
     if (blocked) return false;
     const n = structuredClone(e);
     update(n.document);
-    return commit(n);
+    return commit(n, label);
   }
   function undo() {
     if (blocked) return;
@@ -267,12 +223,12 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
   function setAll(v: Visibility) {
     patch((n) => {
       for (const c of [...n.rows.flatMap((r) => r.cells), ...(n.totalRow ?? [])]) c.show = v === "hidden" && !c.text ? "show" : v;
-    });
+    }, visibilityStep(v, "every cell"));
   }
   function clearSpaces() {
     patch((n) => {
       for (const c of [...n.rows.flatMap((r) => r.cells), ...(n.totalRow ?? [])]) if (c.show === "hidden") c.show = "show";
-    });
+    }, "clear pupil spaces");
   }
   // The box closes when its cell goes (a smaller table, a new table, or Reset).
   const selectedDrawn = !!selectedCell;
@@ -351,7 +307,6 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(answerSvg), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
   return (
-    <FieldErrors.Provider value={fieldErrorContext}>
     <div className="app-shell booklet-editor pt-editor twt-editor">
       <main className="main-content" id={active ? "main-content" : undefined} tabIndex={-1}>
         <PageHeading title="Two-way tables" description="Draw exam-style two-way tables with totals, and cells left blank or hidden for pupils.">
@@ -432,6 +387,17 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="two-way-table"
+              examples={twoWayTableGallery}
+              ids={START_FROM}
+              current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -467,6 +433,23 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                       );
                     }),
                   )}
+                  {/* Headings on the drawing: a click goes to the heading's box in the entry grid, text selected (change 6). */}
+                  {[{ id: "corner", r: 0, c: 0, name: "the corner heading" }, ...d.columns.map((x, j) => ({ id: x.id, r: 0, c: j + 1, name: `the heading for column ${j + 1}` })), ...d.rows.map((x, i) => ({ id: x.id, r: i + 1, c: 0, name: `the heading for row ${i + 1}` }))].map((h) => (
+                    <button
+                      key={`head-${h.id}`}
+                      type="button"
+                      className="heading-hit"
+                      aria-label={`Edit ${h.name}`}
+                      title="Click to type this heading"
+                      disabled={blocked}
+                      style={{ left: px(g.x[h.c], g.width), top: px(g.y[h.r], g.height), width: px(g.x[h.c + 1] - g.x[h.c], g.width), height: px(g.y[h.r + 1] - g.y[h.r], g.height) }}
+                      onClick={() => {
+                        const field = document.getElementById(`twt-head-${h.id}`) as HTMLInputElement | null;
+                        field?.focus();
+                        field?.select();
+                      }}
+                    />
+                  ))}
                   <QuickTip id="twt-quick-tip" tip={tip && !(boxAnchor && selected && `${selected.row}:${selected.column}` === tip.key) ? tip : null} />
                 </div>
                 {boxAnchor && selected && selectedCell && (
@@ -481,15 +464,17 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                     <div className="pt-fields">
                       <label>
                         Number
-                        <DraftField
+                        <LiveText
                           key={`${selected.row}-${selected.column}`}
+                          id={`twt-box-${selected.row}-${selected.column}`}
                           onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
                           label={`Text of the cell for ${rowName(selected.row)}, ${columnName(selected.column)}`}
                           value={selectedCell.text}
                           maxLength={16}
                           inputMode="decimal"
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setCell(e, selected.row, selected.column, v))}
+                          onVisitStart={startVisit(selected.row, selected.column)}
+                          apply={(v) => typeCell(selected.row, selected.column, v)}
                         />
                       </label>
                     </div>
@@ -509,6 +494,21 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
               }
             >
             </EditorFoot>
+            <NextSteps
+              disabled={blocked}
+              steps={
+                totalsReady > 0
+                  ? [
+                      {
+                        key: "totals",
+                        label: `Complete ${totalsReady === 1 ? "the empty total" : `the ${totalsReady} empty totals`}${hideFilled ? " as pupil spaces" : ""}`,
+                        title: "Adds each empty total whose parts are all entered, exactly as typed. One undo step.",
+                        run: completeTotalsNow,
+                      },
+                    ]
+                  : []
+              }
+            />
             {(issue || notes.length > 0) && (
               <div className="pt-status" aria-live="polite">
                 {g.issues.map((x) => (
@@ -516,32 +516,47 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                     {x}
                   </p>
                 ))}
-                {notes.map((x) => (
-                  <p key={x}>Teacher note: {x}</p>
-                ))}
+                {/* Teacher notes fold to one line, as in the trees, so a long list never pushes the grid away (STA-12). */}
+                {notes.length > 0 && notes.length <= 2 && notes.map((x) => <p key={x}>Teacher note: {x}</p>)}
+                {notes.length > 2 && (
+                  <details className="pt-notes">
+                    <summary>
+                      {`${notes.length} teacher notes`}
+                      <span>: {notes[0]}</span>
+                    </summary>
+                    {notes.map((x) => (
+                      <p key={x}>Teacher note: {x}</p>
+                    ))}
+                  </details>
+                )}
               </div>
             )}
+            <p className="paste-hint">Type in the grid, or paste a table from Excel, Word or a mark book into any box: it fills from there.</p>
             <div className="twt-grid-wrap">
               <table className="twt-grid" aria-label="Table entries">
                 <thead>
                   <tr>
                     <th scope="col">
-                      <DraftField
+                      <LiveText
+                        id="twt-head-corner"
                         label="Corner heading"
                         value={d.corner}
                         maxLength={MAX_HEADING}
                         disabled={blocked}
-                        onCommit={(v) => commit(() => setHeading(e, "corner", v))}
+                        apply={(v) => live(() => setHeading(e, "corner", v), "change heading")}
+                        onPaste={(text) => pasteAt({ r: 0, c: 0 }, text)}
                       />
                     </th>
                     {d.columns.map((c, j) => (
                       <th key={c.id} scope="col">
-                        <DraftField
+                        <LiveText
+                          id={`twt-head-${c.id}`}
                           label={`Heading for column ${j + 1}`}
                           value={c.heading}
                           maxLength={MAX_HEADING}
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setHeading(e, c.id, v))}
+                          apply={(v) => live(() => setHeading(e, c.id, v), "change heading")}
+                          onPaste={(text) => pasteAt({ r: 0, c: j + 1 }, text)}
                         />
                         <button
                           type="button"
@@ -549,7 +564,7 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                           aria-label={`Remove column ${c.heading || j + 1}`}
                           title="Remove column"
                           disabled={blocked || d.columns.length <= 1}
-                          onClick={() => commit(() => removeColumn(e, c.id))}
+                          onClick={() => commit(() => removeColumn(e, c.id), "remove column")}
                         >
                           ×
                         </button>
@@ -570,12 +585,14 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                           <span className="twt-total-heading">Total</span>
                         ) : (
                           <>
-                            <DraftField
+                            <LiveText
+                              id={`twt-head-${row}`}
                               label={`Heading for row ${i + 1}`}
                               value={d.rows[i].heading}
                               maxLength={MAX_HEADING}
                               disabled={blocked}
-                              onCommit={(v) => commit(() => setHeading(e, row, v))}
+                              apply={(v) => live(() => setHeading(e, row, v), "change heading")}
+                              onPaste={(text) => pasteAt({ r: i + 1, c: 0 }, text)}
                             />
                             <button
                               type="button"
@@ -583,19 +600,19 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                               aria-label={`Remove row ${d.rows[i].heading || i + 1}`}
                               title="Remove row"
                               disabled={blocked || d.rows.length <= 1}
-                              onClick={() => commit(() => removeRow(e, row))}
+                              onClick={() => commit(() => removeRow(e, row), "remove row")}
                             >
                               ×
                             </button>
                           </>
                         )}
                       </th>
-                      {columnIds.map((column) => {
+                      {columnIds.map((column, j) => {
                         const c = cellAt(d, row, column),
                           here = selected?.row === row && selected.column === column;
                         return (
                           <td key={column} className={`${c.show === "hidden" ? "twt-hidden" : ""} ${c.show === "omit" ? "twt-omit" : ""} ${here ? "twt-current" : ""}`}>
-                            <DraftField
+                            <LiveText
                               id={cellId({ row, column })}
                               label={`Cell for ${rowName(row)}, ${columnName(column)}`}
                               value={c.text}
@@ -603,7 +620,9 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                               inputMode="decimal"
                               disabled={blocked}
                               onFocus={() => setSelected({ row, column })}
-                              onCommit={(v) => commit(() => setCell(e, row, column, v))}
+                              onVisitStart={startVisit(row, column)}
+                              apply={(v) => typeCell(row, column, v)}
+                              onPaste={(text) => pasteAt({ r: i + 1, c: j + 1 }, text)}
                             />
                           </td>
                         );
@@ -614,10 +633,10 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
               </table>
             </div>
             <div className="pt-row">
-              <button type="button" disabled={blocked || d.rows.length >= MAX_CATEGORIES} onClick={() => commit(() => addRow(e))}>
+              <button type="button" disabled={blocked || d.rows.length >= MAX_CATEGORIES} onClick={() => commit(() => addRow(e), "add row")}>
                 Add row
               </button>
-              <button type="button" disabled={blocked || d.columns.length >= MAX_CATEGORIES} onClick={() => commit(() => addColumn(e))}>
+              <button type="button" disabled={blocked || d.columns.length >= MAX_CATEGORIES} onClick={() => commit(() => addColumn(e), "add column")}>
                 Add column
               </button>
             </div>
@@ -659,11 +678,11 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
               }
             >
               <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={d.totalColumn} onChange={(ev) => commit(() => setTotals(e, { column: ev.target.checked }))} />
+                <input type="checkbox" disabled={blocked} checked={d.totalColumn} onChange={(ev) => commit(() => setTotals(e, { column: ev.target.checked }), ev.target.checked ? "add total column" : "remove total column")} />
                 Total column
               </label>
               <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={!!d.totalRow} onChange={(ev) => commit(() => setTotals(e, { row: ev.target.checked }))} />
+                <input type="checkbox" disabled={blocked} checked={!!d.totalRow} onChange={(ev) => commit(() => setTotals(e, { row: ev.target.checked }), ev.target.checked ? "add total row" : "remove total row")} />
                 Total row
               </label>
               <label className="pt-hide">
@@ -674,11 +693,7 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                 <button
                   type="button"
                   disabled={blocked || (!d.totalColumn && !d.totalRow)}
-                  onClick={() => {
-                    const r = completeTotals(e, hideFilled);
-                    if (r.filled) commit(r.envelope);
-                    else setMessage("No empty total has all of its parts yet. Enter more numbers first.");
-                  }}
+                  onClick={completeTotalsNow}
                 >
                   Complete totals
                 </button>
@@ -686,9 +701,9 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
             </FoldCard>
             <FoldCard
               tool="two-way-table"
-              title="Layout"
-              icon={Ruler}
-              summary={`${d.cellMm} mm columns`}
+              title="More options"
+              icon={SlidersHorizontal}
+              summary={`${d.cellMm} mm columns${d.intentionalError ? " · deliberate error" : ""}`}
               help={
                 <>
                   <p className="pt-note">
@@ -705,7 +720,7 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
               <div className="pt-fields">
                 <label>
                   Column width (mm)
-                  <select aria-label="Column width" value={d.cellMm} disabled={blocked} onChange={(ev) => patch((n) => void (n.cellMm = Number(ev.target.value)))}>
+                  <select aria-label="Column width" value={d.cellMm} disabled={blocked} onChange={(ev) => patch((n) => void (n.cellMm = Number(ev.target.value)), "change column width")}>
                     {[...new Set([16, 18, 20, 22, 24, 26, 28, 30, 33, 36, d.cellMm])].sort((a, b) => a - b).map((x) => (
                       <option key={x} value={x}>
                         {x}
@@ -715,7 +730,7 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
                 </label>
               </div>
               <label className="pt-hide" title="For a spot-the-mistake task: totals that disagree raise no teacher note.">
-                <input type="checkbox" disabled={blocked} checked={d.intentionalError} onChange={(ev) => patch((n) => void (n.intentionalError = ev.target.checked))} />
+                <input type="checkbox" disabled={blocked} checked={d.intentionalError} onChange={(ev) => patch((n) => void (n.intentionalError = ev.target.checked), "change deliberate error")} />
                 This table has a deliberate error
               </label>
             </FoldCard>
@@ -771,6 +786,5 @@ export default function TwoWayTablePage({ active = true }: { active?: boolean })
         )}
       </main>
     </div>
-    </FieldErrors.Provider>
   );
 }

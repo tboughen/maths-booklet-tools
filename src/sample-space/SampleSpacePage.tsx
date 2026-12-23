@@ -7,10 +7,15 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { sampleSpaceGallery } from "../examples/galleryCatalogue";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { LiveText } from "../probability-tree/LiveText";
+import { NextSteps } from "../probability-tree/NextSteps";
+import { pasteGrid, readPastedTable, setOutcomes, type GridAt } from "./pasteGrid";
+import { fillEveryCell } from "./fillAll";
 import { housePreference, setLines } from "../site/houseStyle";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { copyStorageKey } from "../site/copyDocument";
@@ -32,6 +37,7 @@ import {
   canonical,
   cellAt,
   create,
+  cornerOperation,
   fillCells,
   FONT,
   forView,
@@ -63,7 +69,7 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Eye, Ruler, Wand2 } from "lucide-react";
+import { Eye, SlidersHorizontal, Wand2 } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:sample-space:v1");
 type Doc = Envelope["document"];
@@ -74,6 +80,15 @@ const OPERATION_NAMES: Record<Operation, string> = { sum: "Sums", product: "Prod
 /** A new diagram starts from the house style's lines (U111). */
 function fresh() {
   const e = create();
+  if (housePreference().lines === "bold") e.document.lines = "bold";
+  return e;
+}
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "ss-plain-dice-sums";
+const START_FROM = [FIRST_EXAMPLE, "ss-plain-dice-products", "ss-plain-coin-dice", "ss-plain-two-spinners", "ss-dice-sum", "ss-circle-outcomes"];
+function first() {
+  const plain = sampleSpaceGallery.find((x) => x.id === FIRST_EXAMPLE);
+  const e = plain ? plain.make(false) : fresh();
   if (housePreference().lines === "bold") e.document.lines = "bold";
   return e;
 }
@@ -88,95 +103,9 @@ function initial() {
       }
     }
   } catch {
-    return { e: fresh(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
+    return { e: first(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
   }
-  return { e: fresh(), recovery: null, message: "" };
-}
-
-/** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
-const FieldErrors = createContext<{ lastError: () => string; report: (field: string, error: string | null) => void }>({
-  lastError: () => "",
-  report: () => undefined,
-});
-/**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
- */
-function DraftField({
-  id,
-  label,
-  value,
-  onCommit,
-  disabled,
-  maxLength,
-  className,
-  inputMode,
-  onFocus,
-  onHistory,
-}: {
-  id?: string;
-  label: string;
-  value: string;
-  onCommit: (value: string) => boolean;
-  disabled?: boolean;
-  maxLength: number;
-  className?: string;
-  inputMode?: "decimal" | "text";
-  onFocus?: () => void;
-  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
-  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
-  return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
-  );
+  return { e: first(), recovery: null, message: "" };
 }
 
 export default function SampleSpacePage({ active = true }: { active?: boolean }) {
@@ -219,20 +148,14 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
   const spaceCount = d.rows.reduce((n, r) => n + r.cells.filter((c) => c.show === "hidden").length, 0);
   const tally = countPupilSpaces(d.rows.flatMap((r) => r.cells), (c) => c.show === "hidden", (c) => !!c.text.trim());
 
-  const lastError = useRef("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const fieldErrorContext = useRef({
-    lastError: () => lastError.current,
-    report: (field: string, error: string | null) =>
-      setFieldErrors((all) => {
-        if ((all[field] ?? null) === error) return all;
-        const next = { ...all };
-        if (error) next[field] = error;
-        else delete next[field];
-        return next;
-      }),
-  }).current;
-  const shownMessage = message || Object.values(fieldErrors)[0] || "";
+  const shownMessage = message;
+  const [startedFrom, setStartedFrom] = useState<{ id: string; e: Envelope } | null>(() =>
+    startup.recovery === null && canonical(startup.e) === canonical(first()) ? { id: FIRST_EXAMPLE, e: startup.e } : null,
+  );
+  /** What pupils saw of the cell when the teacher came into its field: a pupil space retyped stays a pupil space. */
+  const visitShow = useRef<Record<string, Visibility>>({});
+  /** The diagram when an outcome list's visit began: the list is applied to it, so typing never loses cells on the way. */
+  const visitBase = useRef<Envelope | null>(null);
   function commit(next: Envelope | (() => Envelope), label?: string): boolean {
     if (recovery !== null) return false;
     try {
@@ -241,16 +164,75 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
       setMessage("");
       return true;
     } catch (err) {
-      lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      setMessage(err instanceof Error ? err.message : String(err));
       return false;
     }
   }
-  function patch(update: (n: Doc) => void) {
+  function patch(update: (n: Doc) => void, label = "change diagram") {
     if (blocked) return false;
     const n = structuredClone(e);
     update(n.document);
-    return commit(n);
+    return commit(n, label);
+  }
+  /** A live field's change (campaign change 2): throws the teacher-worded reason, shown under the field. */
+  function live(next: () => Envelope, label?: string) {
+    if (blocked || recovery !== null) throw Error("Wait until the diagram can be changed again.");
+    documentHistory.commit(validate(next()), label);
+    setMessage("");
+  }
+  /** A cell typed live: blank, zero and pupil-space states stay as they were when the field was entered. */
+  function typeCell(row: string, column: string, text: string) {
+    const start = visitShow.current[`${row}:${column}`] ?? cellAt(d, row, column).show;
+    const show = text.trim() ? start : start === "hidden" ? "show" : start;
+    live(() => setCell(e, row, column, { text, show }), "change cell");
+  }
+  const startVisit = (row: string, column: string) => () => {
+    visitShow.current[`${row}:${column}`] = cellAt(history.present.document, row, column).show;
+  };
+  /** A table pasted into any box of the entry grid (campaign change 4): one undo step. Returns false for a single value. */
+  function pasteAt(at: GridAt, text: string) {
+    const grid = readPastedTable(text);
+    if (!grid || blocked) return false;
+    try {
+      if (commit(pasteGrid(e, grid, at), "paste table")) setMessage(`Pasted ${grid.length} rows of ${Math.max(...grid.map((l) => l.length))}. Undo takes the paste back.`);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
+    return true;
+  }
+  // The corner sign names the usual next step: fill the empty cells, or redo cells that follow another sign.
+  const cornerOp = cornerOperation(d);
+  const emptyCells = d.rows.reduce((k, r) => k + r.cells.filter((c) => !c.text).length, 0);
+  const refill = (() => {
+    if (!cornerOp || d.intentionalError) return 0;
+    try {
+      return fillEveryCell(e, cornerOp).changed;
+    } catch {
+      return 0;
+    }
+  })();
+  const OPERATION_WORD = { sum: "totals", product: "products", difference: "differences" } as const;
+  // The Fill with choice follows a corner sign the teacher types (it can still be changed).
+  useEffect(() => {
+    if (cornerOp) setOperation(cornerOp);
+  }, [cornerOp]);
+  function fillNow(op: Operation) {
+    try {
+      const r = fillCells(e, op, hideFilled);
+      if (r.filled) commit(r.envelope, `fill ${r.filled} cell${r.filled === 1 ? "" : "s"}`);
+      else setMessage("Every cell already holds something. Work out every cell replaces them, or clear the cells to fill first.");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
+  }
+  function fillAllNow(op: Operation) {
+    try {
+      const r = fillEveryCell(e, op, hideFilled);
+      if (r.changed) commit(r.envelope, `work out every cell as ${op === "pair" ? "pairs" : OPERATION_WORD[op]}`);
+      else setMessage("Every cell already holds its outcome.");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
   }
   function undo() {
     if (blocked) return;
@@ -291,12 +273,12 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
   function setAll(v: Visibility) {
     patch((n) => {
       for (const r of n.rows) for (const c of r.cells) c.show = v === "hidden" && !c.text ? "show" : v;
-    });
+    }, visibilityStep(v, "every cell"));
   }
   function clearSpaces() {
     patch((n) => {
       for (const r of n.rows) for (const c of r.cells) if (c.show === "hidden") c.show = "show";
-    });
+    }, "clear pupil spaces");
   }
   // The box closes when its cell goes (a smaller table, a new diagram, or Reset).
   const selectedDrawn = !!selectedCell;
@@ -393,7 +375,6 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(answerSvg), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
   return (
-    <FieldErrors.Provider value={fieldErrorContext}>
     <div className="app-shell booklet-editor pt-editor ss-editor">
       <main className="main-content" id={active ? "main-content" : undefined} tabIndex={-1}>
         <PageHeading title="Sample space diagrams" description="Draw sample space diagrams for two dice, spinners and coins, with outcomes left blank, hidden or circled.">
@@ -474,6 +455,17 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="sample-space"
+              examples={sampleSpaceGallery}
+              ids={START_FROM}
+              current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -509,6 +501,23 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                       );
                     }),
                   )}
+                  {/* Outcomes and the corner on the drawing: a click goes to its box in the entry grid, text selected (change 6). */}
+                  {[{ id: "corner", r: 0, c: 0, name: "the corner sign" }, ...d.columns.map((x, j) => ({ id: x.id, r: 0, c: j + 1, name: `the outcome for column ${j + 1}` })), ...d.rows.map((x, i) => ({ id: x.id, r: i + 1, c: 0, name: `the outcome for row ${i + 1}` }))].map((h) => (
+                    <button
+                      key={`head-${h.id}`}
+                      type="button"
+                      className="heading-hit"
+                      aria-label={`Edit ${h.name}`}
+                      title="Click to type this outcome"
+                      disabled={blocked}
+                      style={{ left: px(g.x[h.c], g.width), top: px(g.y[h.r], g.height), width: px(g.x[h.c + 1] - g.x[h.c], g.width), height: px(g.y[h.r + 1] - g.y[h.r], g.height) }}
+                      onClick={() => {
+                        const field = document.getElementById(`ss-head-${h.id}`) as HTMLInputElement | null;
+                        field?.focus();
+                        field?.select();
+                      }}
+                    />
+                  ))}
                   <QuickTip id="ss-quick-tip" tip={tip && !(boxAnchor && selected && `${selected.row}:${selected.column}` === tip.key) ? tip : null} />
                 </div>
                 {boxAnchor && selected && selectedCell && (
@@ -523,14 +532,16 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                     <div className="pt-fields">
                       <label>
                         Cell
-                        <DraftField
+                        <LiveText
                           key={`${selected.row}-${selected.column}`}
+                          id={`ss-box-${selected.row}-${selected.column}`}
                           onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
                           label={`Text of the cell for ${rowName(selected.row)}, ${columnName(selected.column)}`}
                           value={selectedCell.text}
                           maxLength={MAX_CELL}
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setCell(e, selected.row, selected.column, { text: v }))}
+                          onVisitStart={startVisit(selected.row, selected.column)}
+                          apply={(v) => typeCell(selected.row, selected.column, v)}
                         />
                       </label>
                     </div>
@@ -539,7 +550,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                         type="checkbox"
                         disabled={blocked || !selectedCell.text}
                         checked={!!selectedCell.ring}
-                        onChange={(ev) => commit(() => setCell(e, selected.row, selected.column, { ring: ev.target.checked }))}
+                        onChange={(ev) => commit(() => setCell(e, selected.row, selected.column, { ring: ev.target.checked }), ev.target.checked ? "circle outcome" : "remove circle")}
                       />
                       Circle this outcome
                     </label>
@@ -549,7 +560,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                           type="checkbox"
                           disabled={blocked}
                           checked={selectedCell.ring === "hidden"}
-                          onChange={(ev) => commit(() => setCell(e, selected.row, selected.column, { ring: ev.target.checked ? "hidden" : true }))}
+                          onChange={(ev) => commit(() => setCell(e, selected.row, selected.column, { ring: ev.target.checked ? "hidden" : true }), "change circle")}
                         />
                         Circle only on the answers copy
                       </label>
@@ -570,6 +581,17 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
               }
             >
             </EditorFoot>
+            <NextSteps
+              disabled={blocked}
+              steps={[
+                ...(cornerOp && emptyCells > 0
+                  ? [{ key: "fill", label: `Fill the ${emptyCells === 1 ? "empty cell" : `${emptyCells} empty cells`} with ${OPERATION_WORD[cornerOp]}${hideFilled ? " as pupil spaces" : ""}`, run: () => fillNow(cornerOp) }]
+                  : []),
+                ...(cornerOp && refill > emptyCells
+                  ? [{ key: "refill", label: `Work out the ${OPERATION_WORD[cornerOp]} in every cell${hideFilled ? " as pupil spaces" : ""}`, title: `Replaces ${refill} cells that follow another sign. One undo step.`, run: () => fillAllNow(cornerOp) }]
+                  : []),
+              ]}
+            />
             {(issue || notes.length > 0) && (
               <div className="pt-status" aria-live="polite">
                 {g.issues.map((x) => (
@@ -577,36 +599,83 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                     {x}
                   </p>
                 ))}
-                {notes.map((x) => (
-                  <p key={x}>Teacher note: {x}</p>
-                ))}
+                {/* Teacher notes fold to one line, as in the trees, so a long list never pushes the grid away (STA-12). */}
+                {notes.length > 0 && notes.length <= 2 && notes.map((x) => <p key={x}>Teacher note: {x}</p>)}
+                {notes.length > 2 && (
+                  <details className="pt-notes">
+                    <summary>
+                      {`${notes.length} teacher notes`}
+                      <span>: {notes[0]}</span>
+                    </summary>
+                    {notes.map((x) => (
+                      <p key={x}>Teacher note: {x}</p>
+                    ))}
+                  </details>
+                )}
               </div>
             )}
             <div className="pt-fields ss-titles">
               <label>
                 Event down the side
-                <DraftField label="Event down the side" value={d.rowTitle} maxLength={MAX_TITLE} disabled={blocked} onCommit={(v) => commit(() => setHeading(e, "rowTitle", v))} />
+                <LiveText id="ss-row-title" label="Event down the side" value={d.rowTitle} maxLength={MAX_TITLE} disabled={blocked} apply={(v) => live(() => setHeading(e, "rowTitle", v), "change event name")} />
               </label>
               <label>
                 Event across the top
-                <DraftField label="Event across the top" value={d.columnTitle} maxLength={MAX_TITLE} disabled={blocked} onCommit={(v) => commit(() => setHeading(e, "columnTitle", v))} />
+                <LiveText id="ss-column-title" label="Event across the top" value={d.columnTitle} maxLength={MAX_TITLE} disabled={blocked} apply={(v) => live(() => setHeading(e, "columnTitle", v), "change event name")} />
+              </label>
+              <label>
+                Outcomes down the side
+                <LiveText
+                  id="ss-row-outcomes"
+                  label="Outcomes down the side"
+                  placeholder="1, 2, 3, 4"
+                  value={d.rows.map((r) => r.heading).join(", ")}
+                  maxLength={200}
+                  disabled={blocked}
+                  onVisitStart={() => (visitBase.current = history.present)}
+                  apply={(v) => live(() => setOutcomes(visitBase.current ?? e, "rows", v), "change outcomes")}
+                />
+              </label>
+              <label>
+                Outcomes across the top
+                <LiveText
+                  id="ss-column-outcomes"
+                  label="Outcomes across the top"
+                  placeholder="H, T"
+                  value={d.columns.map((c) => c.heading).join(", ")}
+                  maxLength={200}
+                  disabled={blocked}
+                  onVisitStart={() => (visitBase.current = history.present)}
+                  apply={(v) => live(() => setOutcomes(visitBase.current ?? e, "columns", v), "change outcomes")}
+                />
               </label>
             </div>
+            <p className="paste-hint">Type each event's outcomes as a list, or paste a table from Excel or Word into any box of the grid.</p>
             <div className="ss-grid-wrap">
               <table className="ss-grid" aria-label="Diagram entries">
                 <thead>
                   <tr>
                     <th scope="col">
-                      <DraftField label="Corner sign" value={d.corner} maxLength={4} disabled={blocked} onCommit={(v) => commit(() => setHeading(e, "corner", v))} />
+                      <LiveText
+                        id="ss-head-corner"
+                        label="Corner sign"
+                        value={d.corner}
+                        maxLength={4}
+                        disabled={blocked}
+                        apply={(v) => live(() => setHeading(e, "corner", v), "change corner sign")}
+                        onPaste={(text) => pasteAt({ r: 0, c: 0 }, text)}
+                      />
                     </th>
                     {d.columns.map((c, j) => (
                       <th key={c.id} scope="col">
-                        <DraftField
+                        <LiveText
+                          id={`ss-head-${c.id}`}
                           label={`Outcome for column ${j + 1}`}
                           value={c.heading}
                           maxLength={MAX_HEADING}
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setHeading(e, c.id, v))}
+                          apply={(v) => live(() => setHeading(e, c.id, v), "change outcome")}
+                          onPaste={(text) => pasteAt({ r: 0, c: j + 1 }, text)}
                         />
                         <button
                           type="button"
@@ -614,7 +683,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                           aria-label={`Remove column ${c.heading || j + 1}`}
                           title="Remove column"
                           disabled={blocked || d.columns.length <= 1}
-                          onClick={() => commit(() => removeColumn(e, c.id))}
+                          onClick={() => commit(() => removeColumn(e, c.id), "remove column")}
                         >
                           ×
                         </button>
@@ -626,12 +695,14 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                   {d.rows.map((r, i) => (
                     <tr key={r.id}>
                       <th scope="row">
-                        <DraftField
+                        <LiveText
+                          id={`ss-head-${r.id}`}
                           label={`Outcome for row ${i + 1}`}
                           value={r.heading}
                           maxLength={MAX_HEADING}
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setHeading(e, r.id, v))}
+                          apply={(v) => live(() => setHeading(e, r.id, v), "change outcome")}
+                          onPaste={(text) => pasteAt({ r: i + 1, c: 0 }, text)}
                         />
                         <button
                           type="button"
@@ -639,7 +710,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                           aria-label={`Remove row ${r.heading || i + 1}`}
                           title="Remove row"
                           disabled={blocked || d.rows.length <= 1}
-                          onClick={() => commit(() => removeRow(e, r.id))}
+                          onClick={() => commit(() => removeRow(e, r.id), "remove row")}
                         >
                           ×
                         </button>
@@ -649,14 +720,16 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                           here = selected?.row === r.id && selected.column === col.id;
                         return (
                           <td key={col.id} className={`${c.show === "hidden" ? "ss-hidden" : ""} ${c.show === "omit" ? "ss-omit" : ""} ${c.ring ? "ss-ring" : ""} ${here ? "ss-current" : ""}`}>
-                            <DraftField
+                            <LiveText
                               id={cellId({ row: r.id, column: col.id })}
                               label={`Cell for ${rowName(r.id)}, ${columnName(col.id)}`}
                               value={c.text}
                               maxLength={MAX_CELL}
                               disabled={blocked}
                               onFocus={() => setSelected({ row: r.id, column: col.id })}
-                              onCommit={(v) => commit(() => setCell(e, r.id, col.id, { text: v }))}
+                              onVisitStart={startVisit(r.id, col.id)}
+                              apply={(v) => typeCell(r.id, col.id, v)}
+                              onPaste={(text) => pasteAt({ r: i + 1, c: j + 1 }, text)}
                             />
                           </td>
                         );
@@ -667,10 +740,10 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
               </table>
             </div>
             <div className="pt-row">
-              <button type="button" disabled={blocked || d.rows.length >= MAX_OUTCOMES} onClick={() => commit(() => addRow(e))}>
+              <button type="button" disabled={blocked || d.rows.length >= MAX_OUTCOMES} onClick={() => commit(() => addRow(e), "add row")}>
                 Add row
               </button>
-              <button type="button" disabled={blocked || d.columns.length >= MAX_OUTCOMES} onClick={() => commit(() => addColumn(e))}>
+              <button type="button" disabled={blocked || d.columns.length >= MAX_OUTCOMES} onClick={() => commit(() => addColumn(e), "add column")}>
                 Add column
               </button>
             </div>
@@ -731,24 +804,19 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                 <button
                   type="button"
                   disabled={blocked}
-                  onClick={() => {
-                    try {
-                      const r = fillCells(e, operation, hideFilled);
-                      if (r.filled) commit(r.envelope, "fill cells");
-                      else setMessage("Every cell already holds something. Clear the cells to fill first.");
-                    } catch (err) {
-                      setMessage(err instanceof Error ? err.message : String(err));
-                    }
-                  }}
+                  onClick={() => fillNow(operation)}
                 >
                   Fill empty cells
+                </button>
+                <button type="button" disabled={blocked} title="Replaces every cell, keeping each cell's What pupils see. One undo step." onClick={() => fillAllNow(operation)}>
+                  Work out every cell
                 </button>
               </div>
             </FoldCard>
             <FoldCard
               tool="sample-space"
-              title="Layout"
-              icon={Ruler}
+              title="More options"
+              icon={SlidersHorizontal}
               summary={`${d.cellMm} mm columns${d.lines === "bold" ? " · bold lines" : ""}`}
               help={
                 <>
@@ -766,7 +834,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
               <div className="pt-fields">
                 <label>
                   Column width (mm)
-                  <select aria-label="Column width" value={d.cellMm} disabled={blocked} onChange={(ev) => patch((n) => void (n.cellMm = Number(ev.target.value)))}>
+                  <select aria-label="Column width" value={d.cellMm} disabled={blocked} onChange={(ev) => patch((n) => void (n.cellMm = Number(ev.target.value)), "change column width")}>
                     {[...new Set([10, 12, 14, 16, 18, 20, 22, 24, 27, 30, d.cellMm])].sort((a, b) => a - b).map((x) => (
                       <option key={x} value={x}>
                         {x}
@@ -776,7 +844,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                 </label>
                 <label>
                   Lines
-                  <select aria-label="Lines" value={d.lines ?? "normal"} disabled={blocked} onChange={(ev) => patch((n) => setLines(n, ev.target.value as LineWeight))}>
+                  <select aria-label="Lines" value={d.lines ?? "normal"} disabled={blocked} onChange={(ev) => patch((n) => setLines(n, ev.target.value as LineWeight), "change lines")}>
                     {LINE_WEIGHTS.map((v) => (
                       <option key={v} value={v}>
                         {LINE_WEIGHT_NAMES[v]}
@@ -786,7 +854,7 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
                 </label>
               </div>
               <label className="pt-hide" title="For a spot-the-mistake task: cells that disagree with the corner sign raise no teacher note.">
-                <input type="checkbox" disabled={blocked} checked={d.intentionalError} onChange={(ev) => patch((n) => void (n.intentionalError = ev.target.checked))} />
+                <input type="checkbox" disabled={blocked} checked={d.intentionalError} onChange={(ev) => patch((n) => void (n.intentionalError = ev.target.checked), "change deliberate error")} />
                 This diagram has a deliberate error
               </label>
             </FoldCard>
@@ -844,6 +912,5 @@ export default function SampleSpacePage({ active = true }: { active?: boolean })
         )}
       </main>
     </div>
-    </FieldErrors.Provider>
   );
 }
