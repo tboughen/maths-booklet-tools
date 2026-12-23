@@ -1,10 +1,13 @@
 import {
+  apply,
   validate,
   metrics,
   renderSvg,
   canonical,
+  tableDomain,
   type ValueEnvelope,
 } from "../../packages/value-graph-core/src/interchange";
+import { downloadBothCopies } from "../export/bothCopies";
 import { embedPortableFonts } from "../export/portable";
 import { svgToPng } from "../export/png";
 import {
@@ -63,3 +66,29 @@ export async function copyForWord(e: ValueEnvelope) {
       "The browser blocked copying. Download PNG (600 ppi) and insert it into Word.",
     );
 }
+
+/**
+ * The answers copy (ALG-03): every pupil-space y value (blank or answer line) worked out from the equation, the
+ * table plotted and the curve drawn. Given values are kept as typed. It is made for Show answers and the answers
+ * downloads only, never saved, so the pupil table keeps its blanks. Null when the equation cannot be worked out.
+ */
+export function workedVersion(e: ValueEnvelope): ValueEnvelope | null {
+  const d = e.document,
+    spaces = d.columns.filter((c) => c.y.kind !== "value").map((c) => c.id),
+    ids = d.columns.map((c) => c.id);
+  try {
+    return apply(e, [
+      ...(spaces.length ? [{ op: "calculate_cells" as const, columnIds: spaces, overwrite: false }] : []),
+      { op: "plot_series", id: "points", source: "table", columnIds: ids, connection: "none" },
+      { op: "set_curve", curve: { id: "quadratic", equation: d.equation, ...tableDomain(d.columns) } },
+    ]);
+  } catch {
+    return null;
+  }
+}
+/** Pupil and answers copies in one ZIP (U28). */
+export const downloadBoth = (e: ValueEnvelope) =>
+  downloadBothCopies("value-table-graph", e, async (view) => {
+    const copy = view === "answer" ? (workedVersion(e) ?? e) : e;
+    return { svg: await embedPortableFonts(renderSvg(validate(copy))), png: await printPng(copy) };
+  });

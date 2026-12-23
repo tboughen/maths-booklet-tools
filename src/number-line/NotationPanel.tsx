@@ -1,25 +1,27 @@
 import { useRef, useState } from "react";
 import {
   canonical,
-  renderSvg,
   validate,
   type Envelope,
 } from "../../packages/number-line-core/src";
 import { offerWidening, parseNotation, notationSummary } from "./notation";
-import { RatioDialog } from "../ratio-table/RatioDialog";
 
+/**
+ * Typed inequality or value. Enter draws it at once, replacing the current drawing as one undoable step: the page
+ * names the step in the toolbar's note (`note`), so there is no "Replace current drawing?" confirm (campaign R10).
+ * A drawing that does not fit is never widened silently: the error offers an explicit Widen the line button.
+ */
 export function NotationPanel({
   envelope,
-  active,
   disabled,
   onPending,
   onApply,
 }: {
   envelope: Envelope;
-  active: boolean;
   disabled: boolean;
   onPending: (value: boolean) => void;
-  onApply: (next: Envelope) => void;
+  /** `note` describes the step for the toolbar's step note. */
+  onApply: (next: Envelope, note: string) => void;
 }) {
   const [open, setOpen] = useState(true),
     [draft, setDraft] = useState(""),
@@ -34,8 +36,7 @@ export function NotationPanel({
   } | null>(null);
   const axisKey = JSON.stringify(envelope.document.axis);
   const fit = offer?.from === axisKey ? offer : null;
-  const [error, setError] = useState(""),
-    [proposed, setProposed] = useState<Envelope | null>(null);
+  const [error, setError] = useState("");
   const field = useRef<HTMLInputElement>(null);
   function cancelInput() {
     cancel();
@@ -49,11 +50,6 @@ export function NotationPanel({
     setEdited(false);
     onPending(false);
     setError("");
-    setProposed(null);
-  }
-  function applied(next: Envelope) {
-    onApply(next);
-    cancel();
   }
   function submit(widen: typeof fit = null) {
     if (disabled) return;
@@ -73,15 +69,19 @@ export function NotationPanel({
         ...envelope,
         document: { ...envelope.document, axis, solution },
       });
-      setError("");
-      // Keep a widening on offer while its confirmation is open, so Cancel can be retried.
-      setFit(widen);
       if (canonical(next) === canonical(envelope)) {
         cancel();
         return;
       }
-      if (envelope.document.solution) setProposed(next);
-      else applied(next);
+      const drawn = notationSummary(solution, axis.variable);
+      const replaced = envelope.document.solution
+        ? `, replacing ${notationSummary(envelope.document.solution, axis.variable)}`
+        : "";
+      const widened = widen
+        ? ` and widened the line (first tick ${widen.minimum}, last tick ${widen.maximum})`
+        : "";
+      onApply(next, `Drew ${drawn}${widened}${replaced}`);
+      cancel();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       // Offer a widening only when it would make this exact drawing valid.
@@ -90,10 +90,6 @@ export function NotationPanel({
       setFit(wider && { from: axisKey, ...wider });
     }
   }
-  const axisChanged =
-    !!proposed &&
-    JSON.stringify(proposed.document.axis) !==
-      JSON.stringify(envelope.document.axis);
   return (
     <>
       <p className="quick-drawing-summary">
@@ -188,25 +184,6 @@ export function NotationPanel({
             </button>
           </div>
         </section>
-      )}
-      {active && proposed && (
-        <RatioDialog
-          title="Replace current drawing?"
-          confirmLabel="Replace current drawing"
-          onCancel={() => setProposed(null)}
-          onConfirm={() => applied(proposed)}
-        >
-          <p>
-            The solution drawing
-            {axisChanged ? " and the widened axis range" : ""} will change. Your
-            prompt, pupil visibility and answer spaces stay saved. You can undo
-            this.
-          </p>
-          <div
-            className="notation-confirm-preview"
-            dangerouslySetInnerHTML={{ __html: renderSvg(proposed) }}
-          />
-        </RatioDialog>
       )}
     </>
   );

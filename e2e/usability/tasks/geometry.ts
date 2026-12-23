@@ -144,6 +144,9 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
       const p = n.page;
       const moveB = async () => {
         await n.clickToEdit(p.getByRole("button", { name: /^Select point B/ }), "click B");
+        // Exact position sits in the point box's "Position and mark" fold (wave A).
+        const across = p.getByRole("dialog").getByRole("textbox", { name: "Distance across in centimetres" });
+        if (!(await across.isVisible().catch(() => false))) await n.click(p.getByRole("dialog").getByText("Position and mark", { exact: true }), "open Position and mark");
         await n.type(p.getByRole("dialog").getByRole("textbox", { name: "Distance across in centimetres" }), "10.5", "Across 10.5");
         await n.key("Enter");
       };
@@ -160,7 +163,8 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async verify(n) {
       const p = n.page;
       if (!(await p.getByRole("button", { name: /^Select point B at \(10\.5,/ }).count())) return "B did not move to 10.5 cm";
-      return (await p.getByRole("region", { name: "Ruler and compass constructions" }).getByText(/Perpendicular bisector/).count()) ? null : "no perpendicular bisector";
+      // Saved constructions are listed under "On the drawing" (wave A); the add form keeps its own card.
+      return (await p.getByLabel("On the drawing").getByText(/Perpendicular bisector/).count()) ? null : "no perpendicular bisector";
     },
   },
 

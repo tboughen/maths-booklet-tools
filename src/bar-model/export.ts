@@ -1,6 +1,8 @@
+import { downloadBothCopies } from "../export/bothCopies";
 import {
   canonical,
   exportIssue,
+  forView,
   layout,
   renderSvg,
   type Envelope,
@@ -40,7 +42,8 @@ export async function printPng(e: Envelope) {
   );
   return png;
 }
-export async function downloadImage(e: Envelope, format: "svg" | "png" | "pdf") {
+/** `answers`: the answers copy, so its file name says so (the envelope given is already that copy). */
+export async function downloadImage(e: Envelope, format: "svg" | "png" | "pdf", answers = false) {
   downloadBlob(
     format === "pdf"
       ? await svgPdf((await prepareImage(e)).svg)
@@ -49,9 +52,15 @@ export async function downloadImage(e: Envelope, format: "svg" | "png" | "pdf") 
       : new Blob([(await prepareImage(e)).svg], {
           type: "image/svg+xml;charset=utf-8",
         }),
-    downloadName("bar-model", format, { resource: e }),
+    downloadName("bar-model", format, { resource: e, answers }),
   );
 }
+/** Pupil and answers copies in one ZIP (U28); the editor's view is not used. Answers are red (campaign change 1). */
+export const downloadBoth = (e: Envelope) =>
+  downloadBothCopies("bar-model", e, async (view) => {
+    const copy = view === "answer" ? forView(e, "answer", true) : e;
+    return { svg: (await prepareImage(copy)).svg, png: await printPng(copy) };
+  });
 export function downloadEditable(e: Envelope) {
   downloadBlob(
     new Blob([canonical(e)], { type: "application/json" }),

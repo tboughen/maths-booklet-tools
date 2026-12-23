@@ -16,6 +16,7 @@ import {
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
 import { CopyStatus } from "../site/CopyStatus";
+import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import {
   useCallback,
@@ -51,7 +52,7 @@ import { EditorToolbar } from "../site/EditorToolbar";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { downloadBlob, copyPngToClipboard } from "../export/clipboard";
-import { download, copyForWord, printPng } from "./export";
+import { download, downloadBoth, copyForWord, printPng, workedVersion } from "./export";
 import { freshValueGraph, STORAGE_KEY } from "./persistence";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { Field } from "./Field";
@@ -70,7 +71,7 @@ import { InspectorEditor } from "./InspectorEditor";
 import "./value-graph.css";
 import "./value-graph-quick.css";
 import "../site/settings-kit.css";
-import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep } from "../editor-kit";
+import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep, useUndoNote } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
 type Selection =
@@ -133,13 +134,11 @@ export default function ValueGraphPage({
   });
   const [startedFrom, setStartedFrom] = useState(() => ({ id: startup.example as string | null, envelope: startup.envelope }));
   const documentHistory = useDocumentHistory<ValueEnvelope>(startup.envelope),
-    { history, commit: record } = documentHistory;
+    { history, commit: record } = documentHistory,
+    undoNote = useUndoNote(documentHistory.history);
   const [recoverRaw, setRecoverRaw] = useState(startup.raw),
     [message, setMessage] = useState(startup.error);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [examplePreview, setExamplePreview] = useState<ValueEnvelope | null>(
-    null,
-  );
   const [pendingFields, setPendingFields] = useState<Set<string>>(new Set());
   const [selection, setSelection] = useState<Selection>(null),
     [busy, setBusy] = useState(false);
@@ -232,11 +231,6 @@ export default function ValueGraphPage({
       />
     );
   }
-  function ask(title: string, description: string, action: () => void) {
-    setExamplePreview(null);
-    if (blocked) return;
-    setPending({ title, description, action });
-  }
   function undo() {
     if (blocked) return;
     setSelection(null);
@@ -310,7 +304,14 @@ export default function ValueGraphPage({
     window.addEventListener("hashchange", load);
     return () => window.removeEventListener("hashchange", load);
   }, [active, commit]);
-  let shown = envelope;
+  // The answers copy (ALG-03): the worked version made on the fly for Show answers and the answers downloads only.
+  // It fills each pupil-space y value from the equation, plots the table and draws the curve; the saved table, its
+  // blank cells and answer lines are never changed.
+  const [showAnswers, setShowAnswers] = useState(false);
+  const answerCopy = useMemo(() => workedVersion(envelope), [envelope]);
+  /** The copy on screen: Copy image and Copy for Word copy it (COPY_MENU_NOTE). */
+  const onScreen = showAnswers && answerCopy ? answerCopy : envelope;
+  let shown = onScreen;
   if (drag)
     try {
       shown = apply(drag.initial, [drag.op]);
@@ -445,13 +446,9 @@ export default function ValueGraphPage({
     );
     const action = () =>
       change([{ op: "calculate_cells", columnIds: targets, overwrite }]);
-    if (overwrite)
-      ask(
-        "Replace selected values?",
-        `Calculate ${targets.length} values from the equation. Existing values in these cells will be replaced.`,
-        action,
-      );
-    else act(action);
+    // Undoable, so it happens at once with the toolbar's step note, never "Are you sure?" (campaign change 1).
+    act(action);
+    if (overwrite) undoNote.say(`Calculated ${targets.length} ${targets.length === 1 ? "value" : "values"} from the equation, replacing what was typed`);
   }
   function plot(source: "table" | "equation") {
     act(() => {
@@ -1441,6 +1438,8 @@ export default function ValueGraphPage({
               canUndo={!blocked && !!history.past.length}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
+              stepNote={undoNote.stepNote}
+              answers={<AnswerCopyToggle checked={showAnswers} disabled={blocked || !answerCopy} onChange={setShowAnswers} />}
               active={active}
               redoLabel={redoStepName(history)}
               canRedo={!blocked && !!history.future.length}
@@ -1456,13 +1455,13 @@ export default function ValueGraphPage({
               busy={busy}
               onCopyClipboard={() =>
                 void exportAction(
-                  () => copyPngToClipboard(() => printPng(envelope)),
+                  () => copyPngToClipboard(() => printPng(onScreen)),
                   "Image copied. Paste with Ctrl+V.",
                 )
               }
               onCopy={() =>
                 void exportAction(
-                  () => copyForWord(envelope),
+                  () => copyForWord(onScreen),
                   "Copied for Word at " +
                     formatResourceSize(m.widthCm, m.heightCm) +
                     ". Paste with Ctrl+V.",
@@ -1497,13 +1496,14 @@ export default function ValueGraphPage({
                   disabled: blocked || !!renderError,
                   success: "PDF download started.",
                 },
-                // The table keeps no hidden answers (ALG-03): the answers copy matches the pupil copy, and says so.
+                // The answers copy is the worked version (ALG-03), made for the download only: the saved table is unchanged.
                 answers: {
-                  note: "This tool keeps no saved answers, so it matches the pupil copy. For a worked copy use Fill blank values, Plot and Draw curve, download, then Undo.",
-                  svg: { action: () => download(envelope, "svg", true), disabled: blocked || !!renderError, success: "Answers SVG download started." },
-                  png: { action: () => download(envelope, "png", true), disabled: blocked || !!renderError, success: "Answers PNG download started." },
-                  pdf: { action: () => download(envelope, "pdf", true), disabled: blocked || !!renderError, success: "Answers PDF download started." },
+                  note: "Each pupil-space y value worked out from the equation, with the table plotted and the curve drawn. Your table is not changed.",
+                  svg: { action: () => download(answerCopy ?? envelope, "svg", true), disabled: blocked || !!renderError, success: "Answers SVG download started." },
+                  png: { action: () => download(answerCopy ?? envelope, "png", true), disabled: blocked || !!renderError, success: "Answers PNG download started." },
+                  pdf: { action: () => download(answerCopy ?? envelope, "pdf", true), disabled: blocked || !!renderError, success: "Answers PDF download started." },
                 },
+                both: { action: () => downloadBoth(envelope), disabled: blocked || !!renderError, success: "Pupil and answers download started." },
                 save: {
                   action: () => download(envelope, "json"),
                   disabled: blocked,
@@ -1537,14 +1537,16 @@ export default function ValueGraphPage({
                 try {
                   const incoming = parseFile(await chosen.text());
                   renderSvg(incoming);
-                  ask(
-                    "Open this resource?",
-                    "Your current valid resource is retained until you confirm. Opening is undoable.",
-                    () => {
+                  // Opening a file asks first, as in every other editor (consistency.spec "real files").
+                  if (blocked) return;
+                  setPending({
+                    title: "Open this resource?",
+                    description: "Your current valid resource is retained until you confirm. Opening is undoable.",
+                    action: () => {
                       commit(incoming);
                       setSelection(null);
                     },
-                  );
+                  });
                 } catch (error) {
                   setMessage(errorText(error));
                 }
@@ -1986,7 +1988,7 @@ export default function ValueGraphPage({
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<CopyStatus teacher={false} count={{ spaces: ySpaces.length, answered: 0 }} noAnswerModel="answers are not saved here" width={m.widthCm} height={m.heightCm} />}
+              size={<CopyStatus teacher={showAnswers && !!answerCopy} count={{ spaces: ySpaces.length, answered: answerCopy ? ySpaces.length : 0 }} noAnswerModel="the equation gives no answers here" width={m.widthCm} height={m.heightCm} />}
               status={message}
               hint={
                 <EditorHint tool="value-table-graph">
@@ -2229,12 +2231,6 @@ export default function ValueGraphPage({
             disabled={blocked}
           >
             <p>{pending.description}</p>
-            {examplePreview && (
-              <div
-                className="ratio-import-preview"
-                dangerouslySetInnerHTML={{ __html: renderSvg(examplePreview) }}
-              />
-            )}
           </RatioDialog>
         )}
       </main>

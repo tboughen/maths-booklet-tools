@@ -33,10 +33,13 @@ const COPY_GROUPS: Record<CopyGroup, { title: string; text: string }> = {
   both: { title: "Both", text: "" },
 };
 /**
- * Under the copies (shown only in a tool that offers Pupil, Answers and Both): what the copy buttons copy. The graph's
- * copy buttons always copy the pupil copy, so the note says so rather than promising the screen's view.
+ * Under the copies (shown only in a tool that offers Pupil, Answers and Both): what the copy buttons copy. In most
+ * tools they copy what the screen shows; a tool whose copy buttons always copy the pupil copy (the graph, which has
+ * no Show answers switch) passes `copyNote` to say so instead.
  */
-export const COPY_MENU_NOTE = "Copy image and Copy for Word copy the copy on screen (the graph always copies the pupil copy).";
+export const COPY_MENU_NOTE = "Copy image and Copy for Word copy the copy on screen.";
+/** The note for a tool whose copy buttons always copy the pupil copy. */
+export const COPY_MENU_NOTE_PUPIL = "Copy image and Copy for Word always copy the pupil copy.";
 /** The File menu item whose success shows a short "Saved to file" check (improvement list U42). */
 export const SAVE_EDITABLE_LABEL = "Save editable file";
 export const SAVED_NOTE = "Saved to file";
@@ -61,7 +64,10 @@ export function EditorDownloadMenu({
   onMessage,
   onBusyChange,
   wordHelp = false,
+  copyNote = COPY_MENU_NOTE,
 }: {
+  /** What the copy buttons copy, said under the copies in the "Which copy?" layout. */
+  copyNote?: string;
   /** Add "First-time Word setup" at the end, for tools that copy for Word. */
   wordHelp?: boolean;
   id: string;
@@ -383,7 +389,7 @@ export function EditorDownloadMenu({
           </div>
         );
       })}
-      {items.some((item) => item.group) && <p className="md-copy-menu-note">{COPY_MENU_NOTE}</p>}
+      {items.some((item) => item.group) && <p className="md-copy-menu-note">{copyNote}</p>}
     </div>,
     globalThis.document.body,
   );

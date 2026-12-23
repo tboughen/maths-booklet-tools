@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { useDocumentHistory } from "../editor-kit/useDocumentHistory";
-import { useLiveTyping, useUndoNote } from "./quickStartHooks";
+import { useDocumentHistory } from "./useDocumentHistory";
+import { useLiveTyping } from "./liveField";
+import { useUndoNote } from "./undoNote";
 
 function useEditor() {
   const doc = useDocumentHistory<string>("start");

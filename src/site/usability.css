@@ -365,12 +365,6 @@
   font-size: 12px;
   font-weight: 600;
 }
-.notation-confirm-preview svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .graph-board.is-compact .graph-axis-controls[data-axis="x"],
 .vg-editor-frame.is-compact .vg-axis-end[data-axis="x"] {
   flex-direction: column;

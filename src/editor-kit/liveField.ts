@@ -239,3 +239,31 @@ export function useLiveDrafts() {
 
 /** The small note beside the exports while some field holds text that is not drawn. */
 export const LAST_GOOD_NOTE = "A field above has a value that can't be drawn yet. The diagram, Copy and Download keep the last good version.";
+
+let runs = 0;
+
+/**
+ * Live typing for a page that makes its own changes as a field is typed in (Venn, charts): the first change typed in
+ * a field is a new undo step, and later changes typed in the same field join it, so a whole word typed is one undo
+ * step. Any other edit, or `end()` (the field's visit ends), starts a new step. The shared history does the merging
+ * (`runLiveEdit` and `History.merge`), so typing back to where the field began leaves no step, and Undo while the
+ * field has the focus ends the run: the next keystroke is a new step.
+ */
+export function useLiveTyping<T>(history: { commit: (next: T, label?: string) => void }) {
+  const session = useRef<string | null>(null);
+  const run = useRef("");
+  const live = useCallback(
+    (key: string, next: T, label?: string) => {
+      if (session.current !== key) {
+        session.current = key;
+        run.current = `${key}#${++runs}`;
+      }
+      runLiveEdit(run.current, () => history.commit(next, label));
+    },
+    [history],
+  );
+  const end = useCallback(() => {
+    session.current = null;
+  }, []);
+  return { live, end, session };
+}

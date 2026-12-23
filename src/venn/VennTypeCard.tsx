@@ -3,7 +3,7 @@ import { Keyboard } from "lucide-react";
 import { FoldCard } from "../site/CardHelp";
 import { activeMasks, type Envelope } from "../../packages/venn-core/src";
 import { readStatement, regionsMatch, sortProblem, sortedRegions, type Reading } from "../../packages/venn-core/src/typeTheMaths";
-import { LiveField } from "../charts/LiveField";
+import { LiveInput } from "../site/LiveInput";
 
 const EXAMPLES = ["ξ = 1-15, A = prime, B = factors of 12", "A = {1, 2, 3, 6}, B = {2, 4, 6, 8}", "ξ = 1-30, A = even, B = multiples of 3, C = square"];
 
@@ -53,7 +53,7 @@ export function VennTypeCard({
       help="Type the sets as you would write them on the board. MathsDock draws the circles and prints the definitions as you type. Numbers go into regions only when you press Sort."
     >
       <div className="qs-type">
-        <LiveField
+        <LiveInput
           label="Type the sets"
           multiline
           value={text}

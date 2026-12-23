@@ -15,7 +15,8 @@ import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -276,6 +277,9 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
   const allLabels = (doc: Doc) => [...pointLabels(doc), ...lineLabels(doc), ...(doc.caption.text.trim() ? [doc.caption] : [])];
   const spaceCount = allLabels(d).filter((l) => l.show === "hidden").length;
   const answerCount = [...ownPoints, ...d.objects.filter((o) => !o.group)].filter((x) => x.role === "answer").length + groups.filter((grp) => [...d.points, ...d.objects].some((x) => x.group === grp && x.role === "answer")).length;
+  // The honest answer model (change 1): a label left for pupils is a pupil space whose text is its answer, and a line,
+  // point or mark set as an answer is drawn on the answers copy only, so it is its own answer.
+  const tally = { spaces: spaceCount + answerCount, answered: spaceCount + answerCount };
   function setLabelVisibility(id: string, v: Visibility) {
     const p = d.points.find((q) => q.id === id);
     if (!p) return;
@@ -330,7 +334,16 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
   const redo = () => !blocked && documentHistory.redo();
   function replace(next: Envelope, title: string, explanation = "This replaces the current drawing. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
+  }  /** An example or Start again: it happens at once and the toolbar's notice offers Undo (campaign change 1). */
+  function loadNow(next: Envelope, label: string) {
+    if (blocked) return;
+    if (commit(next, label)) {
+      setSelected(null);
+      setView("pupil");
+      setStartedFrom(null);
+    }
   }
+
 
   // Autosave with protection for another tab's newer draft.
   const savedText = useMemo(() => canonical(history.present), [history.present]);
@@ -583,7 +596,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                   examples={constructionGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                  onUse={(resource, title) => loadNow(resource, exampleStep(title))}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -596,7 +609,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(create(), "Reset the drawing?")}
+              onReset={() => loadNow(create(), stepName("Reset the drawing?"))}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -619,9 +632,16 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                svg: { action: () => downloadImage(e, "svg", view), disabled: blocked || !!issue, success: "SVG download started." },
-                png: { action: () => downloadImage(e, "png", view), disabled: blocked || !!issue, success: "PNG download started." },
-                pdf: { action: () => downloadImage(e, "pdf", view), disabled: blocked || !!issue, success: "PDF download started." },
+                // The plain items are the pupil copy and the answers group the answers copy, whatever the screen shows.
+                svg: { action: () => downloadImage(e, "svg", "pupil"), disabled: blocked || !!issue, success: "SVG download started." },
+                png: { action: () => downloadImage(e, "png", "pupil"), disabled: blocked || !!issue, success: "PNG download started." },
+                pdf: { action: () => downloadImage(e, "pdf", "pupil"), disabled: blocked || !!issue, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(e, "svg", "answer"), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", "answer"), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", "answer"), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                },
                 save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                 open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                 link: { action: () => navigator.clipboard.writeText(constructionLink(e, location.href)), disabled: blocked, success: "Editable link copied." },
@@ -651,7 +671,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                 if (commit(resource, exampleStep(title))) {
                   setStartedFrom({ id, text: canonical(validate(resource)) });
                   setSelected(null);
-                  setMessage(`${title} · Undo puts yours back.`);
+                  setView("pupil");
                 }
               }}
             />
@@ -692,7 +712,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                         <button
                           key={p.id}
                           type="button"
-                          className={`pt-hit cn-point ${selected === p.id ? "pt-selected" : ""} ${p.role === "answer" ? "pt-hidden-answer" : ""}`}
+                          className={`pt-hit cn-point ${selected === p.id ? "pt-selected" : ""} ${p.role === "answer" ? "pt-hidden-answer" : ""} ${pupilSpaceGhost(p.label.show === "hidden").className}`}
                           aria-label={`Select point ${pointName(p)} at (${p.x}, ${p.y}); drag to move it${visibilityWords(p.label.show) ? `, label ${visibilityWords(p.label.show)}` : ""}`}
                           aria-haspopup="dialog"
                           data-options-anchor=""
@@ -817,7 +837,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="construction">Click a point to draw from it (join, bisect, bearing, circle); drag it and its constructions follow. Double-click empty paper for a new point, or a point for a pupil space on its label.</EditorHint>

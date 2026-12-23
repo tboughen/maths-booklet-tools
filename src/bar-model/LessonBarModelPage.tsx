@@ -17,16 +17,18 @@ import {
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
 import { PageHeading, Panel } from "../site/PageHeading";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorFoot } from "../site/EditorFoot";
 import { EditorHint } from "../site/EditorHint";
 import { useResourceFit } from "../site/useResourceFit";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
-import { copyWord, printPng, downloadImage, downloadEditable } from "./export";
+import { copyWord, printPng, downloadImage, downloadEditable, downloadBoth } from "./export";
 import { saveStorage, firstModel, type Startup } from "./storage";
 import { TypeTheMaths } from "./TypeTheMaths";
-import { StartStrip } from "./StartStrip";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { plainShapes as plainBars } from "../../packages/bar-model-core/src/plain";
 import { workOut as workOutAnswers, type Reading } from "../../packages/bar-model-core/src/describe";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { Rows3, SlidersHorizontal } from "lucide-react";
@@ -118,6 +120,15 @@ function spanWords(d: v3.Envelope["document"], a: v3.Annotation) {
   return `From ${endWords(d, from)} to ${endWords(d, to)}`;
 }
 /** An empty blank is no label at all (every section has one), not a pupil space. */
+/** The Start from strip (campaign change 3): the plain shapes, with short titles that fit one card. */
+const START_SHORT: Record<string, string> = {
+  sharing: "Sharing in a ratio",
+  "equal-parts": "Equal parts",
+  compare: "Two bars compared",
+  "part-whole": "Part–whole",
+  percentage: "Percentage bar",
+};
+const START_FROM = plainBars.map((s) => ({ id: `plain-${s.id}`, title: START_SHORT[s.id] ?? s.title, make: s.make, picture: () => c.renderSvg(s.make()) }));
 const isEmpty = (l: c.Label) => l.state === "blank" && !l.text;
 /** What pupils see of a label: a value prints; blank, ? and an answer line are pupil spaces; hidden is left out. */
 const seesOf = (l: c.Label): Visibility => (l.state === "hidden" ? "omit" : l.state === "value" || isEmpty(l) ? "show" : "hidden");
@@ -396,6 +407,11 @@ export default function LessonBarModelPage({
   const sectionTargets = allTargets().filter((t) => t.kind === "section"),
     nameTargets = allTargets().filter((t) => t.kind === "name"),
     spaceCount = allTargets().filter((t) => seesOf(labelAt(t)!) === "hidden").length;
+  // The honest answer model (change 1): a pupil space is answered when its text is saved under the blank, ? or line.
+  const isSpace = (l: c.Label | null | undefined) => !!l && seesOf(l) === "hidden",
+    isAnswered = (l: c.Label | null | undefined) => !!l && l.text.trim() !== "",
+    ghostOf = (l: c.Label | null | undefined) => pupilSpaceGhost(isSpace(l), isAnswered(l)),
+    tally = countPupilSpaces([...allTargets().map((t) => labelAt(t)), ...d.annotations.map((a) => a.label)], isSpace, isAnswered);
   function start(n: Draft) {
     if (guard.current) return;
     setLabelBox(null);
@@ -875,8 +891,7 @@ export default function LessonBarModelPage({
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               answers={
-                // Hook for the shared status line and Download (pupil / answers / both) the shell is building:
-                // `view` and `shown` are this tool's answers copy; wire them in when that lands.
+                // The status line says which copy is showing; Download offers either copy whatever the screen shows.
                 <AnswerCopyToggle
                   checked={view === "answer"}
                   disabled={blocked}
@@ -908,18 +923,17 @@ export default function LessonBarModelPage({
               actions={diagramFileMenu({
                 about: titleNote.item,
                 worked: worked.item,
-                svg: {
-                  action: () => downloadImage(shown, "svg"),
-                  disabled: blocked || !!issue,
+                // The plain items are the pupil copy and the answers group the answers copy, whatever the screen shows.
+                svg: { action: () => downloadImage(e, "svg"), disabled: blocked || !!issue, success: "SVG download started." },
+                png: { action: () => downloadImage(e, "png"), disabled: blocked || !!issue, success: "PNG download started." },
+                pdf: { action: () => downloadImage(e, "pdf"), disabled: blocked || !!issue, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(c.forView(e, "answer", true), "svg", true), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(c.forView(e, "answer", true), "png", true), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(c.forView(e, "answer", true), "pdf", true), disabled: blocked || !!issue, success: "Answers PDF download started." },
                 },
-                png: {
-                  action: () => downloadImage(shown, "png"),
-                  disabled: blocked || !!issue,
-                },
-                pdf: {
-                  action: () => downloadImage(shown, "pdf"),
-                  disabled: blocked || !!issue,
-                },
+                both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
                 save: {
                   action: () => downloadEditable(e),
                   disabled: blocked,
@@ -963,7 +977,15 @@ export default function LessonBarModelPage({
                 }
               }}
             />
-            <StartStrip current={d.sourceId} disabled={blocked} onUse={(envelope, title) => replace(houseModel(envelope), title)} />
+            <StartFromStrip
+              tool="bar-model"
+              examples={[]}
+              ids={[]}
+              lead={START_FROM}
+              current={d.sourceId}
+              disabled={blocked}
+              onUse={(envelope, title) => replace(houseModel(envelope), title)}
+            />
             <div ref={fit.ref} className="bm-scroll editor-stage">
               <div
                 className="bm-stage"
@@ -982,7 +1004,8 @@ export default function LessonBarModelPage({
                   {lessonGeometry.rows.map((r, i) => (
                       <div key={r.bar.id}>
                         <button
-                          className="bm-hit"
+                          className={`bm-hit ${ghostOf(labelAt({ kind: "name", barId: r.bar.id })).className}`}
+                          data-missing-answer={ghostOf(labelAt({ kind: "name", barId: r.bar.id }))["data-missing-answer"]}
                           disabled={blocked}
                           aria-label={`Edit quantity name for bar ${i + 1}`}
                           data-options-anchor
@@ -1003,7 +1026,8 @@ export default function LessonBarModelPage({
                             .map((s) => (
                               <button
                                 key={`${p.part.id}-${s}`}
-                                className={`bm-hit${s === "inside" && ((dragRange?.barId === r.bar.id && dragRange.ids.includes(p.part.id)) || (shapeBox?.kind === "parts" && shapeBox.barId === r.bar.id && shapeBox.partIds.includes(p.part.id))) ? " bm-hit--range" : ""}`}
+                                data-missing-answer={ghostOf(labelAt({ kind: "section", barId: r.bar.id, partId: p.part.id, slot: s }))["data-missing-answer"]}
+                                className={`bm-hit ${ghostOf(labelAt({ kind: "section", barId: r.bar.id, partId: p.part.id, slot: s })).className}${s === "inside" && ((dragRange?.barId === r.bar.id && dragRange.ids.includes(p.part.id)) || (shapeBox?.kind === "parts" && shapeBox.barId === r.bar.id && shapeBox.partIds.includes(p.part.id))) ? " bm-hit--range" : ""}`}
                                 onPointerDown={(ev) => {
                                   if (s !== "inside" || blocked || ev.button !== 0) return;
                                   drag.current = { barId: r.bar.id, from: j, to: j, moved: false };
@@ -1057,7 +1081,8 @@ export default function LessonBarModelPage({
                   {lessonGeometry.annotations.map((a) => (
                       <button
                         key={a.annotation.id}
-                        className="bm-hit"
+                        className={`bm-hit ${ghostOf(d.annotations.find((x) => x.id === a.annotation.id)?.label).className}`}
+                        data-missing-answer={ghostOf(d.annotations.find((x) => x.id === a.annotation.id)?.label)["data-missing-answer"]}
                         disabled={blocked}
                         data-options-anchor
                         data-bm-target={`annotation:${a.annotation.id}`}
@@ -1147,7 +1172,7 @@ export default function LessonBarModelPage({
               zoom={zoom}
               onZoom={setZoom}
               scale={fit.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="bar-model">
