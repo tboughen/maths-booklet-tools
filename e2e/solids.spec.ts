@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { canonical, type Envelope } from "../packages/solid-core/src";
 import { examples } from "../packages/solid-core/src/examples";
+import { chooseExample } from "./example-gallery";
 
 const key = "maths-booklet-tools:solids:v1";
 
@@ -120,4 +121,43 @@ test("What pupils see: double-click a length for a pupil space, leave every labe
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Clear pupil spaces" }).click();
   expect((await saved(page)).document.dims.find((m: { id: string }) => m.id === "w").label).toEqual(before);
+});
+
+test("the honest answer model: Type the maths, a pupil-space ghost, the status line and Which copy?", async ({ page }) => {
+  await boot(page);
+  const typed = page.getByRole("textbox", { name: "Type the maths" });
+  await typed.fill("triangular prism 8 cm, 6 cm, length 10 cm");
+  await expect(page.getByRole("group", { name: "How MathsDock read it" })).toContainText("Length 10 cm");
+  await typed.press("Enter");
+  for (const t of ["8 cm", "6 cm", "10 cm"]) expect(await texts(page)).toContain(t);
+  // Double-click the 6 cm for a pupil space: its value is kept as the saved answer, nothing is worked out.
+  await page.getByRole("button", { name: /^Select length 6 cm/ }).dblclick();
+  const status = page.getByTestId("copy-status");
+  await expect(status).toContainText("Pupil copy");
+  await expect(status).toContainText("1 pupil space (1 with answer)");
+  await expect(page.locator(".fig-hit.md-ghost")).toHaveCount(1);
+  expect(await texts(page)).not.toContain("6 cm");
+  // Download offers both copies; the plain items stay the pupil copy whatever the screen shows.
+  await answers(page).check();
+  await expect(status).toContainText("Teacher copy · answers showing");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Download SVG", exact: true }).click();
+  const svg = await (await (await download).createReadStream()).toArray();
+  const text = Buffer.concat(svg).toString("utf8");
+  expect(text).not.toContain("6 cm");
+  expect(text).toContain("10 cm");
+  // The ghost and the hit targets never reach the printed artwork.
+  expect(text).not.toContain("md-ghost");
+});
+
+test("an example and Start again apply at once with the toolbar's Undo notice, no confirm", async ({ page }) => {
+  await boot(page);
+  await chooseExample(page, "Triangular prism");
+  await expect(page.locator("dialog[open], [role=alertdialog]")).toHaveCount(0);
+  await expect(page.locator(".editor-reset-notice")).toContainText("Example loaded: Triangular prism.");
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(page.locator(".editor-reset-notice")).toContainText("Started again.");
+  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  expect((await saved(page)).document.solids[0].section).toHaveLength(3);
 });

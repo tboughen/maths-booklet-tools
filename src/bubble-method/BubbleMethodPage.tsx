@@ -7,7 +7,7 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { bubbleMethodGallery } from "../examples/galleryCatalogue";
@@ -70,12 +70,26 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { Eye, Footprints, Ruler } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { TypeMathsCard } from "../function-machine/TypeMathsCard";
+import { LiveBoxField } from "../function-machine/LiveBoxField";
+import { drawQuestion, emptySteps, questionText, readQuestion } from "./typeMaths";
+import "../function-machine/algebra-strand.css";
 const STORAGE = copyStorageKey("maths-booklet-tools:bubble-method:v1");
 type Doc = Envelope["document"];
 
 /** A new diagram starts from the house style's lines (U111). */
 function fresh() {
   const e = create();
+  if (housePreference().lines === "bold") e.document.lines = "bold";
+  return e;
+}
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "bm-plain-two-step";
+const START_FROM = ["bm-plain-one-step", FIRST_EXAMPLE, "bm-plain-both-sides", "bm-plain-inequality", "bm-plain-subject", "bm-solve-equation"];
+function first() {
+  const plain = bubbleMethodGallery.find((x) => x.id === FIRST_EXAMPLE);
+  const e = plain ? plain.make(false) : fresh();
   if (housePreference().lines === "bold") e.document.lines = "bold";
   return e;
 }
@@ -92,7 +106,7 @@ function initial() {
   } catch {
     return { e: fresh(), recovery: null, message: "Device storage is unavailable. Save an editable file to keep your work." };
   }
-  return { e: fresh(), recovery: null, message: "" };
+  return { e: first(), recovery: null, message: "", example: FIRST_EXAMPLE };
 }
 
 /** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
@@ -100,86 +114,6 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
- */
-function DraftField({
-  id,
-  label,
-  value,
-  onCommit,
-  disabled,
-  maxLength,
-  className,
-  inputMode,
-  onFocus,
-  onHistory,
-}: {
-  id?: string;
-  label: string;
-  value: string;
-  onCommit: (value: string) => boolean;
-  disabled?: boolean;
-  maxLength: number;
-  className?: string;
-  inputMode?: "decimal" | "text";
-  onFocus?: () => void;
-  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
-  onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
-  return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
-  );
-}
 
 /** Plain words for a slot, as screen readers and the inspector say it. */
 function slotName(slot: Slot): string {
@@ -210,7 +144,10 @@ export default function BubbleMethodPage({ active = true }: { active?: boolean }
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<Slot | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
-    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
+    [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope | null }>(() => ({ id: startup.example ?? null, e: startup.example ? startup.e : null }));
+  // The diagram when a typing visit began: a pupil space retyped stays a pupil space (never read from the live diagram).
+  const typedFrom = useRef<Envelope | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
   const e = history.present,
@@ -292,6 +229,24 @@ export default function BubbleMethodPage({ active = true }: { active?: boolean }
     setSelected(null);
     setBoxAnchor(null);
     setView("pupil");
+  }
+  /** A change typed in a live field: validated here, so an unusable value throws its reason to the field. */
+  function live(next: Envelope, label: string) {
+    if (blocked) throw Error("Finish the step in progress first.");
+    documentHistory.commit(validate(next), label);
+    setMessage("");
+    setStartedFrom({ id: null, e: null });
+  }
+  /** Enter in a box moves to the next item of the working, like Tab. */
+  function openNext(slot: Slot) {
+    const at = g.hits.findIndex((h) => h.slot === slot);
+    const next = g.hits[at + 1];
+    if (!next) return setBoxAnchor(null);
+    requestAnimationFrame(() => {
+      const el = document.querySelectorAll<HTMLElement>(".bub-editor .pt-resource .pt-hit")[at + 1];
+      if (el) choose(next.slot, el);
+      else setBoxAnchor(null);
+    });
   }
   function choose(slot: Slot, anchor: HTMLElement) {
     setSelected(slot);
@@ -495,6 +450,17 @@ export default function BubbleMethodPage({ active = true }: { active?: boolean }
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="bubble-method"
+              examples={bubbleMethodGallery}
+              ids={START_FROM}
+              current={startedFrom.id && startedFrom.e && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -531,19 +497,29 @@ export default function BubbleMethodPage({ active = true }: { active?: boolean }
                   <QuickTip id="bm-quick-tip" tip={tip && !(boxAnchor && selected === tip.key) ? tip : null} />
                 </div>
                 {boxAnchor && selected && selectedValue && (
-                  <OptionsBox anchor={boxAnchor} anchorKey={selected} focusField={!coarse} title={`The ${slotName(selected)}`} onClose={() => setBoxAnchor(null)}>
+                  <OptionsBox
+                    anchor={boxAnchor}
+                    anchorKey={selected}
+                    focusField={!coarse}
+                    // Beside the working, so the box never covers the next item (ALG-16).
+                    placeBy={boxAnchor.closest<HTMLElement>(".pt-resource")}
+                    bounds={boxAnchor.closest<HTMLElement>(".editor-card")}
+                    title={`The ${slotName(selected)}`}
+                    onClose={() => setBoxAnchor(null)}
+                  >
                     <VisibilitySwitch name="What pupils see" caption="What pupils see" value={selectedValue.show} disabled={blocked} onChange={(v) => setVisibility(selected, v)} />
                   <div className="pt-fields">
                     <label>
                       {selectedSide ? "Operation" : "Expression"}
-                      <DraftField
+                      <LiveBoxField
                         key={selected}
-                        onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
+                        id={`bm-box-${selected}`}
                         label={`Text of the ${slotName(selected)}`}
                         value={selectedValue.text}
                         maxLength={selectedSide ? MAX_OP : MAX_SIDE}
                         disabled={blocked}
-                        onCommit={(v) => commit(() => setSlot(e, selected, { text: v }))}
+                        apply={(v) => live(setSlot(e, selected, { text: v }), `edit the ${slotName(selected)}`)}
+                        onEnter={() => openNext(selected)}
                       />
                     </label>
                     {selectedSide && selectedStep >= 0 && (
@@ -631,6 +607,49 @@ export default function BubbleMethodPage({ active = true }: { active?: boolean }
           <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Bubble method settings">
             <ReturnToDiagram />
             {/* One column (the usability pilot, rolled out 22 Nov 2026): the main cards open, the rarer groups folded. */}
+            <TypeMathsCard
+              tool="bubble-method"
+              id="bm-type"
+              label="Type the question"
+              value={questionText(e)}
+              placeholder="5x − 4 = 21"
+              examples={["x + 5 = 12", "5x − 4 = 21", "3(x + 2) = 18", "2x + 1 ≥ 9", "y = 3x + 2"]}
+              summary={`${questionText(e) || "No question"} · ${d.steps.length} step${d.steps.length === 1 ? "" : "s"}`}
+              help={
+                <>
+                  <p className="pt-note">Type the question line with its sign: =, &lt;, &gt;, &lt;= (≤) or &gt;= (≥). It prints as on a paper: minus signs, italic letters, stacked fractions such as (y − 2)/3.</p>
+                  <p className="pt-note">Nothing is solved for you: the bubbles and lines below stay as they are. Click a bubble or a line on the drawing to type the working.</p>
+                </>
+              }
+              chipsOf={(text) => {
+                const r = readQuestion(text);
+                if (r.error) return [{ key: "?", text: r.error, ok: false }];
+                return [
+                  { key: "Left", text: r.lhs, ok: true },
+                  { key: "Sign", text: r.rel, ok: true },
+                  { key: "Right", text: r.rhs, ok: true },
+                ];
+              }}
+              disabled={blocked}
+              onVisitStart={() => (typedFrom.current = e)}
+              onApply={(text) => {
+                live(drawQuestion(e, readQuestion(text), typedFrom.current ?? e), "type the question");
+                setSelected(null);
+                setBoxAnchor(null);
+              }}
+            >
+              <div className="md-next" aria-label="Next steps">
+                <span>Next:</span>
+                <button type="button" disabled={blocked || d.steps.length >= MAX_STEPS} onClick={() => commit(() => addStep(e), "add step")}>
+                  + An empty step for pupils
+                </button>
+                {emptySteps(e) > 0 && d.steps.length > 1 && (
+                  <button type="button" disabled={blocked} onClick={() => commit(() => removeStep(e, d.steps.length - 1), "remove step")}>
+                    − Remove the last step
+                  </button>
+                )}
+              </div>
+            </TypeMathsCard>
             <FoldCard
               tool="bubble-method"
               title="What pupils see"
@@ -689,7 +708,7 @@ export default function BubbleMethodPage({ active = true }: { active?: boolean }
             </FoldCard>
             <FoldCard
               tool="bubble-method"
-              title="Layout"
+              title="More options"
               icon={Ruler}
               summary={`${d.lines === "bold" ? "Bold" : "Normal"} lines${d.bubbles === "house" ? " · navy bubbles" : ""}${d.intentionalError ? " · deliberate error" : ""}`}
               help={

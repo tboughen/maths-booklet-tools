@@ -1,0 +1,7 @@
+/* Loaded with the written methods page only (first-load CSS is at its budget). */
+
+
+.wm-type input { width: 100%; }
+.md-kit .panel-card p.wm-type-error { color: #a3142f; }
+.md-kit .panel-card .wm-workout-button { border: 1px solid var(--md-pink, #b0125b); color: var(--md-pink, #b0125b); background: #fff; font-weight: 600; }
+.md-kit .panel-card .wm-workout-button:hover:not(:disabled) { background: #fbeaf2; }

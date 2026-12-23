@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { cancelMerge, createHistory, pushHistory, redoHistory, redoLabel, replacePresent, undoHistory, undoLabel, type History } from "./history";
 import { handleUndoKeys } from "./shortcuts";
 import { DocumentChangeContext } from "./documentChange";
-import { liveEditSession, registerLiveEditCancel } from "./liveField";
+import { liveEditSession, liveEditSessions, registerLiveEditCancel } from "./liveField";
 
 export interface DocumentHistoryOptions<T> {
   /** Treat a change equal to the present as no change (no undo step). */
@@ -31,11 +31,15 @@ export function useDocumentHistory<T>(initial: T | (() => T), options: DocumentH
     const merge = liveEditSession();
     if (merge) {
       unregister.current?.();
-      unregister.current = registerLiveEditCancel(merge, () => {
+      const cancel = () => {
         if (latest.current.merge !== merge || !latest.current.past.length) return false;
         setHistory(h => cancelMerge(h, merge));
         return true;
-      });
+      };
+      // Under every open session's key: a field whose page records its own typing run inside the field's visit
+      // (charts, Venn) drops that run's step on Escape, putting back the exact document the visit began with.
+      const offs = [...new Set([...liveEditSessions(), merge])].map(key => registerLiveEditCancel(key, cancel));
+      unregister.current = () => offs.forEach(off => off());
     }
     setHistory(h => pushHistory(h, next, { ...settings.current, label, ...(merge ? { merge } : {}) }));
   }, []);

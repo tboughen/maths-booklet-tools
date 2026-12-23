@@ -30,7 +30,8 @@ import {
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
 import { CopyStatus } from "../site/CopyStatus";
-import { answersCopyNote } from "../site/pupilSpaces";
+import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
+import { answersCopyNote, pupilSpaceGhost } from "../site/pupilSpaces";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLiveField } from "../editor-kit/liveField";
@@ -76,7 +77,7 @@ import "./number-line.css";
 import "./number-line-quick.css";
 import "../site/settings-kit.css";
 import { nearestTick, TAP_REACH } from "./hitTest";
-import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, operationLabel } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useUndoNote, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, operationLabel } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 const STORAGE = copyStorageKey("maths-booklet-tools:number-line:v1");
 /** A new number line starts from the house style's lines (U111); its text is always 11 pt. */
@@ -176,6 +177,7 @@ export default function NumberLinePage({
   const [startedFrom, setStartedFrom] = useState(() => ({ id: startup.example as string | null, envelope: startup.envelope }));
   const documentHistory = useDocumentHistory<Envelope>(startup.envelope, { equals: (a, b) => canonical(a) === canonical(b) }),
     history = documentHistory.history;
+  const undoNote = useUndoNote(history);
   const [message, setMessage] = useState(startup.error),
     [recovery, setRecovery] = useState<string | null>(startup.recovery),
     [recoverySaved, setRecoverySaved] = useState(false);
@@ -189,6 +191,7 @@ export default function NumberLinePage({
       envelope: Envelope;
     } | null>(null),
     [menu, setMenu] = useState<MenuKind | false>(false),
+    [showAnswers, setShowAnswers] = useState(false),
     [busy, setBusy] = useState(false),
     [zoom, setZoom] = useState(0),
     [dirty, setDirty] = useState<Set<string>>(new Set()),
@@ -523,6 +526,8 @@ export default function NumberLinePage({
     }
   })();
   const nlTally = { spaces: nlSpaces + nlHidden, answered: nlSpaces + nlHidden };
+  // Show answers (campaign change 1): the screen and the copy buttons show the answers copy; Download offers both.
+  const showing = showAnswers;
   function toggleTick(v: string) {
     setTickSees([v], togglePupilSpace(tickSees(v)), `tick ${v}`);
   }
@@ -893,6 +898,8 @@ export default function NumberLinePage({
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
+              stepNote={undoNote.stepNote}
+              answers={<AnswerCopyToggle checked={showAnswers} disabled={blocked} onChange={setShowAnswers} />}
               onReset={() => {
                 if (blocked) return;
                 commit(fresh(), stepName("Reset this number line?"));
@@ -903,7 +910,7 @@ export default function NumberLinePage({
               busy={busy}
               onCopy={() =>
                 void run(
-                  () => copyWord(history.present),
+                  () => copyWord(history.present, showing),
                   "Copied for Word at " +
                     formatResourceSize(m.widthCm, m.heightCm) +
                     ". Paste with Ctrl+V.",
@@ -911,7 +918,7 @@ export default function NumberLinePage({
               }
               onCopyClipboard={() =>
                 void run(() =>
-                  copyPngToClipboard(() => printPng(history.present)),
+                  copyPngToClipboard(() => printPng(history.present, showing)),
                 )
               }
               menuId="number-line-downloads"
@@ -1062,14 +1069,14 @@ export default function NumberLinePage({
                   <div
                     className="nl-art"
                     dangerouslySetInnerHTML={{
-                      __html: renderSvg(history.present),
+                      __html: renderSvg(history.present, showing),
                     }}
                   />
                   {tickHits.map(({ v, x }) => (
                     <button
                       key={v}
                       aria-label={`Tick ${v}`}
-                      className="nl-hit nl-tick"
+                      className={`nl-hit nl-tick ${pupilSpaceGhost(labelled(d, v) && tickSees(v) === "hidden").className}`}
                       style={{ left: x, top: tickHitTop }}
                       title={labelled(d, v) ? (tickSees(v) === "hidden" ? TARGET_TIP_SPACE : TARGET_TIP) : undefined}
                       onClick={() => tick(v)}
@@ -1187,7 +1194,7 @@ export default function NumberLinePage({
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<CopyStatus teacher={false} count={nlTally} width={m.widthCm} height={m.heightCm} />}
+              size={<CopyStatus teacher={showing} count={nlTally} width={m.widthCm} height={m.heightCm} />}
               status={message}
               hint={
                 <EditorHint
@@ -1538,7 +1545,6 @@ export default function NumberLinePage({
               )}
               <NotationPanel
                 envelope={history.present}
-                active={active}
                 disabled={
                   busy ||
                   !!recovery ||
@@ -1547,8 +1553,9 @@ export default function NumberLinePage({
                 onPending={(value) =>
                   inputPending("Inequality or value", value)
                 }
-                onApply={(next) => {
+                onApply={(next, note) => {
                   commit(next);
+                  undoNote.say(note);
                   setSelection(null);
                   setMode("select");
                   setFirst(null);

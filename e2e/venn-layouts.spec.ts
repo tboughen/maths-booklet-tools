@@ -84,7 +84,7 @@ test("layout conversion names the hidden data it clears, and Undo and Redo resto
   };
   await boot(page, e);
   await page.getByRole("button", { name: "Separate", exact: true }).click();
-  const note = page.locator(".qs-undo-note");
+  const note = page.locator(".editor-step-notice");
   await expect(note).toContainText("A and B");
   await expect(note).toContainText("hidden answers");
   await note.getByRole("button", { name: "Undo this step" }).click();
@@ -99,7 +99,7 @@ test("layout conversion names the hidden data it clears, and Undo and Redo resto
   expect(await saved(page)).toEqual(e);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await page.getByRole("button", { name: "Nested", exact: true }).click();
-  await expect(page.locator(".qs-undo-note")).toContainText("B, outside A");
+  await expect(page.locator(".editor-step-notice")).toContainText("B, outside A");
   expect((await saved(page)).document.regions[2].text).toBe("");
   expect((await saved(page)).document.regions[1]).toEqual(
     e.document.regions[1],
@@ -118,8 +118,8 @@ test("one-set count change says the regions start blank and Undo recovers all va
   const e = teachingExamples.find((x) => x.id === "nested")!.make(false);
   await boot(page, e);
   await page.getByLabel("Number of sets", { exact: true }).selectOption("1");
-  await expect(page.locator(".qs-undo-note")).toContainText("region contents cleared");
-  await page.locator(".qs-undo-note").getByRole("button", { name: "Undo this step" }).click();
+  await expect(page.locator(".editor-step-notice")).toContainText("region contents cleared");
+  await page.locator(".editor-step-notice").getByRole("button", { name: "Undo this step" }).click();
   expect(await saved(page)).toEqual(e);
   await page.getByLabel("Number of sets", { exact: true }).selectOption("1");
   const one = await saved(page);
@@ -134,7 +134,7 @@ test("one-set count change says the regions start blank and Undo recovers all va
   await page.getByLabel("Region content", { exact: true }).fill("2,4");
   await page.getByLabel("Region content", { exact: true }).press("Enter");
   await page.getByLabel("Number of sets", { exact: true }).selectOption("2");
-  await expect(page.locator(".qs-undo-note")).toContainText("region contents cleared");
+  await expect(page.locator(".editor-step-notice")).toContainText("region contents cleared");
   expect(
     (await saved(page)).document.regions.every((r) => r.kind === "empty"),
   ).toBe(true);

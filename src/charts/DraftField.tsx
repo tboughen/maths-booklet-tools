@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { fieldTyping } from "./fieldTyping";
-import { cancelLiveEdit } from "../editor-kit/liveField";
+import { cancelLiveEdit, runLiveEdit } from "../editor-kit/liveField";
+
+/** Counts typing runs across every chart field, so each run has its own name. */
+let runs = 0;
 
 /**
  * A chart field that applies as it is typed (campaign change 2, 22 Dec 2026): each change is drawn at once, and the
- * whole of one field's typing is one undo step (the page reads `fieldTyping`). An invalid number stays visible with
+ * whole of one field's typing is one undo step (its changes are made in one live typing session, `runLiveEdit`). An invalid number stays visible with
  * its error, and the chart's exports keep the last good chart. Escape puts back what the field held before typing.
  * Enter ends the step and, in a data table, moves down a column (`onEnter`). A pasted table goes to `onPasteTable`.
  */
@@ -46,7 +48,6 @@ export function DraftField({
   const key = id ?? label;
   const end = () => {
     before.current = null;
-    if (fieldTyping.key === session.current) fieldTyping.key = null;
   };
   return (
     <input
@@ -62,11 +63,11 @@ export function DraftField({
       onChange={(ev) => {
         if (before.current === null) {
           before.current = value;
-          session.current = `${key}#${++fieldTyping.count}`;
+          session.current = `draft:${key}#${++runs}`;
         }
         setDraft(ev.target.value);
-        fieldTyping.key = session.current;
-        onCommit(ev.target.value);
+        const text = ev.target.value;
+        runLiveEdit(session.current, () => onCommit(text));
       }}
       onBlur={() => {
         end();
@@ -93,7 +94,7 @@ export function DraftField({
           setDraft(back);
           // The history drops this typing's step, putting back the exact chart (an axis that grew to fit shrinks back);
           // with no step to drop, the old text is applied again.
-          if (!cancelLiveEdit(session.current) && back !== draft) onCommit(back);
+          if (!cancelLiveEdit(session.current) && back !== draft) runLiveEdit(session.current, () => onCommit(back));
           end();
         }
       }}

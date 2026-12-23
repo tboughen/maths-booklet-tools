@@ -62,7 +62,7 @@ test("adds every kind of item from the Items card", async ({ page }) => {
   await boot(page, create());
   for (const name of ["Add counters or objects", "Add part-whole model", "Add number track", "Add number card"]) await page.getByRole("button", { name }).click();
   expect((await saved(page)).document.items.map((i: { type: string }) => i.type)).toEqual(["frame", "objects", "part-whole", "track", "card"]);
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Print", exact: true }).selectOption("colour");
   expect((await saved(page)).document.print).toBe("colour");
 });
@@ -95,4 +95,18 @@ test("adds a position scene, changes where the object is, and hides the position
   await answers(page).uncheck();
   await page.getByRole("button", { name: "Undo" }).click();
   expect((await saved(page)).document.items[1].label).toEqual({ text: "", show: "show" });
+});
+
+test("the Items card opens one item at a time and uses the shared What pupils see words (NUM-22, NUM-24)", async ({ page }) => {
+  await boot(page, create());
+  await page.getByRole("button", { name: "Add part-whole model" }).click();
+  // The new item is open; the ten frame folds to one line.
+  await expect(page.getByRole("button", { name: "A: ten frame" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: /^B: part-whole/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("Click a circle to type its number; double-click it for a pupil space.")).toBeVisible();
+  const label = page.getByRole("group", { name: "Item B: what pupils see of the label" });
+  await expect(label.getByRole("button")).toHaveText(["Show", "Pupil space", "Leave out"]);
+  await page.getByRole("button", { name: "A: ten frame" }).click();
+  await expect(page.getByRole("combobox", { name: "Item A: pupil space counters" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^B: part-whole/ })).toHaveAttribute("aria-expanded", "false");
 });

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  COPY_MENU_NOTE,
   EditorDownloadMenu,
   SAVED_NOTE_MS,
   type DownloadAction,
@@ -163,5 +164,27 @@ describe("Download and File menus of a diagram tool", () => {
   it("a page with one File button still gets every item", () => {
     setup(actions);
     expect(names()).toHaveLength(10);
+  });
+});
+
+describe("the copy note under Which copy? (wave B)", () => {
+  const copies = () =>
+    diagramFileMenu({
+      svg: { action: () => {} },
+      png: { action: () => {} },
+      answers: { svg: { action: () => {} }, png: { action: () => {} } },
+      about: { action: () => {} },
+      save: { action: () => {} },
+      open: { action: () => {} },
+      link: { action: () => {} },
+    });
+  it("says the copy buttons copy the screen, with no tool named", () => {
+    render(<EditorDownloadMenu id="m" open="download" onClose={() => {}} onMessage={() => {}} actions={copies()} />);
+    expect(screen.getByText(COPY_MENU_NOTE)).toBeTruthy();
+    expect(COPY_MENU_NOTE).not.toMatch(/graph/);
+  });
+  it("takes a tool's own note when its copy buttons ignore the screen", () => {
+    render(<EditorDownloadMenu id="m" open="download" onClose={() => {}} onMessage={() => {}} actions={copies()} copyNote="Copy image and Copy for Word always copy the pupil copy." />);
+    expect(screen.getByText("Copy image and Copy for Word always copy the pupil copy.")).toBeTruthy();
   });
 });

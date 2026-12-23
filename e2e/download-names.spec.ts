@@ -18,7 +18,7 @@ for (const tool of toolIds) {
 
 // Tools with the Which copy? menu (campaign change 1) download the answers copy from its own item; the rest
 // download what Show answers puts on screen.
-const whichCopy = new Set(["probability-tree", "frequency-tree", "angles", "area", "figures"]);
+const whichCopy = new Set(["probability-tree", "frequency-tree", "angles", "area", "figures", "charts", "construction", "map", "bar-model", "elevations", "solids"]);
 for (const tool of ["charts", "probability-tree", "frequency-tree", "construction", "elevations", "angles", "area", "figures", "solids"]) {
   test(`${tool}: the teacher copy's download says "answers"`, async ({ page }) => {
     await page.goto(`/tools/${tool}`);

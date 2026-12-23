@@ -93,6 +93,23 @@ export function stateFor(ref: string, l: Label, v: Visibility, mark?: LabelDraft
 const savedSpace = (state: Label["state"], l: Label, v: Visibility, mark?: LabelDraft["mark"]): Label["state"] =>
   v === "hidden" && state === "blank" && !l.answer && !l.text.trim() && (mark === undefined || mark === "none" || mark === "right") ? "answer-line" : state;
 
+/**
+ * The state a label takes while its words are typed, from its state when the teacher came into the field (wave B):
+ * - an empty label shows what is typed as a given (unless the teacher chose a pupil space for it this session);
+ * - an unknown that becomes a number or a length is a given (GEO-04: "6" typed over "c" is no longer "Unknown: 6");
+ * - a given typed as a letter alone is an unknown;
+ * - a pupil space, an answer line or a left-out label keeps its state whatever is typed.
+ * Each step is a visible, undoable change of the "Shows" choice, never an answer worked out.
+ */
+export function typedState(start: Label["state"], held: boolean, text: string, fixed = false): Label["state"] {
+  if (fixed) return start;
+  const t = text.trim();
+  if (start === "blank") return !held && t ? "value" : "blank";
+  if (start === "symbol" && /\d/.test(t)) return "value";
+  if (start === "value" && t && !/\d/.test(t)) return "symbol";
+  return start;
+}
+
 export function labelState(
   draft: LabelDraft,
   state: Label["state"],

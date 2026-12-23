@@ -1,0 +1,91 @@
+/* Wave B group 3 (algebra strand): Type the maths, live fields in options boxes and next-step chips.
+   Loaded with each tool page (lazy), never in the first-load CSS. Editor only: nothing here reaches an export. */
+.md-type-label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.md-live-error {
+  display: block;
+  margin-top: 4px;
+  color: #a4002a;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+input[data-live-invalid="true"] {
+  border-color: #a4002a !important;
+  box-shadow: 0 0 0 1px #a4002a;
+}
+/* Next-step chips: each offers one change and does nothing until pressed (campaign change 5). */
+.md-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.md-next > span {
+  font-size: 0.85rem;
+  color: #50607a;
+}
+/* As tall as every other control in the settings kit: 32 px, and a full 44 px finger target on phones and touch. */
+.booklet-editor.booklet-editor .md-next button {
+  min-height: var(--md-control, 32px);
+  padding: 2px 10px;
+  border: 1px solid #c2185b;
+  border-radius: 999px;
+  background: #fff5f9;
+  color: #8a1043;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.booklet-editor.booklet-editor .md-next button:hover:not(:disabled) {
+  background: #fde4ef;
+}
+.md-check-note {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-left: 3px solid #c77700;
+  background: #fff8e8;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+/* Picture presets (patterns). */
+.md-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.booklet-editor.booklet-editor .md-presets button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 72px;
+  padding: 4px;
+  border: 1px solid #c9d2e0;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.78rem;
+  line-height: 1.15;
+}
+.booklet-editor.booklet-editor .md-presets button[aria-pressed="true"] {
+  border-color: #1d3b6e;
+  box-shadow: 0 0 0 2px #1d3b6e33;
+}
+.md-stale {
+  outline: 2px dashed #c77700 !important;
+  outline-offset: 2px;
+}
+.md-presets svg {
+  width: 56px;
+  height: 36px;
+}
+
+.md-type-more > summary {
+  cursor: pointer;
+}

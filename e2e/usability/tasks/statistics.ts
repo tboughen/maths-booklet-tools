@@ -47,14 +47,26 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
     pupilHas: ["3", "9", "15", "2", "4", "1", "5"],
     async run(n) {
       const p = n.page;
+      const middle = p.getByRole("button", { name: /^Edit region: A and B(, pupil space)?$/ });
+      // Wave A: type the sets as on the board, then Sort places the numbers (one teacher-only step).
+      const typed = settingsColumn(p).getByRole("textbox", { name: "Type the sets" });
+      if (await n.has(typed)) {
+        await n.type(typed, "ξ = 1-20, A = multiples of 3, B = even", "Type the sets");
+        await n.click(settingsColumn(p).getByRole("button", { name: /^(Sort the numbers into regions|Sorted:)/ }), "Sort the numbers into regions");
+        if (!/pupil space/.test((await middle.getAttribute("aria-label")) ?? ""))
+          await n.dblclick(middle, "double-click the intersection for a pupil space");
+        return;
+      }
       const regions: [string, string][] = [
         ["A and B", "6, 12, 18"],
         ["A, outside B", "3, 9, 15"],
         ["B, outside A", "2, 4, 8, 10, 14, 16, 20"],
         ["Outside all sets", "1, 5, 7, 11, 13, 17, 19"],
       ];
-      for (const [region, members] of regions) await relabel(n, `Edit region: ${region}`, members);
-      await n.dblclick(p.getByRole("button", { name: "Edit region: A and B" }), "double-click the intersection for a pupil space");
+      // A region's button name gains ", pupil space" when it is one (the opening example already has the intersection as one).
+      for (const [region, members] of regions) await relabel(n, new RegExp(`^Edit region: ${region}(, pupil space)?$`), members);
+      if (!/pupil space/.test((await middle.getAttribute("aria-label")) ?? ""))
+        await n.dblclick(middle, "double-click the intersection for a pupil space");
     },
   },
 
@@ -68,7 +80,8 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       const p = n.page;
       const column = settingsColumn(p);
-      await n.click(column.getByRole("button", { name: "Bar chart", exact: true }), "Bar chart");
+      // The Start from strip above the drawing (shared with the other tools) holds the chart types.
+      await n.click(p.getByRole("button", { name: "Bar chart", exact: true }).first(), "Bar chart");
       const rows = column.getByRole("table").first().getByRole("row");
       // Paste first (the Datawrapper habit); type the table only if the paste did not fill it.
       await n.paste(column.getByRole("textbox", { name: "Category 1 label" }), fruit.map((r) => r.join("\t")).join("\n"), "paste the 5 × 2 table");
@@ -158,10 +171,15 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.type(p.getByRole("textbox", { name: "Corner sign" }), "×", "corner ×");
       await n.type(p.getByRole("textbox", { name: "Event down the side" }), "Spinner A", "Event down the side");
       await n.type(p.getByRole("textbox", { name: "Event across the top" }), "Spinner B", "Event across the top");
-      await n.openFold("Fill the cells");
-      await n.select(p.getByRole("combobox", { name: "Fill with" }), { label: "Products" }, "Fill with: Products");
-      await n.click(p.getByRole("button", { name: "Fill empty cells" }), "Fill empty cells");
-      await n.confirmIfAsked();
+      // A next-step chip offers the products once the corner says ×; otherwise the Fill the cells card.
+      const chip = p.getByRole("group", { name: "Next steps" }).getByRole("button", { name: /products/ }).first();
+      if (await n.has(chip)) await n.click(chip, "next step: products");
+      else {
+        await n.openFold("Fill the cells");
+        await n.select(p.getByRole("combobox", { name: "Fill with" }), { label: "Products" }, "Fill with: Products");
+        await n.click(p.getByRole("button", { name: "Fill empty cells" }), "Fill empty cells");
+        await n.confirmIfAsked();
+      }
       for (const row of [1, 2, 3, 4]) {
         await n.dblclick(p.getByRole("button", { name: `Edit the cell for ${row}, 1` }), `show cell ${row}, 1`);
       }

@@ -71,3 +71,15 @@
   width: auto;
   max-width: 9em;
 }
+
+/* The options box folds (wave B, GEO-10): the label first, the structure under a fold. */
+.fig-fold > summary {
+  margin: 4px 0;
+}
+.fig-fold[open] > summary {
+  margin-bottom: 8px;
+}
+/* A message for the open box, beside its cause (GEO-11): teacher-only pink. */
+.fig-box-note {
+  color: #a3195b;
+}

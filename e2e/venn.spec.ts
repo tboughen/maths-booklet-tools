@@ -175,7 +175,7 @@ test("third-set removal says what it removed and undo restores the hidden data",
   await page.getByLabel("Number of sets", { exact: true }).selectOption("3");
   await edit(page, 7, "0", "frequency", "hidden");
   await page.getByLabel("Number of sets", { exact: true }).selectOption("2");
-  const note = page.locator(".qs-undo-note");
+  const note = page.locator(".editor-step-notice");
   await expect(note).toContainText("the regions inside C removed");
   await note.getByRole("button", { name: "Undo this step" }).click();
   expect((await saved(page)).document.sets).toBe(3);

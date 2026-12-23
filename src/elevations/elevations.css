@@ -94,3 +94,18 @@
 .ev-build-on {
   background: var(--md-blue-soft, #e8f0fe);
 }
+/* More options sections (campaign change 3). */
+.ev-more + .ev-more {
+  border-top: 1px solid var(--line, #dbe3ec);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.ev-more h3 {
+  font-size: 14px;
+  margin: 4px 0 8px;
+}
+.ev-grid-size > summary {
+  cursor: pointer;
+  font-size: 13px;
+  margin: 6px 0;
+}

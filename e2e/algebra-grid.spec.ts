@@ -17,9 +17,9 @@ import {
 } from "../packages/graph-core/src/png-bytes";
 import { editorLink } from "../src/algebra-grid/links";
 import { clickResourceAction } from "./resource-actions";
-// The settings column folds Print size; these tests use it, so it starts open.
+// The settings column folds More options (print size, grid lines, Show grid); these tests use it, so it starts open.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("mathsdock:fold:algebra-grid:Print size", "open"));
+  await page.addInitScript(() => localStorage.setItem("mathsdock:fold:algebra-grid:More options", "open"));
 });
 
 const KEY = "maths-booklet-tools:algebra-grid:v1";
@@ -200,13 +200,11 @@ test("placement buttons handle an empty question and factorising blanks at 320px
   await page
     .getByRole("button", { name: "+ Question above", exact: true })
     .click();
-  await page.getByLabel("Printed question expression").fill("x^2+5x+6");
-  await expect(
-    page.getByRole("button", { name: "+ Answer below", exact: true }),
-  ).toBeDisabled();
-  await page
-    .getByRole("button", { name: "Apply question", exact: true })
-    .click();
+  // With no question yet, the cursor goes to the question field; it applies as typed and locks nothing (change 2).
+  const field = page.getByLabel("Question expression", { exact: true });
+  await expect(field).toBeFocused();
+  await field.fill("x^2+5x+6");
+  await expect.poll(async () => (await saved(page)).document.expression).toBe("x^2 + 5x + 6");
   await page
     .getByRole("button", { name: "+ Answer below", exact: true })
     .click();
@@ -282,24 +280,25 @@ test("printed question edits save, export and undo without changing grid entries
     name: "Printed question expression",
   });
   await expect(input).toBeFocused();
+  // Live: the question prints as typed, spaced as a paper prints it (ALG-21); Enter closes the box.
   await input.fill("(x+3)(x+2)");
   await input.press("Enter");
   await expect(question).toBeFocused();
   await expect(
     page.getByLabel("Question expression", { exact: true }),
-  ).toHaveValue("(x+3)(x+2)");
+  ).toHaveValue("(x + 3)(x + 2)");
   await expect
     .poll(async () => (await saved(page)).document.expression)
-    .toBe("(x+3)(x+2)");
+    .toBe("(x + 3)(x + 2)");
   expect((await saved(page)).document.rows).toEqual(original.document.rows);
   await expect(
     resource(page).locator("svg text").filter({ hasText: "Expand" }),
-  ).toHaveText("Expand (x+3)(x+2)");
+  ).toHaveText("Expand (x + 3)(x + 2)");
   const svg = (
     await download(page, "Download SVG", info.outputPath("edited-question.svg"))
   ).toString("utf8");
   const printed = svg.match(/<text x="3" y="6"[^>]*>([\s\S]*?)<\/text>/)?.[1];
-  expect(printed?.replace(/<[^>]*>/g, "")).toBe("Expand (x+3)(x+2)");
+  expect(printed?.replace(/<[^>]*>/g, "")).toBe("Expand (x + 3)(x + 2)");
   // The SVG root rounds its size to four decimals (U38).
   expect(svg).toContain(`width="${Number(layout(await saved(page)).width.toFixed(4))}mm"`);
   expect(svg).not.toContain("Edit printed question");
@@ -312,7 +311,7 @@ test("printed question edits save, export and undo without changing grid entries
       )
     ).toString("utf8"),
   );
-  expect(file.document.expression).toBe("(x+3)(x+2)");
+  expect(file.document.expression).toBe("(x + 3)(x + 2)");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(
     page.getByLabel("Question expression", { exact: true }),
@@ -320,17 +319,17 @@ test("printed question edits save, export and undo without changing grid entries
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect
     .poll(async () => (await saved(page)).document.expression)
-    .toBe("(x+3)(x+2)");
+    .toBe("(x + 3)(x + 2)");
   // Reload without the setup script replacing the saved edit.
   const next = await page.context().newPage();
   await next.goto("/tools/expanding-factorising");
   await expect(
     next.getByLabel("Question expression", { exact: true }),
-  ).toHaveValue("(x+3)(x+2)");
+  ).toHaveValue("(x + 3)(x + 2)");
   await next.close();
 });
 
-test("invalid printed question drafts survive navigation and cancel without a saved change", async ({
+test("invalid printed question drafts keep their message, lock nothing, survive navigation and cancel without a saved change", async ({
   page,
 }) => {
   const original = example();
@@ -345,26 +344,28 @@ test("invalid printed question drafts survive navigation and cancel without a sa
     name: "Printed question expression",
   });
   await input.fill("1/");
-  await page.getByRole("button", { name: "Apply question" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await input.press("Enter");
+  // The message sits under the field; the last good grid stays, and Copy and Download carry on (change 2).
+  await expect(page.locator(".md-options-box").getByRole("alert")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Undo", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  expect((await saved(page)).document).toEqual(original.document);
   await switchTool(page, "Graph tool");
   await expect(
-    page.getByRole("dialog", { name: "Edit printed question" }),
+    page.getByRole("dialog", { name: "The printed question" }),
   ).toBeHidden();
   await switchTool(page, "Expanding and factorising");
   await expect(input).toHaveValue("1/");
+  // Escape puts the question back and closes the box.
   await input.press("Escape");
+  await expect(input).toBeHidden();
   await expect(question).toBeFocused();
   expect((await saved(page)).document).toEqual(original.document);
   await question.click();
   await input.fill("3(x+4)");
-  await page.getByRole("button", { name: "Cancel question" }).click();
+  await expect.poll(async () => (await saved(page)).document.expression).toBe("3(x + 4)");
+  await input.press("Escape");
   expect((await saved(page)).document).toEqual(original.document);
 });
 
@@ -379,7 +380,7 @@ test("printed factorising question remains editable without a visible grid on a 
   await page
     .getByRole("button", { name: "Edit printed question", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Edit printed question" });
+  const dialog = page.getByRole("dialog", { name: "The printed question" });
   const bounds = await dialog.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
@@ -388,10 +389,9 @@ test("printed factorising question remains editable without a visible grid on a 
     path: info.outputPath("question-mobile.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Apply question" }).click();
   await expect
     .poll(async () => (await saved(page)).document.expression)
-    .toBe("x^2+4x+3");
+    .toBe("x^2 + 4x + 3");
   expect((await saved(page)).document.rows).toEqual(original.document.rows);
   await page.getByLabel("Print question", { exact: true }).uncheck();
   await expect(
@@ -409,7 +409,6 @@ test("clearing a printed question returns focus to its settings field", async ({
     .getByRole("button", { name: "Edit printed question", exact: true })
     .click();
   await page.getByLabel("Printed question expression").fill("");
-  await page.getByRole("button", { name: "Apply question" }).click();
   await expect(
     page.getByLabel("Question expression", { exact: true }),
   ).toBeFocused();
@@ -558,7 +557,7 @@ test("edits blank/zero/hidden states, exports pupil visibility and preserves exa
     hidden: false,
   });
 });
-test("invalid drafts guard exports/history, survive navigation, and cancel without committing", async ({
+test("invalid drafts keep their message without locking exports, survive navigation, and cancel without committing", async ({
   page,
 }) => {
   await page.goto("/tools/expanding-factorising");
@@ -569,9 +568,10 @@ test("invalid drafts guard exports/history, survive navigation, and cancel witho
   await page.getByLabel("Cell entry", { exact: true }).fill("1/");
   await page.getByLabel("Cell entry", { exact: true }).press("Enter");
   await expect(page.getByRole("alert")).toBeVisible();
+  // The last good grid stays drawn and exportable (change 2).
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await switchTool(page, "Graph tool");
   await expect(page.locator(".md-options-box")).toBeHidden();
   await switchTool(page, "Expanding and factorising");
@@ -582,16 +582,14 @@ test("invalid drafts guard exports/history, survive navigation, and cancel witho
   await page.getByLabel("Cell entry", { exact: true }).press("Escape");
   await expect(page.locator(".md-options-box")).toHaveCount(0);
   expect(await saved(page)).toEqual(original);
-  await page.getByLabel("Cell size (mm)", { exact: true }).fill("0");
-  await page.getByRole("button", { name: "Apply setting" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByLabel("Cell size (mm)", { exact: true })).toHaveValue(
-    "0",
-  );
-  await page.getByRole("button", { name: "Cancel setting" }).click();
-  await expect(page.getByLabel("Cell size (mm)", { exact: true })).toHaveValue(
-    "15",
-  );
+  const size = page.getByLabel("Cell size (mm)", { exact: true });
+  await size.fill("0");
+  await size.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "12 to 18 mm" })).toBeVisible();
+  await expect(size).toHaveValue("0");
+  await size.press("Escape");
+  await expect(size).toHaveValue("15");
+  expect(await saved(page)).toEqual(original);
 });
 test("explicit products/answers use undo and heading edits preserve products with visible warnings", async ({
   page,
@@ -600,7 +598,9 @@ test("explicit products/answers use undo and heading edits preserve products wit
   await page
     .getByRole("button", { name: "Fill products", exact: true })
     .click();
-  await expect(cell(page, 1, 1)).toHaveAccessibleName(/x²/);
+  // What Fill products fills is left for pupils by default (ALG-11): kept as hidden answers.
+  await expect(cell(page, 1, 1)).toHaveAccessibleName(/pupil space/);
+  expect((await saved(page)).document.rows[1].cells[1]).toEqual({ value: "x^2", hidden: true });
   await page
     .getByRole("button", { name: "Collect like terms", exact: true })
     .click();
@@ -616,10 +616,12 @@ test("explicit products/answers use undo and heading edits preserve products wit
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
   ).toBeEnabled();
+  // No "Are you sure?": Fill products replaces at once, and Undo puts the products back (ALG-19).
   await page
     .getByRole("button", { name: "Fill products", exact: true })
     .click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect((await saved(page)).document.rows[1].cells[2].value).toBe("+4x");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect((await saved(page)).document.rows[1].cells[2].value).toBe("+3x");
 });
 test("factorising accepts reverse trials only when the entire expression matches and replaces with an undoable solved version", async ({
@@ -647,7 +649,6 @@ test("factorising accepts reverse trials only when the entire expression matches
   await page
     .getByRole("button", { name: "Fill products", exact: true })
     .click();
-  await page.getByRole("button", { name: "Apply replacement" }).click();
   await page.getByRole("button", { name: "Read factors", exact: true }).click();
   expect((await saved(page)).document.answer).toBe("(x+3)(x+2)");
 });
@@ -1070,7 +1071,6 @@ test("grid method for numbers: switching task clears algebra with undo, and the 
   await page
     .locator('.site-page:not([hidden]) select:has(option[value="multiply"])')
     .selectOption("multiply");
-  await page.getByRole("button", { name: "Apply replacement" }).click();
   await expect
     .poll(async () => (await saved(page))?.document.mode)
     .toBe("multiply");

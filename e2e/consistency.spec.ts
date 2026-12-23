@@ -110,7 +110,8 @@ const tools = [
   "number-line",
   "venn",
 ];
-// Tools without an answers copy have no "Worked notes…" item (U116).
+// Tools without worked notes have no "Worked notes…" item (U116): cuboids has no answers copy, and the value table
+// graph's answers copy is worked out from the equation, with no saved notes.
 const noAnswersCopy = new Set(["value-table-graph", "cuboids"]);
 async function openMenu(page: Page, menu: "Download" | "File" = "File") {
   const trigger = page.getByRole("button", {

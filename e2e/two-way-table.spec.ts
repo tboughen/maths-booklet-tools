@@ -62,7 +62,8 @@ test("keeps an unreadable number in its box with the reason", async ({ page }) =
   await field.press("Enter");
   await expect(field).toHaveValue("lots");
   await expect(field).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByRole("status")).toContainText('"lots"');
+  // The reason sits under the box itself (live fields, campaign change 2).
+  await expect(page.getByRole("alert").filter({ hasText: '"lots"' })).toBeVisible();
   expect((await saved(page)).document.rows[0].cells[1].text).toBe("25");
   await field.press("Escape");
   await expect(field).toHaveValue("25");
@@ -104,7 +105,7 @@ test("adds and removes rows, columns and totals", async ({ page }) => {
   d = (await saved(page)).document;
   expect(d.rows.map((r: { heading: string }) => r.heading)).toEqual(["Year 7", ""]);
   expect(d.totalRow).toBeNull();
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByLabel("This table has a deliberate error").check();
   expect((await saved(page)).document.intentionalError).toBe(true);
 });

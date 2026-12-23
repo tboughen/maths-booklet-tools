@@ -86,3 +86,12 @@
   min-width: 6.5em;
   font-size: 13px;
 }
+
+/* Wave B: a message for the open options box, beside its cause (GEO-11), in teacher-only pink. */
+.ang-box-note {
+  color: #a3195b;
+}
+/* GEO-07: the fields that only shape the drawing fold under their own heading. */
+.ang-shape > summary {
+  margin: 4px 0;
+}

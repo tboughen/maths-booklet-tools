@@ -50,7 +50,8 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       await n.select(n.page.getByRole("combobox", { name: "Start from a shape" }), { label: "Rectangle" }, "Start from: Rectangle");
       await relabel(n, /label on side 1\b/, "8 cm");
-      await relabel(n, /label on side 3\b/, "8 cm");
+      // The rectangle's own example labels sit on sides 1 and 2 (12 cm, 7 cm); the card asks for 8 cm by 5 cm.
+      await relabel(n, /label on side 2\b/, "5 cm");
     },
   },
 
@@ -83,9 +84,10 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
         await n.key("Enter");
       } else {
         await chooseExample(n, /^Triangular prism$/);
-        await relabel(n, /^Select length .*\(l\)$/, "10 cm");
+        // Lengths are named by their label since GEO-12 (wave A), never by internal ids such as (l).
+        await relabel(n, /^Select length 12 cm\b/, "10 cm");
       }
-      await n.dblclick(p.getByRole("button", { name: /^Select length .*\(h\)$/ }), "double-click 6 cm for a pupil space");
+      await n.dblclick(p.getByRole("button", { name: /^Select length 6 cm\b/ }), "double-click 6 cm for a pupil space");
     },
   },
 
@@ -97,11 +99,10 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       const p = n.page;
       await n.select(p.getByRole("combobox", { name: "Shape", exact: true }), { label: "Cuboid" }, "Net of a: Cuboid");
-      await n.type(p.getByRole("spinbutton", { name: "Length" }), "3", "Length 3");
-      await n.type(p.getByRole("spinbutton", { name: "Width" }), "2", "Width 2");
-      await n.type(p.getByRole("spinbutton", { name: "Height" }), "1", "Height 1");
-      await n.click(p.getByRole("button", { name: "Replace the net" }), "Replace the net");
-      await n.confirmIfAsked();
+      // The Shape card redraws the net as it is typed (GEO-14, wave B): no Replace step.
+      await n.type(p.getByRole("textbox", { name: "Length", exact: true }), "3", "Length 3");
+      await n.type(p.getByRole("textbox", { name: "Width", exact: true }), "2", "Width 2");
+      await n.type(p.getByRole("textbox", { name: "Height", exact: true }), "1", "Height 1");
     },
     async verify(n) {
       const label = (await n.page.locator("main").getByRole("img").first().getAttribute("aria-label")) ?? "";
@@ -127,7 +128,8 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     auditActions: 3,
     budget: 2,
     async run(n) {
-      await n.select(n.page.getByRole("combobox", { name: "Cubes in row 1 from the front, column 2 from the left" }), "2", "middle front stack: 2");
+      // The dropdown grid became a plan of +1 squares (GEO-19, wave A): one click adds a cube to the 1-cube stack.
+      await n.click(n.page.getByRole("button", { name: /^Row 1 from the front, column 2 from the left: 1 cube\b/ }), "middle front stack: add a cube");
     },
     async verify(n) {
       const label = (await n.page.locator("main").getByRole("img").first().getAttribute("aria-label")) ?? "";
@@ -144,6 +146,9 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
       const p = n.page;
       const moveB = async () => {
         await n.clickToEdit(p.getByRole("button", { name: /^Select point B/ }), "click B");
+        // Exact position sits in the point box's "Position and mark" fold (wave A).
+        const across = p.getByRole("dialog").getByRole("textbox", { name: "Distance across in centimetres" });
+        if (!(await across.isVisible().catch(() => false))) await n.click(p.getByRole("dialog").getByText("Position and mark", { exact: true }), "open Position and mark");
         await n.type(p.getByRole("dialog").getByRole("textbox", { name: "Distance across in centimetres" }), "10.5", "Across 10.5");
         await n.key("Enter");
       };
@@ -160,7 +165,8 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async verify(n) {
       const p = n.page;
       if (!(await p.getByRole("button", { name: /^Select point B at \(10\.5,/ }).count())) return "B did not move to 10.5 cm";
-      return (await p.getByRole("region", { name: "Ruler and compass constructions" }).getByText(/Perpendicular bisector/).count()) ? null : "no perpendicular bisector";
+      // Saved constructions are listed under "On the drawing" (wave A); the add form keeps its own card.
+      return (await p.getByLabel("On the drawing").getByText(/Perpendicular bisector/).count()) ? null : "no perpendicular bisector";
     },
   },
 

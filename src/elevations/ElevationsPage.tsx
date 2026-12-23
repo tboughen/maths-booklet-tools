@@ -15,7 +15,8 @@ import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -61,7 +62,7 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { commonVisibility, TARGET_TIP, TARGET_TIP_SPACE, togglePupilSpace, visibilityStep, visibilityWords, type Visibility } from "../editor-kit/visibility";
-import { Boxes, Eye, LayoutGrid, Printer } from "lucide-react";
+import { Boxes, Eye, SlidersHorizontal } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:elevations:v1");
 type Doc = Envelope["document"];
@@ -131,6 +132,13 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
     cols = cubes?.[0].length ?? 0;
   const current = selected !== null && selected < d.panels.length ? selected : null;
   const spaceCount = d.panels.filter((q) => q.state === "answer").length + d.panels.filter((q) => q.label.show === "hidden").length;
+  // The honest answer model (campaign change 1): a pupil-space panel's answer is the view of the solid, always
+  // drawn on the answers copy; a hidden label's answer is its text.
+  const tally = countPupilSpaces(
+    d.panels.flatMap((q) => [{ space: q.state === "answer", answered: true }, { space: q.label.show === "hidden", answered: !!q.label.text.trim() }]),
+    (x) => x.space,
+    (x) => x.answered,
+  );
   // The box closes when its panel goes (a removal, an undo).
   useEffect(() => {
     if (boxAnchor && (current === null || !boxAnchor.isConnected)) setBoxAnchor(null);
@@ -162,6 +170,14 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
   const redo = () => !blocked && documentHistory.redo();
   function replace(next: Envelope, title: string, explanation = "This replaces the current views. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
+  }
+  /** An example opens at once as one undo step, from the strip or the gallery; the toolbar's notice offers Undo (USE-55). */
+  function openExample(resource: Envelope, title: string, id?: string) {
+    if (blocked || !commit(resource, exampleStep(title))) return;
+    setStartedFrom(id ? { id, text: canonical(validate(resource)) } : null);
+    setSelected(null);
+    setBoxAnchor(null);
+    setView("pupil");
   }
 
   // Autosave with protection for another tab's newer draft.
@@ -312,7 +328,7 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                   examples={elevationsGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                  onUse={(resource, title) => openExample(resource, title)}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -325,7 +341,14 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(create(), "Reset the views?")}
+              onReset={() => {
+                // Start again at once (USE-55): the toolbar's notice offers Undo instead of a confirm question.
+                if (!blocked && commit(create(), stepName("Reset the views?"))) {
+                  setSelected(null);
+                  setBoxAnchor(null);
+                  setView("pupil");
+                }
+              }}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -348,9 +371,16 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                svg: { action: () => downloadImage(e, "svg", view), disabled: blocked || !!issue, success: "SVG download started." },
-                png: { action: () => downloadImage(e, "png", view), disabled: blocked || !!issue, success: "PNG download started." },
-                pdf: { action: () => downloadImage(e, "pdf", view), disabled: blocked || !!issue, success: "PDF download started." },
+                // "Which copy?" (campaign change 1): these are always the pupil copy, whatever the screen shows.
+                svg: { action: () => downloadImage(e, "svg", "pupil"), disabled: blocked || !!issue, success: "SVG download started." },
+                png: { action: () => downloadImage(e, "png", "pupil"), disabled: blocked || !!issue, success: "PNG download started." },
+                pdf: { action: () => downloadImage(e, "pdf", "pupil"), disabled: blocked || !!issue, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(e, "svg", "answer"), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", "answer"), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", "answer"), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                },
                 save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                 open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                 link: { action: () => navigator.clipboard.writeText(elevationsLink(e, location.href)), disabled: blocked, success: "Editable link copied." },
@@ -375,14 +405,7 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
               ids={START_FROM}
               current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
               disabled={blocked}
-              onUse={(resource, title, id) => {
-                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's diagram back.
-                if (commit(resource, exampleStep(title))) {
-                  setStartedFrom({ id, text: canonical(validate(resource)) });
-                  setSelected(null);
-                  setMessage(`${title} · Undo puts yours back.`);
-                }
-              }}
+              onUse={(resource, title, id) => openExample(resource, title, id)}
             />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
@@ -394,12 +417,14 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                   <div className="pt-art" dangerouslySetInnerHTML={{ __html: previewArt(renderSvg(e, view), e, view === "answer") }} />
                   {g.placed.map(({ x, y, p: q, b }, i) => {
                     const pxPerMm = (96 / 25.4) * fitted.scale,
-                      words = visibilityWords(PANEL_VISIBILITY[q.state]);
+                      words = visibilityWords(PANEL_VISIBILITY[q.state]),
+                      // The pink dashed teacher-only ghost round a pupil-space panel; never exported.
+                      ghost = pupilSpaceGhost(q.state === "answer");
                     return (
                       <button
                         key={i}
                         type="button"
-                        className={`ev-hit${current === i ? " ev-current" : ""}`}
+                        className={`ev-hit${current === i ? " ev-current" : ""}${ghost.className ? ` ${ghost.className}` : ""}`}
                         style={{ left: (x + g.margin) * pxPerMm, top: (y + g.margin) * pxPerMm, width: b.width * pxPerMm, height: (b.height + (q.label.text.trim() ? 6 : 0)) * pxPerMm }}
                         aria-label={`Edit ${panelName(i)}${words ? `, ${words}` : ""}`}
                         aria-pressed={current === i}
@@ -531,7 +556,7 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="elevations">Click a panel to change it. Double-click it for a pupil space. Build the solid by clicking the plan squares, or press Build on the 3D drawing and click its faces.</EditorHint>
@@ -645,6 +670,8 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                 </tbody>
               </table>
               <p className="pt-note">Front</p>
+              <details className="ev-grid-size">
+                <summary>Grid size: {cols} across, {rows} back</summary>
               <div className="pt-row">
                 <button type="button" disabled={blocked || rows >= MAX_SIDE} onClick={() => resize(1, 0)}>
                   Add a row at the back
@@ -661,19 +688,34 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                   Remove the right column
                 </button>
               </div>
+              </details>
                 </>
               ) : (
                 <ShapesEditor d={d} blocked={blocked} patch={patch} onMessage={setMessage} onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })} />
               )}
             </FoldCard>
+            {/* Focused first screen (campaign change 3): the solid and what pupils see; the rest folded here. */}
             <FoldCard
               tool="elevations"
-              title="Panels"
-              icon={LayoutGrid}
-              defaultOpen
-              summary={`${d.panels.length} panel${d.panels.length === 1 ? "" : "s"}`}
-              help={<p className="pt-note">Panels print left to right in this order. Click a panel on the drawing, or its name here, to change it.</p>}
+              title="More options"
+              icon={SlidersHorizontal}
+              summary={`${d.panels.length} panel${d.panels.length === 1 ? "" : "s"} · ${d.unitCm} cm ${cubes ? "cubes" : "squares"} · rows up to ${d.maxWidthCm} cm`}
+              help={
+                <>
+                  <p className="pt-note">Panels print left to right in this order. Click a panel on the drawing, or its name here, to change it.</p>
+                  <p className="pt-note">
+                    Plans and elevations follow the exam convention: the outline, with a line wherever the solid steps in height or depth. A blank
+                    isometric panel is plain space for pupils to sketch the solid, as in the papers.
+                  </p>
+                  <p className="pt-note">
+                    Copy for Word carries the physical size shown under the drawing; preview zoom never changes it. Download PNG (600 ppi) or
+                    PDF if your browser blocks copying, and print at 100% (actual size).
+                  </p>
+                </>
+              }
             >
+              <section className="ev-more" aria-label="Panels">
+                <h3>Panels</h3>
               <div className="pt-row fig-row">
                 {d.panels.map((q, i) => (
                   <button
@@ -699,25 +741,9 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                   </button>
                 ))}
               </div>
-            </FoldCard>
-            <FoldCard
-              tool="elevations"
-              title="Printing"
-              icon={Printer}
-              summary={`${d.unitCm} cm ${cubes ? "cubes" : "squares"}`}
-              help={
-                <>
-                  <p className="pt-note">
-                    Plans and elevations follow the exam convention: the outline, with a line wherever the solid steps in height or depth. A blank
-                    isometric panel is plain space for pupils to sketch the solid, as in the papers.
-                  </p>
-                  <p className="pt-note">
-                    Copy for Word carries the physical size shown above the drawing; preview zoom never changes it. Download PNG (600 ppi) or
-                    PDF if your browser blocks copying, and print at 100% (actual size).
-                  </p>
-                </>
-              }
-            >
+              </section>
+              <section className="ev-more" aria-label="Printing">
+                <h3>Printing</h3>
               <div className="pt-fields">
                 <label>
                   {cubes ? "Cube edge on the grids" : "One square on the grids"}
@@ -746,6 +772,7 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                 <input type="checkbox" disabled={blocked} checked={d.isoDots} onChange={(ev) => patch((n) => void (n.isoDots = ev.target.checked))} />
                 Isometric dots behind the drawing
               </label>
+              </section>
             </FoldCard>
           </aside>
         </section>

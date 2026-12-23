@@ -20,11 +20,11 @@ const answers = (page: Page) => page.getByRole("checkbox", { name: /answers/i })
 
 test("labels a line in its options box, makes it a pupil space for the answers copy and undoes", async ({ page }) => {
   await boot(page, example("two-tangents"));
-  await page.getByRole("button", { name: "Select side AD (ad)" }).click();
+  await page.getByRole("button", { name: "Select side AD" }).click();
   await expect(box(page)).toContainText("Line AD");
   const text = box(page).getByRole("textbox", { name: "Text of line AD" });
+  // Typing shows at once (wave B); Enter would close the box, so the choice is made with the box still open.
   await text.fill("12 cm");
-  await text.press("Enter");
   await box(page).getByRole("group", { name: "What pupils see" }).getByRole("button", { name: "Pupil space" }).click();
   expect((await saved(page)).document.segments.find((s: { id: string }) => s.id === "ad").label).toEqual({ state: "hidden", text: "", answer: "12 cm" });
   // The pupil copy prints nothing there; the answers copy prints the saved answer.
@@ -39,7 +39,7 @@ test("labels a line in its options box, makes it a pupil space for the answers c
 test("an angle size takes a degree sign, and a letter does too", async ({ page }) => {
   await boot(page, example("tangent-cyclic"));
   expect(await texts(page)).toContain("20°");
-  await page.getByRole("button", { name: "Select angle ABD (abd)" }).click();
+  await page.getByRole("button", { name: "Select angle ABD" }).click();
   const text = box(page).getByRole("textbox", { name: "Text of angle ABD" });
   await text.fill("y");
   await text.press("Enter");
@@ -90,6 +90,8 @@ test("removing a point takes what is built on it, says so, and Undo brings it al
 
 test("adds a line, an angle and a point on a circle from the Add panel", async ({ page }) => {
   await boot(page, example("centre-angle"));
+  // Adding is folded on the first screen (campaign change 3).
+  await page.getByRole("button", { name: "Add to the figure", exact: true }).click();
   const add = page.getByRole("region", { name: "Add to the figure" });
   await add.getByRole("combobox", { name: "First point" }).selectOption("b");
   await add.getByRole("combobox", { name: "Second point" }).selectOption("d");
@@ -115,7 +117,8 @@ test("prints Diagram NOT accurately drawn by default and keeps answers off the p
   await answers(page).check();
   expect(await texts(page)).toContain("22.5 cm");
   await answers(page).uncheck();
-  await page.getByRole("button", { name: "Printing", exact: true }).click();
+  // Printing lives in the folded More options card (campaign change 3).
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("checkbox", { name: "Print “Diagram NOT accurately drawn”" }).uncheck();
   expect(await texts(page)).not.toContain("Diagram NOT accurately drawn");
 });
@@ -123,7 +126,7 @@ test("prints Diagram NOT accurately drawn by default and keeps answers off the p
 test("What pupils see: double-click a label for a pupil space, leave every label out, and clear the spaces", async ({ page }) => {
   await boot(page, example("tangent-cyclic"));
   const before = (await saved(page)).document.angles.find((a: { id: string }) => a.id === "abd").label;
-  await page.getByRole("button", { name: "Select angle ABD (abd)" }).dblclick();
+  await page.getByRole("button", { name: "Select angle ABD" }).dblclick();
   expect((await saved(page)).document.angles.find((a: { id: string }) => a.id === "abd").label).toEqual({ state: "hidden", text: "", answer: before.text });
   expect(await texts(page)).not.toContain("20°");
   await page.keyboard.press("Escape");
@@ -136,7 +139,9 @@ test("What pupils see: double-click a label for a pupil space, leave every label
 
 test("vector diagrams: a mid-side arrow and a bold vector letter on a side, and a point dividing a side in a ratio", async ({ page }) => {
   await boot(page, example("two-tangents"));
-  await page.getByRole("button", { name: "Select side AD (ad)" }).click();
+  await page.getByRole("button", { name: "Select side AD" }).click();
+  // The label comes first in the box; the rest of the line's settings fold under it (GEO-10).
+  await box(page).getByText("More for this line").click();
   await box(page).getByRole("combobox", { name: "Vector arrow" }).selectOption({ label: "A to D" });
   await box(page).getByRole("combobox", { name: "Label letters" }).selectOption("vector");
   const text = box(page).getByRole("textbox", { name: "Text of line AD" });
@@ -150,11 +155,80 @@ test("vector diagrams: a mid-side arrow and a bold vector letter on a side, and 
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(art(page).locator("path.vector-arrow")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add to the figure", exact: true }).click();
   await page.getByRole("combobox", { name: "Place the new point" }).selectOption("ratio");
   await page.getByRole("button", { name: "Add the point" }).click();
   const added = (await saved(page)).document.points.at(-1);
   expect(added.place).toMatchObject({ type: "ratio", m: 1, n: 1 });
-  await page.getByRole("button", { name: `Select point ${added.id}` }).click();
+  // An unnamed point is named by its place in the list, never by the file's id (GEO-10).
+  await page.getByRole("button", { name: `Select point ${(await saved(page)).document.points.length}` }).click();
   await box(page).getByRole("combobox", { name: "Point mark" }).selectOption("tick");
   expect((await saved(page)).document.points.at(-1).show).toBe("tick");
+});
+
+test("wave B: typing in a label's box shows on the figure at once, Escape puts it back exactly, and a visit is one undo step", async ({ page }) => {
+  await boot(page, example("tangent-cyclic"));
+  await page.getByRole("button", { name: "Select angle ABD" }).click();
+  const text = box(page).getByRole("textbox", { name: "Text of angle ABD" });
+  await expect(text).toBeFocused();
+  await page.keyboard.type("35");
+  // Live: the drawing changes before Enter.
+  await expect.poll(() => texts(page)).toContain("35°");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => texts(page)).toContain("20°");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await page.keyboard.type("4");
+  await page.keyboard.type("1");
+  await page.keyboard.press("Enter");
+  // Enter on a usable value closes the box (GEO-03); the two keystrokes were one step.
+  await expect(box(page)).toHaveCount(0);
+  expect(await texts(page)).toContain("41°");
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(await texts(page)).toContain("20°");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("wave B: a refused size keeps the last good figure and says why beside the field", async ({ page }) => {
+  await boot(page, example("tangent-cyclic"));
+  await page.getByRole("button", { name: /^(Drag|Select) point A\b/ }).first().click();
+  await box(page).getByText(/^Where it sits/).click();
+  const field = box(page).getByRole("textbox", { name: "Direction (°)" });
+  await field.fill("400");
+  await expect(box(page).getByRole("alert")).toContainText("Type a number from 0 to 360");
+  expect((await saved(page)).document.points.find((p: { id: string }) => p.id === "a").place.deg).toBe(145);
+  // Nothing else is locked while the field holds text that cannot be drawn.
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeEnabled();
+  await field.fill("150°");
+  await expect(box(page).getByRole("alert")).toHaveCount(0);
+  expect((await saved(page)).document.points.find((p: { id: string }) => p.id === "a").place.deg).toBe(150);
+});
+
+test("wave B: double-click an unlabelled line for a pupil space with no answer yet; the status line flags it", async ({ page }) => {
+  await boot(page);
+  await page.getByRole("button", { name: "Select side AB" }).dblclick();
+  const ab = (await saved(page)).document.segments.find((s: { a: string; b: string }) => [s.a, s.b].sort().join("") === "ab");
+  expect(ab.label).toEqual({ state: "hidden", text: "", answer: "" });
+  await expect(page.getByText(/1 pupil space has no answer saved/)).toBeVisible();
+  // The box asks for the answer beside the place it belongs to.
+  await expect(box(page)).toContainText("no answer saved yet");
+  const text = box(page).getByRole("textbox", { name: "Text of line AB" });
+  await text.fill("9 cm");
+  await text.press("Enter");
+  expect((await saved(page)).document.segments.find((s: { id: string }) => s.id === ab.id).label).toEqual({ state: "hidden", text: "", answer: "9 cm" });
+  expect(await texts(page)).not.toContain("9 cm");
+});
+
+test("wave B: Start from loads a plain figure in one press, Undo puts the teacher's back, and no file id shows", async ({ page }) => {
+  await boot(page, example("tangent-cyclic"));
+  const strip = page.getByRole("region", { name: "Start from an example" });
+  await strip.getByRole("button", { name: /Circle with a chord/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Example loaded")).toBeVisible();
+  await expect(strip.getByRole("button", { name: /Circle with a chord/ })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.getByRole("button", { name: "Select angle ABD" })).toBeVisible();
+  const names = await page.locator(".fig-hit, .fig-handle").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
+  expect(names.filter((n) => /\([a-z]+\d*\)/.test(n))).toEqual([]);
+  // The first screen is focused: the rarer settings fold into More options.
+  await expect(page.getByRole("button", { name: "More options", exact: true })).toHaveAttribute("aria-expanded", "false");
 });

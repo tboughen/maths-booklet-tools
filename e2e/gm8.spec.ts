@@ -85,8 +85,11 @@ test("plans and elevations: edits the solid, adds a panel and undoes", async ({ 
   await square.click();
   await expect(art).toHaveAttribute("aria-label", /Solid of 9 cubes/);
   expect((await saved(page, eKey)).document.heights[1][1]).toBe(2);
+  // Growing the grid and adding panels are folded away (the campaign's focused first screen).
+  await page.locator(".ev-grid-size > summary").click();
   await page.getByRole("button", { name: "Add a row at the back" }).click();
   expect((await saved(page, eKey)).document.heights).toHaveLength(3);
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("button", { name: "Add plan", exact: true }).click();
   const panels = (await saved(page, eKey)).document.panels;
   expect(panels.at(-1)).toMatchObject({ view: "plan", state: "answer" });
@@ -121,6 +124,7 @@ test("plans and elevations: click a panel for its options, double-click for a pu
 
 test("plans and elevations: refuses to remove the last cube and keeps one size on both copies", async ({ page }) => {
   await page.goto("/tools/elevations");
+  await page.locator(".ev-grid-size > summary").click();
   await page.getByRole("button", { name: "Remove the back row" }).click();
   await page.getByRole("button", { name: "Remove the right column" }).click();
   await page.getByRole("button", { name: "Remove the right column" }).click();

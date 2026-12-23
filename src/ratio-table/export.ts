@@ -65,10 +65,10 @@ export async function downloadRatioImage(
         });
   downloadBlob(blob, downloadName("ratio-table", format, { resource: valid, answers: view === "answer" }));
 }
-export async function copyRatioForWord(envelope: RatioEnvelope): Promise<void> {
+export async function copyRatioForWord(envelope: RatioEnvelope, view: RatioView = "pupil"): Promise<void> {
   const valid = validateRatioEnvelope(envelope),
     metrics = ratioMetrics(valid.document);
-  const png = await ratioPrintPng(valid),
+  const png = await ratioPrintPng(valid, view),
     url = await blobToDataUrl(png);
   const alternative = describeRatio(valid)
     .replaceAll("&", "&amp;")

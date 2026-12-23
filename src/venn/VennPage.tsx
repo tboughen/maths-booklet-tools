@@ -18,7 +18,9 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { LiveInput } from "../site/LiveInput";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -49,7 +51,7 @@ import {
   type Region,
 } from "../../packages/venn-core/src";
 import { EditorToolbar } from "../site/EditorToolbar";
-import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, isNoticeStep } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, isNoticeStep, useLiveTyping, useUndoNote } from "../editor-kit";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
@@ -66,16 +68,14 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { STARTER_STATEMENT, drawStatement, sortIntoRegions, starterVenn } from "../../packages/venn-core/src/typeTheMaths";
-import { StartFrom, UndoNote } from "../charts/QuickStart";
 import { answersCopyNote } from "../site/pupilSpaces";
-import { useLiveTyping, useUndoNote } from "../charts/quickStartHooks";
-import { LiveField } from "../charts/LiveField";
 import { VennTypeCard } from "./VennTypeCard";
 import { plainShapes } from "../../packages/venn-core/src/examples";
 import "../probability-tree/probability-tree.css";
 import { commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { Eye, Paintbrush, Ruler, Shapes, Type, Wrench } from "lucide-react";
 import "./venn.css";
+import "../charts/quick-start.css";
 import "./venn-quick.css";
 import "../site/settings-kit.css";
 import { downloadName } from "../export/filenames";
@@ -616,6 +616,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               answers={
                 <AnswerCopyToggle
                   // Download offers the Pupil and Answers copies whatever the screen shows; Copy copies the screen.
+                  // The status line under the diagram says which copy is showing.
                   note="Copy shows the answers too. Download offers either copy."
                   checked={view === "answer"}
                   disabled={blocked}
@@ -625,6 +626,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               canUndo={!blocked && history.past.length > 0}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
+              stepNote={undoNote.stepNote}
               active={active}
               redoLabel={redoStepName(history)}
               canRedo={!blocked && history.future.length > 0}
@@ -711,25 +713,20 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
-            <StartFrom
+            <StartFromStrip
+              tool="venn"
+              examples={vennGallery}
+              ids={plainShapes.map((x) => `venn-plain-${x.id}`)}
+              lead={[{ id: "starter", title: "Numbers sorted", make: freshVenn, picture: () => renderSvg(freshVenn()) }]}
               current={startNow}
               disabled={blocked}
-              items={[
-                { id: "starter", title: "Numbers sorted", make: freshVenn, statement: STARTER_STATEMENT },
-                ...plainShapes.map((x) => ({ id: x.id, title: x.title, make: x.make, statement: "" })),
-              ].map((x) => ({
-                id: x.id,
-                title: x.title,
-                svg: () => renderSvg(x.make()),
-                use: () => {
-                  applyNow(x.make(), exampleStep(x.title), `${x.title} loaded`);
-                  setStatement(x.statement);
-                  setStartId(x.id);
-                  startedAs.current = null;
-                },
-              }))}
+              onUse={(resource, title, id) => {
+                applyNow(resource, exampleStep(title), `${title} loaded`);
+                setStatement(id === "starter" ? STARTER_STATEMENT : "");
+                setStartId(id);
+                startedAs.current = null;
+              }}
             />
-            {undoNote.note && <UndoNote text={undoNote.note} onUndo={undo} onClose={undoNote.close} />}
             <div
               className="vn-scroll editor-stage"
               ref={fitted.ref}
@@ -869,7 +866,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={answers} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint
@@ -1452,7 +1449,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                     <label>
                       Region content
                       {/* Live as typed (STA-01): the first character makes an empty region a member list. */}
-                      <LiveField
+                      <LiveInput
                         key={box.anchor}
                         label="Region content"
                         value={r.text}
@@ -1531,7 +1528,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   <>
                     <label>
                       Label text
-                      <LiveField
+                      <LiveInput
                         key={box.anchor}
                         label="Label text"
                         value={l.text}
@@ -1547,7 +1544,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                     {/* STA-05: the definition belongs to the set, so it is here too. */}
                     <label>
                       Definition (printed above)
-                      <LiveField
+                      <LiveInput
                         key={`${box.anchor}-definition`}
                         label="Definition"
                         value={d.definitions[box.index]}
@@ -1585,7 +1582,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               {box.type === "definition" && (
                 <label>
                   Definition text
-                  <LiveField
+                  <LiveInput
                     key={box.anchor}
                     label="Definition text"
                     value={d.definitions[box.index]}

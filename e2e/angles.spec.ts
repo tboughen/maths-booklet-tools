@@ -18,7 +18,7 @@ const label = async (page: Page, id: string) => (await saved(page)).document.ang
 
 test("selects an angle on the diagram, labels it, keeps its answer for the teacher copy and undoes", async ({ page }) => {
   await boot(page, example("straight-line"));
-  await page.getByRole("button", { name: "Select angle 2 (s2)" }).click();
+  await page.getByRole("button", { name: "Select angle 2" }).click();
   await expect(box(page)).toContainText("Angle 2");
   const answer = box(page).getByRole("textbox", { name: "Saved answer (answers copy only)" });
   await answer.fill("67");
@@ -36,10 +36,10 @@ test("selects an angle on the diagram, labels it, keeps its answer for the teach
 
 test("removes an angle's mark and label in one undo step; Escape closes its options", async ({ page }) => {
   await boot(page, example("straight-line"));
-  await page.getByRole("button", { name: "Select angle 1 (s1)" }).click();
+  await page.getByRole("button", { name: "Select angle 1" }).click();
   await box(page).getByRole("button", { name: "Remove mark and label" }).click();
   expect((await saved(page)).document.angles.map((a: { id: string }) => a.id)).toEqual(["s2", "s3"]);
-  await page.getByRole("button", { name: "Select angle 2 (s2)" }).click();
+  await page.getByRole("button", { name: "Select angle 2" }).click();
   await expect(box(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(box(page)).toHaveCount(0);
@@ -49,7 +49,7 @@ test("removes an angle's mark and label in one undo step; Escape closes its opti
 
 test("Delete removes the selected angle's mark and label in one undo step", async ({ page }) => {
   await boot(page, example("straight-line"));
-  const target = page.getByRole("button", { name: "Select angle 1 (s1)" });
+  const target = page.getByRole("button", { name: "Select angle 1" });
   await target.click();
   await target.focus();
   await page.keyboard.press("Delete");
@@ -60,7 +60,7 @@ test("Delete removes the selected angle's mark and label in one undo step", asyn
 
 test("a left-out label stays left out when its words are corrected", async ({ page }) => {
   await boot(page, example("straight-line"));
-  await page.getByRole("button", { name: "Select angle 1 (s1)" }).click();
+  await page.getByRole("button", { name: "Select angle 1" }).click();
   await box(page).getByRole("group", { name: "What pupils see" }).getByRole("button", { name: "Leave out" }).click();
   const text = box(page).getByRole("textbox", { name: "Text of angle 1" });
   await text.fill("50");
@@ -77,11 +77,13 @@ test("adds a ray without moving labels to other angles, and refuses a ray past i
   // The 48° and 65° labels still sit on the angles that start at the same rays.
   const given = d.angles.filter((a: { label: { state: string } }) => a.label.state === "value").map((a: { label: { text: string } }) => a.label.text);
   expect(given.sort()).toEqual(["48", "65"]);
+  // GEO-07: the drawn directions live under their own fold; a refused one says why beside the field (change 2).
+  await page.getByText("Shape of the drawing").click();
   const ray = page.getByRole("textbox", { name: "Ray 1 direction" });
   await ray.fill("170");
   await ray.press("Enter");
   await expect(ray).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByRole("status")).toContainText("between the neighbouring rays");
+  await expect(page.getByRole("alert").filter({ hasText: "between the neighbouring rays" })).toBeVisible();
 });
 
 test("changes the figure to a polygon with an exterior angle, and warns about sizes that cannot be right", async ({ page }) => {
@@ -89,8 +91,9 @@ test("changes the figure to a polygon with an exterior angle, and warns about si
   await page.getByRole("combobox", { name: "Figure" }).selectOption("polygon");
   await expect(page.getByRole("status")).toContainText("Undo brings");
   await page.getByRole("checkbox", { name: "Exterior angle at corner 2" }).check();
-  for (const [id, size] of [["e2", "50"], ["i2", "120"]]) {
-    await page.getByRole("button", { name: new RegExp(`\\(${id}\\)`) }).click();
+  // Targets are named in words, never by the file's ids (GEO-10).
+  for (const [name, size] of [["exterior angle 2", "50"], ["interior angle 2", "120"]]) {
+    await page.getByRole("button", { name: new RegExp(`^Select ${name}\\b`) }).click();
     const text = box(page).getByRole("textbox", { name: /^Text of / });
     await text.fill(size);
     await text.press("Enter");
@@ -102,7 +105,7 @@ test("changes the figure to a polygon with an exterior angle, and warns about si
 test("prints Diagram NOT accurately drawn by default and draws stacked-card settings with the selected angle first", async ({ page }) => {
   await boot(page);
   expect(await texts(page)).toContain("Diagram NOT accurately drawn");
-  await page.getByRole("button", { name: "Printing", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("checkbox", { name: "Print “Diagram NOT accurately drawn”" }).uncheck();
   expect(await texts(page)).not.toContain("Diagram NOT accurately drawn");
 });
@@ -171,7 +174,7 @@ test("draws regular polygons meeting at a corner and adds a third", async ({ pag
 
 test("What pupils see: double-click a given size for a pupil space, leave every label out, and undo in one step", async ({ page }) => {
   await boot(page, example("straight-line"));
-  await page.getByRole("button", { name: "Select angle 1 (s1)" }).dblclick();
+  await page.getByRole("button", { name: "Select angle 1" }).dblclick();
   expect(await label(page, "s1")).toEqual({ state: "hidden", text: "", answer: "48" });
   expect(await texts(page)).not.toContain("48°");
   await box(page).getByRole("checkbox", { name: /An answer line/ }).check();

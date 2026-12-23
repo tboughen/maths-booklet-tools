@@ -65,6 +65,9 @@ import {
 } from "./export";
 import { OptionsBox } from "../site/OptionsBox";
 import { FoldCard } from "../site/CardHelp";
+import { TypeTheMathsCard } from "../solids/TypeTheMathsCard";
+import { pageHref } from "../site/routes";
+import { readCuboid, typedCuboid } from "./typedCuboid";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
@@ -872,6 +875,30 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                 Double-click a label on the drawing for a pupil space.
               </PupilSpaceHint>
             </FoldCard>
+            <TypeTheMathsCard
+              document={e}
+              tool="cuboids"
+              disabled={blocked}
+              placeholder="7 × 3 × 2 cm"
+              examples={["cube 4 cm", "length 12, width 5, height 3 m"]}
+              read={readCuboid}
+              help="Type the edges as length × width × height, with a unit if you like. MathsDock sets the edges of the cuboid you are editing; it never works out a volume or an area. Undo puts the old edges back."
+              onDraw={(text) => {
+                if (blocked) return false;
+                const c = typedCuboid(text);
+                try {
+                  changeShape((x) => {
+                    let n: Shape = { ...(c.unit ? setUnit(x, c.unit) : x), cube: false };
+                    n = setDimension(setDimension(setDimension(n, "width", c.width), "depth", c.depth), "height", c.height);
+                    return { ...n, cube: c.cube };
+                  }, c.cube ? "type a cube" : "type the edges");
+                  return true;
+                } catch (err) {
+                  setMessage(err instanceof Error ? err.message : String(err));
+                  return false;
+                }
+              }}
+            />
             <FoldCard tool="cuboids" title="Shape" icon={Box} defaultOpen summary={`${s.dimensions.width} × ${s.dimensions.depth} × ${s.dimensions.height} ${s.unit}`}>
                     <div className="cb-dimensions">
                       {axes.map((axis) =>
@@ -1028,6 +1055,10 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                         {w}
                       </p>
                     ))}
+                    {/* GEO-17: one tool per job, said where the teacher is choosing. */}
+                    <p className="pt-note">
+                      An exam drawing with dashed hidden edges, or a prism, cylinder or cone? <a href={pageHref("solids")}>3D solids</a> draws those.
+                    </p>
             </FoldCard>
             <FoldCard tool="cuboids" title="Labels" icon={Tag} summary={`${KEY_NAMES[labelKey]} · position and captions`}>
                     <div className="cb-grid">

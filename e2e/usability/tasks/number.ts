@@ -29,7 +29,7 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.click(p.getByRole("button", { name: "Apply", exact: true }), "Apply");
     },
     async verify(n) {
-      return (await showsText(n.page, /5 sections/)) ? null : "the model does not have 5 sections";
+      return (await showsText(n.page, /\b5 (sections|parts)\b/)) ? null : "the model does not have 5 sections";
     },
   },
 
@@ -78,20 +78,17 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
     pupilHas: ["60", "6", "10"],
     async run(n) {
       const p = n.page;
-      const split = async (node: RegExp, value: string | null, a: string, b: string) => {
+      // From a blank tree (the tool now opens on a finished 60 tree): Start again, then type each split (NUM-19).
+      await n.click(p.getByRole("button", { name: "Start again" }), "Start again");
+      const split = async (node: RegExp, typed: string) => {
         await n.clickToEdit(p.getByRole("button", { name: node }).first(), `click ${node.source}`);
-        if (value) await n.type(p.getByRole("textbox", { name: /^Text of the number/ }), value, `number ${value}`);
-        await n.type(p.getByRole("textbox", { name: "First factor" }), a, `first factor ${a}`);
-        await n.type(p.getByRole("textbox", { name: "Second factor" }), b, `second factor ${b}`);
-        await n.click(p.getByRole("button", { name: "Split into two" }), "Split into two");
+        await n.type(p.getByRole("textbox", { name: "Split as" }), typed, `split as ${typed}`);
+        await n.key("Enter");
       };
-      await split(/^Edit the number at top/, "60", "6", "10");
-      await split(/^Edit the number at level 1 6$/, null, "2", "3");
-      await split(/^Edit the number at level 1 10$/, null, "2", "5");
-      for (const [leaf, i] of [["2", 0], ["3", 0], ["2", 1], ["5", 0]] as const) {
-        await n.clickToEdit(p.getByRole("button", { name: new RegExp(`^Edit the number at level 2 ${leaf}$`) }).nth(i), `click ${leaf}`);
-        await n.check(p.getByRole("checkbox", { name: "Circle this number" }), `circle ${leaf}`);
-      }
+      await split(/^Edit the number at top/, "60 = 6 x 10");
+      await split(/^Edit the number at level 1 6$/, "2 x 3");
+      await split(/^Edit the number at level 1 10$/, "2 x 5");
+      await n.click(p.getByRole("button", { name: "Circle the 4 end numbers" }), "Circle the 4 end numbers");
       await n.type(p.getByRole("textbox", { name: "Answer for the tree" }), "2^2 x 3 x 5", "answer 2^2 x 3 x 5");
     },
   },
@@ -105,14 +102,9 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
     pupilHas: ["346", "27"],
     async run(n) {
       const p = n.page;
-      await n.select(p.getByRole("combobox", { name: "Method" }), { label: "Long multiplication" }, "Method: Long multiplication");
-      await n.click(p.getByRole("button", { name: "Edit number 1" }), "number 1");
-      await n.type(p.getByRole("textbox", { name: "Digits of number 1" }), "346", "346");
+      // Type the maths picks the method and sets out the numbers (change 4).
+      await n.type(p.getByRole("textbox", { name: "Type the maths" }), "346 x 27", "type 346 x 27");
       await n.key("Enter");
-      await n.click(p.getByRole("button", { name: "Edit number 2" }), "number 2");
-      await n.type(p.getByRole("textbox", { name: "Digits of number 2" }), "27", "27");
-      await n.key("Enter");
-      await n.openFold("Work the method out");
       await n.click(p.getByRole("button", { name: "Work out", exact: true }), "Work out");
     },
   },
@@ -124,7 +116,8 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
     budget: 2,
     hiddenAnswer: "1.312",
     async run(n) {
-      await n.click(n.page.getByRole("button", { name: /^Result's number/ }), "click the result's number");
+      // Click edits, double-click makes a pupil space (NUM-20).
+      await n.dblclick(n.page.getByRole("button", { name: /^Result's number/ }), "double-click the result's number");
     },
   },
 
@@ -160,7 +153,7 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
     budget: 3,
     pupilHas: ["A", "B", "C", "D"],
     async run(n) {
-      await n.openFold("Layout");
+      // The total line sits next to Add a coin (NUM-23).
       await n.check(n.page.getByRole("checkbox", { name: "Total line" }), "Total line");
     },
   },

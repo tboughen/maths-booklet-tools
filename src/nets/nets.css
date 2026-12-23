@@ -48,3 +48,34 @@
   align-items: end;
   font-size: 12px;
 }
+/* A refused value, beside its field (campaign change 2). */
+.nets-error {
+  display: block;
+  color: #92400e;
+  font-size: 12px;
+  margin-top: 2px;
+}
+/* Next-step chips (campaign change 5): each offers one step and waits to be pressed. */
+.nets-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.nets-chip {
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 2px 10px;
+}
+/* More options sections (campaign change 3). */
+.nets-more + .nets-more {
+  border-top: 1px solid var(--line, #dbe3ec);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.nets-more h3 {
+  font-size: 14px;
+  margin: 4px 0 8px;
+}

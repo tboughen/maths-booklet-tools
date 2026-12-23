@@ -16,17 +16,23 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FocusE
 
 let session: string | null = null,
   sessions = 0;
+/** Every typing session open now, outermost first: a page's own run can sit inside a field's visit. */
+const open: string[] = [];
 
 /** The live typing session making the present change, if any (read by the shared history). */
 export const liveEditSession = () => session;
+/** Every live typing session open now, outermost first, so Escape on the field can drop a page's own run inside it. */
+export const liveEditSessions = (): readonly string[] => [...open];
 
 /** Run `change` as part of a typing session, so the history keeps the session's changes as one step. */
 export function runLiveEdit<T>(key: string, change: () => T): T {
   const outer = session;
   session = key;
+  open.push(key);
   try {
     return change();
   } finally {
+    open.pop();
     session = outer;
   }
 }
@@ -148,21 +154,29 @@ export function useLiveField({ id, value, apply, store, resetKey, onVisitStart }
     else put(undefined);
   }, [put, reveal]);
 
-  const restore = useCallback(() => {
+  /**
+   * Escape: put back the visit's start. Returns that start text and whether the diagram was put back here (the
+   * visit's step dropped, or the start applied again), so a caller that keeps its own refusal can clear it with the
+   * start text, never with a value from a later render.
+   */
+  const restore = useCallback((): { start: string | null; applied: boolean } => {
     window.clearTimeout(timer.current);
     const before = start.current;
+    let applied = false;
     // The history drops the visit's step, putting back the exact document the visit began with.
     if (key.current && cancelLiveEdit(key.current)) {
-      /* Done. */
+      applied = true;
     } else if (key.current && before !== null && before !== latest.current.value) {
       try {
         // In the same session, so the history drops the visit's step rather than adding one.
         runLiveEdit(key.current, () => latest.current.apply(before));
+        applied = true;
       } catch {
         /* The diagram keeps its last good value. */
       }
     }
     put(undefined);
+    return { start: before, applied };
   }, [put]);
 
   const errorId = `${id}-live-error`;
@@ -239,3 +253,103 @@ export function useLiveDrafts() {
 
 /** The small note beside the exports while some field holds text that is not drawn. */
 export const LAST_GOOD_NOTE = "A field above has a value that can't be drawn yet. The diagram, Copy and Download keep the last good version.";
+
+let runs = 0;
+
+/**
+ * Live typing for a page that makes its own changes as a field is typed in (Venn, charts): the first change typed in
+ * a field is a new undo step, and later changes typed in the same field join it, so a whole word typed is one undo
+ * step. Any other edit, or `end()` (the field's visit ends), starts a new step. The shared history does the merging
+ * (`runLiveEdit` and `History.merge`), so typing back to where the field began leaves no step, and Undo while the
+ * field has the focus ends the run: the next keystroke is a new step.
+ */
+export function useLiveTyping<T>(history: { commit: (next: T, label?: string) => void }) {
+  const session = useRef<string | null>(null);
+  const run = useRef("");
+  const live = useCallback(
+    (key: string, next: T, label?: string) => {
+      if (session.current !== key) {
+        session.current = key;
+        run.current = `${key}#${++runs}`;
+      }
+      runLiveEdit(run.current, () => history.commit(next, label));
+    },
+    [history],
+  );
+  const end = useCallback(() => {
+    session.current = null;
+  }, []);
+  return { live, end, session };
+}
+
+/* Kept here, in the module every live editor already loads, so it adds no chunk of its own to the site's first load. */
+/**
+ * Which old item each newly typed item continues, so what pupils see (a pupil space, a left-out label) follows the
+ * text rather than the position. Typing "7 → +1 → ×4 → +3 → ?" over "7 → ×4 → +3 → ?" (with +3 a pupil space) keeps
+ * +3 a pupil space; deleting the first of two items does not hand its states to the second.
+ *
+ * 1. Each typed text takes an unused old item with the same text, the nearest one first.
+ * 2. Optionally (`similar`), an unmatched item takes the unused old item it most resembles (score above 0).
+ * 3. Any other item takes the old item at the same place relative to its matched neighbours, if that is unused and
+ *    lies between them. An item with no matched neighbour falls back to its own position.
+ *
+ * Returns, for each typed text, the old item it continues, or undefined for a new item.
+ */
+export function matchPrior<T>(
+  old: readonly T[],
+  texts: readonly string[],
+  textOf: (item: T) => string,
+  similar?: (item: T, text: string) => number,
+): (T | undefined)[] {
+  const map: (number | undefined)[] = texts.map(() => undefined);
+  const used = new Set<number>();
+  // 1. Same text, nearest first.
+  texts.forEach((text, i) => {
+    if (!text) return;
+    let best: number | undefined;
+    old.forEach((item, j) => {
+      if (used.has(j) || textOf(item) !== text) return;
+      if (best === undefined || Math.abs(j - i) < Math.abs(best - i)) best = j;
+    });
+    if (best !== undefined) {
+      map[i] = best;
+      used.add(best);
+    }
+  });
+  // 2. Most alike.
+  if (similar)
+    texts.forEach((text, i) => {
+      if (map[i] !== undefined || !text) return;
+      let best: number | undefined,
+        score = 0;
+      old.forEach((item, j) => {
+        if (used.has(j)) return;
+        const s = similar(item, text);
+        if (s > score || (s === score && s > 0 && best !== undefined && Math.abs(j - i) < Math.abs(best - i))) {
+          best = j;
+          score = s;
+        }
+      });
+      if (best !== undefined) {
+        map[i] = best;
+        used.add(best);
+      }
+    });
+  // 3. Position, relative to matched neighbours (computed from the matches so far, so the order of filling is stable).
+  const anchors = [...map];
+  texts.forEach((_, i) => {
+    if (map[i] !== undefined) return;
+    let p = i - 1;
+    while (p >= 0 && anchors[p] === undefined) p--;
+    let q = i + 1;
+    while (q < texts.length && anchors[q] === undefined) q++;
+    const lo = p >= 0 ? anchors[p]! : -1,
+      hi = q < texts.length ? anchors[q]! : old.length;
+    const cand = p >= 0 ? lo + (i - p) : q < texts.length ? hi - (q - i) : i;
+    if (cand > lo && cand < hi && cand >= 0 && cand < old.length && !used.has(cand)) {
+      map[i] = cand;
+      used.add(cand);
+    }
+  });
+  return map.map((j) => (j === undefined ? undefined : old[j]));
+}

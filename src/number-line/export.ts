@@ -14,5 +14,5 @@ export const downloadBoth = (e: Envelope) =>
     const answers = view === "answer";
     return { svg: await embedPortableFonts(renderSvg(e, answers)), png: await printPng(e, answers) };
   });
-export async function copyWord(e: Envelope) { const m = metrics(e.document), url = await blobToDataUrl(await printPng(e)), alt = describe(e).replaceAll("&", "&amp;").replaceAll('"', "&quot;"); if (!copyWordSizedHtml(`<img src="${url}" width="${m.widthCm}cm" height="${m.heightCm}cm" style="width:${m.widthCm}cm;height:${m.heightCm}cm" alt="${alt}">`))
+export async function copyWord(e: Envelope, answers = false) { const m = metrics(e.document), url = await blobToDataUrl(await printPng(e, answers)), alt = describe(e).replaceAll("&", "&amp;").replaceAll('"', "&quot;"); if (!copyWordSizedHtml(`<img src="${url}" width="${m.widthCm}cm" height="${m.heightCm}cm" style="width:${m.widthCm}cm;height:${m.heightCm}cm" alt="${alt}">`))
     throw Error("Copying was blocked. Download PNG (600 ppi) and insert it into Word."); }

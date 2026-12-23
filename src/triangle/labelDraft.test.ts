@@ -22,6 +22,7 @@ import {
   seesOfLabel,
   stateFor,
   forgetLabelStates,
+  typedState,
 } from "./labelDraft";
 import { printedInputBasis, calculationContexts } from "./calculationContext";
 import { angleWedge, geometryHits } from "./interaction";
@@ -173,5 +174,26 @@ describe("what pupils see of untouched labels (audit GEO-01)", () => {
     forgetLabelStates();
     expect(stateFor(ref, a.label, "omit", a.mark)).toBe("hidden");
     expect(seesOfLabel(a.label)).toBe("hidden");
+  });
+});
+
+describe("typedState (wave B: typing is read from the label's state when the field was entered)", () => {
+  it("a number typed over an unknown makes it a given (GEO-04); a letter keeps it unknown", () => {
+    expect(typedState("symbol", false, "6")).toBe("value");
+    expect(typedState("symbol", false, "15 cm")).toBe("value");
+    expect(typedState("symbol", false, "x")).toBe("symbol");
+  });
+  it("a given typed as a letter alone is an unknown; an expression with a digit stays given", () => {
+    expect(typedState("value", false, "y")).toBe("symbol");
+    expect(typedState("value", false, "2x + 1")).toBe("value");
+  });
+  it("an empty label shows what is typed unless the teacher chose a pupil space for it", () => {
+    expect(typedState("blank", false, "7")).toBe("value");
+    expect(typedState("blank", false, "")).toBe("blank");
+    expect(typedState("blank", true, "7")).toBe("blank");
+  });
+  it("pupil spaces, answer lines and left-out labels keep their state whatever is typed", () => {
+    for (const state of ["answer-line", "hidden"] as const) for (const text of ["", "6", "x"]) expect(typedState(state, false, text)).toBe(state);
+    expect(typedState("symbol", false, "6", true)).toBe("symbol");
   });
 });

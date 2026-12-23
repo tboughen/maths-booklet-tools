@@ -26,7 +26,7 @@ test("types the tiles, collects only when asked, hides the answer and undoes", a
   await expect(art(page).locator("text", { hasText: /^a$/ })).toHaveCount(4);
   await page.getByRole("button", { name: "Expression and answer", exact: true }).click();
   await page.getByLabel("Simplified answer (after =)").check();
-  await page.getByRole("button", { name: "Collect like terms" }).click();
+  await page.getByRole("button", { name: "Collect like terms", exact: true }).click();
   expect((await saved(page)).document.answer).toEqual({ text: "2a + 2b + ab²", show: "hidden" });
   await expect(art(page).locator("text", { hasText: "+ 2" })).toHaveCount(0);
   await page.getByLabel("Teacher copy: show answers").check();
@@ -52,7 +52,7 @@ test("edits one term in its options box and notes a wrong answer", async ({ page
   await box.getByRole("group", { name: "What pupils see" }).getByRole("button", { name: "Pupil space" }).click();
   expect((await saved(page)).document.terms[1].show).toBe("hidden");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Arrangement" }).selectOption("grouped");
   expect((await saved(page)).document.arrangement).toBe("grouped");
 });
