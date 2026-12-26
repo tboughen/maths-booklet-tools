@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { makePapers, type ExportProgress, type ExportResult } from "./export";
-import { makeWorkedPdf, type WorkedExportResult } from "./workedExport";
+// The PDF makers (pdf-lib and its fonts, ~430 KB) load only when a teacher exports, not with every Question Bank visit.
+import type { ExportProgress, ExportResult } from "./export";
+import type { WorkedExportResult } from "./workedExport";
 import { assetUrl, downloadBlob } from "./pdf";
 import { PerformanceBadge } from "./PerformanceBadge";
 import { GradeMixBar, TypicalGradeBadge } from "./TypicalGradeBadge";
@@ -62,6 +63,7 @@ export function PaperReviewDialog({note,loadDetails,open,active,entries,version,
     try {
       const questions=structuredClone(await loadDetails(entries.map(e=>e.question)));
       if(current!==workedGeneration.current||controller.signal.aborted)return;
+      const {makeWorkedPdf}=await import("./workedExport");
       const next=await makeWorkedPdf(questions,version,p=>{if(current===workedGeneration.current)setWorkedProgress(p);},controller.signal,{parts:wanted,fitSides:fitValue});
       if(current===workedGeneration.current&&!controller.signal.aborted)setWorked(next);
     } catch(e) {if(current===workedGeneration.current)setWorkedError(controller.signal.aborted?"Worked solutions export cancelled. Your selection is unchanged.":e instanceof Error?e.message:"The worked solutions PDF could not be made. Try again.");}
@@ -74,6 +76,7 @@ export function PaperReviewDialog({note,loadDetails,open,active,entries,version,
     try {
       const questions=structuredClone(await loadDetails(entries.map(e=>e.question)));
       if(current!==generation.current||controller.signal.aborted)return;
+      const {makePapers}=await import("./export");
       const next=await makePapers(questions,version,preset,p=>{if(current===generation.current)setProgress(p);},controller.signal,wanted);
       if(current===generation.current&&!controller.signal.aborted)setResult(next);
     } catch(e) {if(current===generation.current)setError(controller.signal.aborted?"Export cancelled. Your selection is unchanged.":e instanceof Error?e.message:"Export failed. Try again.");}
