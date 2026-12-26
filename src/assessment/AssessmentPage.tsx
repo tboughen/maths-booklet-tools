@@ -9,7 +9,6 @@ import { importMappings, importPupils, mappingsCsv, paperMappings, parseDelimite
 import { assessmentPresets } from "./presets";
 import { defaults, type AssessmentItem, type ClassPlan, type Pupil, type Settings, type TableSheet } from "./types";
 import { assessmentQuestion, generateClass } from "./select";
-import { exportClass } from "./export";
 import { layoutPack } from "./layout";
 import { Preview } from "./Preview";
 import { AnalysisPanel } from "./AnalysisPanel";
@@ -84,6 +83,8 @@ export default function AssessmentPage({ active = true }: { active?: boolean }) 
     try {
       if (abort.signal.aborted) return;
       const next = generateClass(catalogue, items, pupils, settings); next.assessmentName = selectedPreset?.name || "Custom assessment"; setPlan(next);
+      // pdf-lib loads only when a class pack is made, not with the page.
+      const { exportClass } = await import("./export");
       const pdf = await exportClass(next, settings, catalogue.version, message => { if (token === revision.current) setStatus(message); }, abort.signal);
       if (token !== revision.current) return;
       setBlob(pdf); setPreviewPage(1); setNeedsRegeneration(false); setStatus("Class PDF ready");
