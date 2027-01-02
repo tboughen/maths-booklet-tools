@@ -3,7 +3,7 @@ import { originalPaperCount, performanceFor } from "../bank/performance";
 import { partRecord } from "../bank/partPerformance";
 import { layoutPack } from "./layout";
 import { questionLabel } from "./import";
-import { validateSettings, type AssessmentItem, type ClassPlan, type Pack, type Practice, type Priority, type Profile, type Pupil, type Settings } from "./types";
+import { packStyle, validateSettings, type AssessmentItem, type ClassPlan, type Pack, type Practice, type Priority, type Profile, type Pupil, type Settings } from "./types";
 
 export const assessmentQuestion = (label: string): string => questionLabel(label).match(/^Q\d+/)?.[0] || questionLabel(label);
 
@@ -71,6 +71,9 @@ export function itemRate(item: AssessmentItem, catalogue?: BankCatalogue): numbe
 }
 /** Points of national success rate a follow-up may fall below its ceiling. */
 export const CEILING_TOLERANCE = 3;
+/** Even when a skill has nothing at or below the failed level, never more than this many points harder
+ * (e.g. never a 1% final question as follow-up to a 78% one). Fewer questions beat unreachable ones. */
+export const MAX_HARDER = 25;
 export const ratePercentage = (q: BankQuestion, catalogue: BankCatalogue): number | undefined =>
   (q.performance ?? performanceFor(q, catalogue.paperQuestionCounts?.[q.paperId] ?? originalPaperCount(q.paperId)))?.percentage;
 export const preferredRange = (profile: Profile, achieved: number): [number, number] => {
@@ -96,6 +99,20 @@ export function accessibility(q: BankQuestion, catalogue: BankCatalogue, profile
   // Estimated questions also use the pupil's support band.
   return performance.kind === "estimated" ? .6 * fit + .28 * early + progression : .55 * fit + .33 * early + progression;
 }
+/**
+ * Foundation rates are measured on Foundation candidates. For a Higher pupil, estimate the Higher
+ * rate from the 408 reviewed crossover pairs with both rates measured (Dec 2026 bank): least squares
+ * Higher ≈ 40.7 + 0.82 × Foundation (medians: F 10% → H 48%, F 30% → H 69%, F 50% → H 80%).
+ */
+export const higherEquivalent = (foundation: number): number => Math.min(99, Math.round(40.7 + .82 * foundation));
+/** A Foundation-only question offered to a Higher pupil carries its estimated Higher rate. */
+type Offered = BankQuestion & { foundationRate?: number };
+function forProfile(q: BankQuestion, catalogue: BankCatalogue, profile: Profile): Offered {
+  if (q.tier === profile.tier || profile.tier !== "H") return q;
+  const rate = ratePercentage(q, catalogue);
+  return { ...q, performance: rate === undefined ? undefined : { percentage: higherEquivalent(rate), kind: "estimated" }, foundationRate: rate };
+}
+const foundationNote = (q: Offered) => { const rate = q.foundationRate; return rate === undefined ? "" : `; Foundation question (${Math.round(rate)}% of Foundation candidates)`; };
 interface Candidate { practice: Practice; score: number }
 function candidates(catalogue: BankCatalogue, items: AssessmentItem[], priorities: Priority[], profile: Profile, settings: Settings): Candidate[] {
   const excluded = new Set(items.filter(i => settings.excludedQuestions?.includes(assessmentQuestion(i.label))).flatMap(i => i.codes));
@@ -104,8 +121,16 @@ function candidates(catalogue: BankCatalogue, items: AssessmentItem[], prioritie
     return [...(item.questionId ? [item.questionId] : []), ...(q ? [questionIdentity(q)] : [])];
   }));
   const groups = new Map<string, BankQuestion>();
-  for (const q of catalogue.questions) {
-    if (q.review !== "reviewed" || q.tier !== profile.tier || source.has(q.id) || source.has(q.equivalentId || "") || source.has(questionIdentity(q)) || (settings.calculator !== "all" && q.calculator !== (settings.calculator === "yes")) || (q.revisionUse && settings.revision !== "include")) continue;
+  const foundationToo = profile.tier === "H" && settings.foundation === "include";
+  const sameTier = new Set(foundationToo ? catalogue.questions.filter(q => q.tier === profile.tier && q.review === "reviewed").map(q => q.id) : []);
+  for (const original of catalogue.questions) {
+    if (original.review !== "reviewed" || (original.tier !== profile.tier && !(foundationToo && original.tier === "F"))) continue;
+    // KS2 SATs questions are Year 7 evidence (rule N27), never GCSE follow-up from Year 9 up.
+    if (original.collection === "ks2" && profile.year >= 9) continue;
+    // A crossover question keeps its Higher version and Higher rate.
+    if (original.tier !== profile.tier && original.equivalentId && sameTier.has(original.equivalentId)) continue;
+    const q = forProfile(original, catalogue, profile);
+    if (source.has(q.id) || source.has(q.equivalentId || "") || source.has(questionIdentity(q)) || (settings.calculator !== "all" && q.calculator !== (settings.calculator === "yes")) || (q.revisionUse && settings.revision !== "include")) continue;
     if (q.codes.some(code => excluded.has(code)) || !priorities.some(p => q.codes.includes(p.code))) continue;
     groups.set(questionIdentity(q), q);
   }
@@ -114,18 +139,19 @@ function candidates(catalogue: BankCatalogue, items: AssessmentItem[], prioritie
   const harder = (q: BankQuestion, p: Priority) => { const rate = ratePercentage(q, catalogue); return p.ceiling !== undefined && rate !== undefined && rate < p.ceiling - CEILING_TOLERANCE; };
   const atLevel = new Set(priorities.filter(p => p.ceiling !== undefined && [...groups.values()].some(q => q.codes.includes(p.code) && !harder(q, p) && fits([{ question: q, codes: [p.code], references: [], reason: "" }], settings))).map(p => p.code));
   return [...groups.values()].flatMap(q => {
-    const matching = priorities.filter(p => q.codes.includes(p.code) && !(atLevel.has(p.code) && harder(q, p)));
+    const tooHard = (p: Priority) => { const rate = ratePercentage(q, catalogue); return p.ceiling !== undefined && rate !== undefined && rate < p.ceiling - MAX_HARDER; };
+    const matching = priorities.filter(p => q.codes.includes(p.code) && !(atLevel.has(p.code) && harder(q, p)) && !tooHard(p));
     if (!matching.length) return [];
     const targetedMarks = q.parts.filter(p => p.codes.some(code => matching.some(priority => priority.code === code))).reduce((sum, p) => sum + p.marks, 0);
     const relevance = Math.min(1, targetedMarks / Math.max(1, q.marks));
     const score = matching.reduce((sum, p) => sum + p.weight * accessibility(q, catalogue, profile, p.achieved, p.ceiling), 0) * (.35 + .65 * relevance);
     const ceilings = matching.map(p => p.ceiling).filter((c): c is number => c !== undefined), anchor = ceilings.length ? Math.max(...ceilings) : undefined;
     const anchorNote = anchor === undefined ? "" : `; failed question ${Math.round(anchor)}% nationally`;
-    return [{ score, practice: { question: q, codes: matching.map(p => p.code), references: [...new Set(matching.flatMap(p => p.references))], reason: `${Math.round(relevance * 100)}% of marks match priorities; ${q.performance ? `${Math.round(q.performance.percentage)}% ${q.performance.kind === "measured" ? "exam average" : "estimated accessibility"}` : "original paper position"}${anchorNote}` } }];
+    return [{ score, practice: { question: q, codes: matching.map(p => p.code), references: [...new Set(matching.flatMap(p => p.references))], reason: `${Math.round(relevance * 100)}% of marks match priorities; ${q.performance ? `${Math.round(q.performance.percentage)}% ${q.performance.kind === "measured" ? "exam average" : "estimated accessibility"}` : "original paper position"}${foundationNote(q)}${anchorNote}` } }];
   }).sort((a, b) => b.score - a.score || a.practice.question.order - b.practice.question.order || a.practice.question.id.localeCompare(b.practice.question.id));
 }
 function fits(entries: Practice[], settings: Settings): boolean {
-  return (settings.marksLimit === null || entries.reduce((sum, entry) => sum + entry.question.marks, 0) <= settings.marksLimit) && layoutPack(entries, settings.pageLimit).valid;
+  return (settings.marksLimit === null || entries.reduce((sum, entry) => sum + entry.question.marks, 0) <= settings.marksLimit) && layoutPack(entries, settings.pageLimit, packStyle(settings)).valid;
 }
 function focusedCandidates(catalogue: BankCatalogue, items: AssessmentItem[], priorities: Priority[], profile: Profile, settings: Settings): Candidate[] {
   const available = candidates(catalogue, items, priorities, profile, settings).filter(c => fits([c.practice], settings));
@@ -133,13 +159,17 @@ function focusedCandidates(catalogue: BankCatalogue, items: AssessmentItem[], pr
   return candidates(catalogue, items, focus, profile, settings);
 }
 /** Within each skill, easier questions first so practice builds up to the failed level. Topics keep their first-appearance order. */
-function ladder(entries: Practice[], catalogue: BankCatalogue, settings: Settings): Practice[] {
+function bySkill(entries: Practice[], catalogue: BankCatalogue): Practice[] {
   const firstSeen = new Map<string, number>();
   entries.forEach((entry, i) => { const code = entry.codes[0] ?? ""; if (!firstSeen.has(code)) firstSeen.set(code, i); });
-  const ordered = entries.map((entry, i) => ({ entry, i })).sort((a, b) =>
+  return entries.map((entry, i) => ({ entry, i })).sort((a, b) =>
     firstSeen.get(a.entry.codes[0] ?? "")! - firstSeen.get(b.entry.codes[0] ?? "")! ||
     (ratePercentage(b.entry.question, catalogue) ?? -1) - (ratePercentage(a.entry.question, catalogue) ?? -1) || a.i - b.i).map(x => x.entry);
-  return fits(ordered, settings) ? ordered : entries;
+}
+function ladder(entries: Practice[], catalogue: BankCatalogue, settings: Settings): Practice[] {
+  // Skill order matters more than the last question added: drop from the end until the skill-ordered pack fits.
+  for (let keep = entries.length; keep > 0; keep--) { const ordered = bySkill(entries.slice(0, keep), catalogue); if (fits(ordered, settings)) return ordered; }
+  return entries;
 }
 function fill(ranked: Candidate[], settings: Settings, initial: Practice[] = [], diversify = true): Practice[] {
   const result = [...initial], identities = new Set(result.map(p => questionIdentity(p.question))), coverage = new Map<string, number>();
@@ -168,7 +198,10 @@ export function generateClass(catalogue: BankCatalogue, items: AssessmentItem[],
   const packs: Pack[] = pupils.map(pupil => {
     const profile = { ...classProfile, ...pupil.profile }, hasScores = items.some(item => pupil.scores[questionLabel(item.label)] !== null && pupil.scores[questionLabel(item.label)] !== undefined);
     const priorities = prioritiesFor(activeItems, pupil, catalogue, items);
-    return { pupil, profile, fallback: !hasScores, warnings: [], entries: hasScores ? fill(focusedCandidates(catalogue, items, priorities, profile, settings), settings) : [] };
+    // The three focus skills first; when their questions run out (small pools, the harder cap), room
+    // left over goes to the pupil's next skills in priority order rather than staying blank.
+    const focused = hasScores ? fill(focusedCandidates(catalogue, items, priorities, profile, settings), settings) : [];
+    return { pupil, profile, fallback: !hasScores, warnings: [], entries: hasScores ? fill(candidates(catalogue, items, priorities, profile, settings), settings, focused) : [] };
   });
   const frequency = new Map<string, number>();
   for (const pack of packs.filter(p => !p.fallback)) for (const entry of pack.entries) frequency.set(questionIdentity(entry.question), (frequency.get(questionIdentity(entry.question)) || 0) + 1);
@@ -209,5 +242,5 @@ export function generateClass(catalogue: BankCatalogue, items: AssessmentItem[],
     const marks = pack.entries.reduce((sum, entry) => sum + entry.question.marks, 0);
     if (settings.marksLimit !== null && marks < settings.marksLimit) pack.warnings.push(`Selected ${marks} of at most ${settings.marksLimit} marks.`);
   }
-  return { packs, commonEntries, warnings: [] };
+  return { packs, commonEntries, warnings: [], topicTitles: Object.fromEntries((catalogue.topics || []).map(t => [t.code, t.title])), maxMarks: items.reduce((n, i) => n + i.marks, 0) };
 }
