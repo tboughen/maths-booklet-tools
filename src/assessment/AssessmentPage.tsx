@@ -84,7 +84,7 @@ export default function AssessmentPage({ active = true }: { active?: boolean }) 
       if (abort.signal.aborted) return;
       const next = generateClass(catalogue, items, pupils, settings); next.assessmentName = selectedPreset?.name || "Custom assessment"; setPlan(next);
       // pdf-lib loads only when a class pack is made, not with the page.
-      const { exportClass } = await import("./export");
+      const { exportClass } = await import("./export").catch(() => { throw new Error("The class pack maker could not load, perhaps because MathsDock was just updated. Reload the page and try again."); });
       const pdf = await exportClass(next, settings, catalogue.version, message => { if (token === revision.current) setStatus(message); }, abort.signal);
       if (token !== revision.current) return;
       setBlob(pdf); setPreviewPage(1); setNeedsRegeneration(false); setStatus("Class PDF ready");
