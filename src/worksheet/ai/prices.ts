@@ -10,7 +10,7 @@ import type { Provider, Usage } from "./types";
  * A worksheet prompt is far below every long-context threshold (200K to 272K tokens), so only the
  * short-context rates are listed. Thinking tokens are billed as output by all three providers.
  */
-export const PRICES_CHECKED = "2026-12-21";
+export const PRICES_CHECKED = "2026-12-28";
 
 export interface Rate {
   /** First day (UTC, YYYY-MM-DD) this rate applies; absent means "until the next dated rate". */
@@ -39,18 +39,21 @@ const gemini = (id: string, ...rates: Rate[]): Price => ({ provider: "gemini", i
 
 export const prices: Price[] = [
   claude("claude-fable-5-2", 8, 40, 0.2),
+  claude("claude-opus-5-6", 4, 20, 0.2),
   claude("claude-opus-5-5", 4, 20, 0.2),
+  claude("claude-sonnet-5-6", 2, 10, 0.1),
   claude("claude-sonnet-5-5", 2, 10, 0.1),
   claude("claude-haiku-5-5", 0.1, 0.5, 0.01),
 
   gpt("gpt-6.3-astra", 8, 0.4, 40),
+  gpt("gpt-6.2-astra", 8, 0.4, 40),
   gpt("gpt-6-astra", 10, 1, 50),
   gpt("gpt-6.2-sol", 2, 0.1, 10),
   gpt("gpt-6.1-sol", 2, 0.1, 10),
   gpt("gpt-6.1-terra", 1, 0.05, 5),
   gpt("gpt-6-sol", 2, 0.2, 10),
   gpt("gpt-6-luna", 0.1, 0.01, 0.5),
-  gpt("gpt-5.6-sol", 4, 0.4, 20),
+  gpt("gpt-5.6-sol", 5, 0.5, 30),
   gpt("gpt-5.6-terra", 2, 0.2, 12),
   gpt("gpt-5.6-luna", 0.2, 0.02, 1.2),
   gpt("gpt-5.5", 5, 0.5, 30),
